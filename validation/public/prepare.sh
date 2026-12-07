@@ -17,6 +17,9 @@
 #               of them drawn by PLINK with a fixed seed
 #   kg_<S>      the same markers for the people of each of the five superpopulations
 #   kg_chr22    chromosome 22 unpruned (frequency 1% or more): markers in strong linkage
+#   kg_dense, kg_dense_<S>   markers as a genotyping array has them (frequency 5% or more,
+#               not pruned, a tenth of each chromosome drawn by PLINK): what KING needs to
+#               find IBD segments, for validation/public/makers.sh
 set -euo pipefail
 PRE=$1; TABLE=$2; W=$3; T=${4:-8}
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -33,5 +36,14 @@ for s in AFR AMR EAS EUR SAS; do
   plink2 --bfile kg_all --keep "keep_$s.txt" --make-bed --threads "$T" --out "kg_$s" > /dev/null
 done
 plink2 --bfile "${PRE}22" --maf 0.01 --snps-only just-acgt --max-alleles 2 --make-bed --threads "$T" --out kg_chr22 > /dev/null
+# markers as dense as a genotyping array's, not pruned: what KING needs for IBD segments
+for c in $(seq 1 22); do
+  plink2 --bfile "$PRE$c" --maf 0.05 --snps-only just-acgt --max-alleles 2 --rm-dup exclude-all --thin 0.1 --seed "$c" --make-bed --threads "$T" --out "dn$c" > /dev/null
+done
+python3 "$HERE/merge_chr.py" dn kg_dense
+for s in AFR AMR EAS EUR SAS; do
+  plink2 --bfile kg_dense --keep "keep_$s.txt" --make-bed --threads "$T" --out "kg_dense_$s" > /dev/null
+done
+rm -f dn[0-9]*
 rm -f pr[0-9]*.bed pr[0-9]*.bim pr[0-9]*.fam prune*.prune.* pruned.bed pruned.bim pruned.fam
 for f in kg_*.bed; do p=${f%.bed}; echo "$p: $(wc -l < "$p.fam") people, $(wc -l < "$p.bim") markers"; done

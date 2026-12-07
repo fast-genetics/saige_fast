@@ -27,7 +27,10 @@ if (file.exists(f("gcta_sp.grm.sp"))) {
 }
 king <- function(file, min) { k <- as.data.frame(data.table::fread(file, colClasses = list(character = c("ID1", "ID2")))); if (!is.null(min)) k <- k[k$Kinship >= min, ]; k[, c("ID1", "ID2")] }
 for (e in c("king.kin0", "king.kin")) if (file.exists(f(e)) && file.info(f(e))$size > 0) found[[paste("KING --kinship, third degree and closer,", e)]] <- king(f(e), 0.0442)
-if (file.exists(f("kingseg.seg"))) found[["KING --ibdseg, fourth degree and closer"]] <- king(f("kingseg.seg"), NULL)
+if (file.exists(f("kingseg.seg"))) {
+    k <- as.data.frame(data.table::fread(f("kingseg.seg"), colClasses = list(character = c("ID1", "ID2"))))
+    found[["KING --ibdseg, fourth degree and closer"]] <- k[k$InfType != "UN", c("ID1", "ID2")]
+}
 if (file.exists(f("plink.kin0"))) { k <- as.data.frame(data.table::fread(f("plink.kin0"), colClasses = "character")); found[["PLINK 2 --make-king-table, 0.0442"]] <- data.frame(ID1 = k$IID1, ID2 = k$IID2) }
 if (file.exists(f("fsg/out.kins"))) { k <- as.data.frame(data.table::fread(f("fsg/out.kins"), colClasses = "character")); k <- k[k[[2]] != k[[4]], ]; found[["FastSparseGRM (adjusted for ancestry)"]] <- data.frame(ID1 = k[[2]], ID2 = k[[4]]) }
 cat("data", "program", "pairs reported", "parent and child pairs found", "of", "pairs of one population", "pairs of two populations", sep = "\t"); cat("\n")
