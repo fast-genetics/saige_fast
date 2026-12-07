@@ -1,0 +1,18 @@
+# Apptainer / Singularity image of the original that saige_fast is compared with: SAIGE 1.5.1 as
+# its authors publish it (docker.io/wzhou88/saige:1.5.1, pinned by its digest): R with OpenBLAS,
+# RcppArmadillo and RcppParallel (TBB) from conda-forge, in the versions that image holds.
+#   apptainer build saige_original.sif container/original/saige_original.def     (no root needed)
+#   apptainer exec saige_original.sif createSparseGRM.R --help
+Bootstrap: docker
+From: wzhou88/saige@sha256:3ddcae781a74ceac3406ff2058fdd1fa4ba3df91ae00545359ffbb401d7a7a01
+
+%environment
+    export LC_ALL=C.UTF-8
+    export R_LIBS_USER=/nonexistent
+
+%test
+    createSparseGRM.R --help > /dev/null
+
+%help
+    SAIGE 1.5.1 (Wei Zhou and the SAIGE authors), the image its authors publish: the original
+    whose sparse genetic relationship matrix saige_fast reproduces.

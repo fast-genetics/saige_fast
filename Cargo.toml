@@ -1,0 +1,21 @@
+[package]
+name = "saige_fast"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "The sparse genetic relationship matrix of SAIGE (createSparseGRM), with SAIGE's numbers, much faster"
+repository = "https://github.com/fast-genetics/saige_fast"
+
+[dependencies]
+fast_base = { git = "https://github.com/fast-genetics/fast_core", branch = "grm-foundations" }
+fast_rlib = { git = "https://github.com/fast-genetics/fast_core", branch = "grm-foundations" }
+fast_rstats = { git = "https://github.com/fast-genetics/fast_core", branch = "grm-foundations" }
+fast_openblas = { git = "https://github.com/fast-genetics/fast_core", branch = "grm-foundations" }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+
+[profile.test]
+opt-level = 2

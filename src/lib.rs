@@ -1,0 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! saige_fast: the sparse genetic relationship matrix of SAIGE, from a PLINK fileset.
+pub mod geno;
+pub mod mtx;
+pub mod sparse;
