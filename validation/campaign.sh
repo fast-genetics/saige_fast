@@ -8,7 +8,8 @@
 #
 # One line per fileset and program is added to <output directory>/results.tsv; a fileset that
 # already has its lines is skipped, so a run that was cut short can be started again.
-# Options of createSparseGRM for both programs: $GRM_OPTS. Only one of the two: $ONLY=saige|fast.
+# Options of createSparseGRM for both programs: $GRM_OPTS, with $SUFFIX added to the name of the
+# data in the table (a second run of the same fileset with other options). Only one of the two: $ONLY=saige|fast.
 # SAIGE starts as many threads as the machine has processors whatever --nThreads says, and
 # they cost it much; $SAIGE_ENV (for example RCPP_PARALLEL_NUM_THREADS=1) is set for SAIGE
 # alone, and $SAIGE_LABEL names such a run in the table (default: SAIGE).
@@ -22,7 +23,7 @@ grep -m1 flags /proc/cpuinfo | grep -q avx512f && CPU="$CPU, AVX-512"
 W=$(mktemp -d)
 SL=${SAIGE_LABEL:-SAIGE}
 for P in "$@"; do
-  name=$(basename "$P")
+  name=$(basename "$P")${SUFFIX:-}
   n=$(wc -l < "$P.fam"); m=$(wc -l < "$P.bim")
   line() { # program, time file, matrix, same
     read -r wall user sys rss < "$2"

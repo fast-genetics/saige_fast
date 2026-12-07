@@ -163,6 +163,7 @@ pub fn refine(fs: &mut Fileset, markers: &[Marker], pass_at: &[u32], cand: &[(u3
     let simd = !plain && is_x86_feature_detected!("avx2");
     #[cfg(not(target_arch = "x86_64"))]
     let simd = { let _ = plain; false };
+    let _ = simd;
     // the pairs in runs, one per thread
     let per = cand.len().div_ceil(threads.max(1)).max(1);
     let mut parts: Vec<Part> = cand.chunks(per).map(|run| {
