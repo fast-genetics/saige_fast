@@ -15,7 +15,7 @@
 //!    when the sum divided by the number of markers reaches the cut-off. The diagonal is the
 //!    same sum of each sample with itself.
 use crate::geno::{self, Fileset, Marker};
-use fast_openblas::v0330::arma_dot_f32_haswell;
+use fast_openblas::v0330::arma_dot_f32_haswell_rows;
 use fast_rlib::rng::Rng;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -65,6 +65,9 @@ fn r_number(x: f64) -> String { fast_rstats::text::as_character(x) }
 
 pub fn create(fs: &mut Fileset, o: &Opts) -> Result<Grm, String> {
     let n = fs.n;
+    let timing = std::env::var_os("SAIGE_FAST_TIMING").is_some();
+    let mut clock = std::time::Instant::now();
+    let mut lap = |what: &str| { if timing { eprintln!("timing: {what} {:.2} s", clock.elapsed().as_secs_f64()); } clock = std::time::Instant::now(); };
     let (min_maf_f, max_miss_f, cutoff_f) = (o.min_maf as f32, o.max_missing as f32, o.cutoff as f32);
     // ---- 1: every marker
     let mut markers: Vec<Marker> = Vec::new();       // the passing ones, in order
@@ -82,6 +85,7 @@ pub fn create(fs: &mut Fileset, o: &Opts) -> Result<Grm, String> {
         first += cnt;
     }
     let m_pass = markers.len();
+    lap("reading and filtering the markers");
     // ---- 2: the markers R draws
     let for_draw: Vec<f64> = markers.iter().enumerate().filter(|(_, mk)| {
         let f = mk.freq as f64;
@@ -103,19 +107,32 @@ pub fn create(fs: &mut Fileset, o: &Opts) -> Result<Grm, String> {
         let v = geno::std_values(&markers[mi]);
         for i in 0..n { std[i * msub + k] = v[dos[i] as usize]; }
     }
+    lap("the drawn markers as floats");
     let missed = missed_pair(n);
     let msub_f = msub as f32;
+    // tiles of samples whose rows stay in the cache while every pair of two tiles is taken
+    let tile = ((192 * 1024) / (msub * 4)).clamp(4, 256);
+    let nt = n.div_ceil(tile);
     let next = AtomicUsize::new(0);
     let found = std::sync::Mutex::new(Vec::<(u32, u32)>::new());
     let work = || {
         let mut mine = Vec::new();
+        let mut out = vec![0f32; tile];
         loop {
-            let i = next.fetch_add(1, Ordering::Relaxed);
-            if i >= n { break; }
-            let a = &std[i * msub..(i + 1) * msub];
-            for j in i + 1..n {
-                let kin = arma_dot_f32_haswell(a, &std[j * msub..(j + 1) * msub]) / msub_f;
-                if kin >= cutoff_f { mine.push((i as u32, j as u32)); }
+            let it = next.fetch_add(1, Ordering::Relaxed);
+            if it >= nt { break; }
+            let (i0, i1) = (it * tile, ((it + 1) * tile).min(n));
+            for jt in it..nt {
+                let (j0, j1) = (jt * tile, ((jt + 1) * tile).min(n));
+                for i in i0..i1 {
+                    let js = j0.max(i + 1);
+                    if js >= j1 { continue; }
+                    let o = &mut out[..j1 - js];
+                    arma_dot_f32_haswell_rows(&std[i * msub..(i + 1) * msub], &std[js * msub..j1 * msub], o);
+                    for (d, &v) in o.iter().enumerate() {
+                        if v / msub_f >= cutoff_f { mine.push((i as u32, (js + d) as u32)); }
+                    }
+                }
             }
         }
         found.lock().unwrap().append(&mut mine);
@@ -124,6 +141,7 @@ pub fn create(fs: &mut Fileset, o: &Opts) -> Result<Grm, String> {
     if threads == 1 { work(); } else { std::thread::scope(|s| { for _ in 0..threads { s.spawn(work); } }); }
     let mut cand = found.into_inner().unwrap();
     cand.sort_unstable();
+    lap("all pairs on the drawn markers");
     drop(std);
     let candidates_all = cand.len();
     // the pair the loop of SAIGE never reaches: out of the candidates in the exact mode
@@ -172,6 +190,7 @@ pub fn create(fs: &mut Fileset, o: &Opts) -> Result<Grm, String> {
         });
         at += cnt;
     }
+    lap("the candidates and the diagonal on all markers");
     let m_f = m_pass as f32;
     let mut pairs = Vec::new();
     let mut restored_pair = None;
