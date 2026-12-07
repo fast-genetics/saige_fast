@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The answer key: what SAIGE 1.5.1 itself wrote for every case of tests/key/cases.tsv
+//! (tests/key/make_key.sh). `saige_fast createSparseGRM --exact` must write the same bytes,
+//! and must stop where SAIGE stopped.
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+fn key() -> PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/key") }
+
+fn prefix_of(set: &str) -> PathBuf {
+    if set == "example" { key().join("saige_example/example") } else { key().join("sets").join(set) }
+}
+
+#[test]
+fn every_case_of_the_key() {
+    let cases = std::fs::read_to_string(key().join("cases.tsv")).unwrap();
+    let tmp = std::env::temp_dir().join(format!("saige_fast_key_{}", std::process::id()));
+    std::fs::create_dir_all(&tmp).unwrap();
+    let (mut n, mut identical, mut stopped) = (0, 0, 0);
+    let mut wrong = Vec::new();
+    for line in cases.lines() {
+        if line.starts_with('#') || line.trim().is_empty() { continue; }
+        let f: Vec<&str> = line.split('\t').collect();
+        let (name, set, threads, opts) = (f[0], f[1], f[2], f[3]);
+        let dir = key().join("cases").join(name);
+        let status: i32 = std::fs::read_to_string(dir.join("status")).unwrap_or_else(|_| panic!("no key for {name}")).trim().parse().unwrap();
+        // the threads of the key and two other numbers: the result may not depend on them
+        for t in [threads, "1", "5"] {
+            n += 1;
+            let out = tmp.join(format!("{name}_{t}"));
+            let run = Command::new(env!("CARGO_BIN_EXE_saige_fast"))
+                .arg("createSparseGRM").arg(format!("--plinkFile={}", prefix_of(set).display()))
+                .arg(format!("--outputPrefix={}", out.display())).arg(format!("--nThreads={t}")).arg("--exact")
+                .args(opts.split_whitespace()).output().unwrap();
+            let err = String::from_utf8_lossy(&run.stderr).to_string();
+            if status != 0 {
+                let want = std::fs::read_to_string(dir.join("error.txt")).unwrap_or_default();
+                // SAIGE's own message, without R's "Error in ... :" line
+                let msg: Vec<&str> = want.lines().filter(|l| !l.starts_with("Error") && !l.trim().is_empty()).map(|l| l.trim()).collect();
+                if run.status.success() { wrong.push(format!("{name} ({t} threads): SAIGE stops, saige_fast does not")); }
+                else if !msg.iter().all(|m| err.contains(m)) { wrong.push(format!("{name}: the message differs:\n{err}\nSAIGE:\n{want}")); }
+                else { stopped += 1; }
+                continue;
+            }
+            if !run.status.success() { wrong.push(format!("{name} ({t} threads): saige_fast stops: {err}")); continue; }
+            let tail = std::fs::read_to_string(dir.join("name")).unwrap();
+            let file = PathBuf::from(format!("{}{}", out.display(), tail.trim()));
+            let got = std::fs::read(&file).unwrap_or_else(|_| panic!("{name}: {} was not written", file.display()));
+            let ids = std::fs::read(format!("{}.sampleIDs.txt", file.display())).unwrap_or_default();
+            if got != std::fs::read(dir.join("expected.mtx")).unwrap() { wrong.push(format!("{name} ({t} threads): the matrix differs")); }
+            else if ids != std::fs::read(dir.join("expected.ids")).unwrap() { wrong.push(format!("{name} ({t} threads): the sample IDs differ")); }
+            else { identical += 1; }
+        }
+    }
+    let _ = std::fs::remove_dir_all(&tmp);
+    println!("{n} runs: {identical} identical to SAIGE, {stopped} stopped as SAIGE stops, {} wrong", wrong.len());
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    assert!(n > 0);
+}
