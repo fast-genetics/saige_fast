@@ -4,23 +4,23 @@ version = 4
 
 [[package]]
 name = "fast_base"
-version = "0.10.0"
-source = "git+https://github.com/fast-genetics/fast_core?branch=grm-foundations#99a9f3a8e5abfa1127e4468a8d8e45f95a78e00c"
+version = "0.11.0"
+source = "git+https://github.com/fast-genetics/fast_core?branch=grm-foundations#934ee4226d83ae57922430962831adec7c978728"
 
 [[package]]
 name = "fast_libm"
-version = "0.10.0"
-source = "git+https://github.com/fast-genetics/fast_core?branch=grm-foundations#99a9f3a8e5abfa1127e4468a8d8e45f95a78e00c"
+version = "0.11.0"
+source = "git+https://github.com/fast-genetics/fast_core?branch=grm-foundations#934ee4226d83ae57922430962831adec7c978728"
 
 [[package]]
 name = "fast_openblas"
-version = "0.10.0"
-source = "git+https://github.com/fast-genetics/fast_core?branch=grm-foundations#99a9f3a8e5abfa1127e4468a8d8e45f95a78e00c"
+version = "0.11.0"
+source = "git+https://github.com/fast-genetics/fast_core?branch=grm-foundations#934ee4226d83ae57922430962831adec7c978728"
 
 [[package]]
 name = "fast_rlib"
-version = "0.10.0"
-source = "git+https://github.com/fast-genetics/fast_core?branch=grm-foundations#99a9f3a8e5abfa1127e4468a8d8e45f95a78e00c"
+version = "0.11.0"
+source = "git+https://github.com/fast-genetics/fast_core?branch=grm-foundations#934ee4226d83ae57922430962831adec7c978728"
 dependencies = [
  "fast_base",
  "fast_libm",
@@ -28,8 +28,8 @@ dependencies = [
 
 [[package]]
 name = "fast_rstats"
-version = "0.10.0"
-source = "git+https://github.com/fast-genetics/fast_core?branch=grm-foundations#99a9f3a8e5abfa1127e4468a8d8e45f95a78e00c"
+version = "0.11.0"
+source = "git+https://github.com/fast-genetics/fast_core?branch=grm-foundations#934ee4226d83ae57922430962831adec7c978728"
 dependencies = [
  "fast_base",
  "fast_libm",

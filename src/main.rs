@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use saige_fast::export::Sparse;
 use saige_fast::geno::Fileset;
-use saige_fast::mtx;
+use fast_rstats::matrixmarket as mtx;
 use saige_fast::sparse::{self, Opts, Seed};
 use std::collections::HashMap;
 
