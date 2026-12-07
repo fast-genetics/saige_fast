@@ -15,7 +15,7 @@
 //!    when the sum divided by the number of markers reaches the cut-off. The diagonal is the
 //!    same sum of each sample with itself.
 use crate::geno::{self, Fileset, Marker};
-use fast_openblas::v0330::arma_dot_f32_haswell_rows;
+use fast_openblas::v0330::{arma_dot_f32_haswell_block, AlignedRows};
 use fast_rlib::rng::Rng;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -99,40 +99,62 @@ pub fn create(fs: &mut Fileset, o: &Opts) -> Result<Grm, String> {
     let drawn: Vec<usize> = rng.sample(&for_draw, Some(o.num_random), false)?.iter().map(|&v| v as usize - 1).collect();
     let msub = drawn.len();
     // ---- 3: the standardised genotypes at the drawn markers, a row of floats per sample
-    let mut std = vec![0f32; n * msub];
+    let mut std = AlignedRows::zeros(n, msub);
+    let stride = std.stride;
     let mut dos = vec![0u8; n];
-    for (k, &mi) in drawn.iter().enumerate() {
-        fs.read_raw(pass_at[mi] as usize, 1, &mut raw)?;
-        geno::dosages(&raw, n, markers[mi].fill, &mut dos);
-        let v = geno::std_values(&markers[mi]);
-        for i in 0..n { std[i * msub + k] = v[dos[i] as usize]; }
+    {
+        let all = std.all_mut();
+        for (k, &mi) in drawn.iter().enumerate() {
+            fs.read_raw(pass_at[mi] as usize, 1, &mut raw)?;
+            geno::dosages(&raw, n, markers[mi].fill, &mut dos);
+            let v = geno::std_values(&markers[mi]);
+            for i in 0..n { all[i * stride + k] = v[dos[i] as usize]; }
+        }
     }
     lap("the drawn markers as floats");
     let missed = missed_pair(n);
     let msub_f = msub as f32;
-    // tiles of samples whose rows stay in the cache while every pair of two tiles is taken
-    let tile = ((192 * 1024) / (msub * 4)).clamp(4, 256);
-    let nt = n.div_ceil(tile);
+    // Blocks of 256 samples are the work of a thread. A block stays in the outer caches
+    // while the samples after it pass by, 24 at a time; inside, eight samples meet eight.
+    const BLOCK: usize = 256;
+    const PASS: usize = 24;
+    const SMALL_I: usize = 8;
+    const SMALL_J: usize = 6;
+    let nb = n.div_ceil(BLOCK);
     let next = AtomicUsize::new(0);
     let found = std::sync::Mutex::new(Vec::<(u32, u32)>::new());
     let work = || {
         let mut mine = Vec::new();
-        let mut out = vec![0f32; tile];
+        let mut out = vec![0f32; SMALL_I * SMALL_J];
+        let mut scratch = Vec::new();
         loop {
-            let it = next.fetch_add(1, Ordering::Relaxed);
-            if it >= nt { break; }
-            let (i0, i1) = (it * tile, ((it + 1) * tile).min(n));
-            for jt in it..nt {
-                let (j0, j1) = (jt * tile, ((jt + 1) * tile).min(n));
-                for i in i0..i1 {
-                    let js = j0.max(i + 1);
-                    if js >= j1 { continue; }
-                    let o = &mut out[..j1 - js];
-                    arma_dot_f32_haswell_rows(&std[i * msub..(i + 1) * msub], &std[js * msub..j1 * msub], o);
-                    for (d, &v) in o.iter().enumerate() {
-                        if v / msub_f >= cutoff_f { mine.push((i as u32, (js + d) as u32)); }
+            let ib = next.fetch_add(1, Ordering::Relaxed);
+            if ib >= nb { break; }
+            let (i0, i1) = (ib * BLOCK, ((ib + 1) * BLOCK).min(n));
+            let mut j0 = i0 / PASS * PASS;
+            while j0 < n {
+                let j1 = (j0 + PASS).min(n);
+                let mut ia = i0;
+                while ia < i1 && ia + 1 < j1 {
+                    let ie = (ia + SMALL_I).min(i1);
+                    let mut ja = j0;
+                    while ja < j1 {
+                        let je = (ja + SMALL_J).min(j1);
+                        if je - 1 > ia {
+                            let (ni, nj) = (ie - ia, je - ja);
+                            let o = &mut out[..ni * nj];
+                            arma_dot_f32_haswell_block(std.rows(ia, ie), ni, std.rows(ja, je), nj, msub, stride, &mut scratch, o);
+                            for i in ia..ie {
+                                for j in ja.max(i + 1)..je {
+                                    if o[(i - ia) * nj + (j - ja)] / msub_f >= cutoff_f { mine.push((i as u32, j as u32)); }
+                                }
+                            }
+                        }
+                        ja = je;
                     }
+                    ia = ie;
                 }
+                j0 = j1;
             }
         }
         found.lock().unwrap().append(&mut mine);

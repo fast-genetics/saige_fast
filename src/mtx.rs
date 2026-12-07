@@ -24,7 +24,10 @@ pub fn print_value(x: f64) -> String {
     const HUGE: f64 = 1e308;
     let x = if x.is_nan() || x >= HUGE { HUGE } else if x <= -HUGE { -HUGE } else { x };
     let mut s = String::new();
-    for width in 6..20 {
+    // no decimal number with fewer digits than the shortest one that reads back can read back,
+    // so the search may start there
+    let shortest = format!("{:e}", x).split('e').next().unwrap().bytes().filter(|b| b.is_ascii_digit()).count();
+    for width in shortest.clamp(6, 19)..20 {
         s = fmt_g(x, width);
         if s.parse::<f64>().ok() == Some(x) { break; }
     }
