@@ -18,7 +18,7 @@ From: rocker/r-ver@sha256:aa952afb35853aaf5c67bd224aa969caf6ad49395d69cf19a586f1
     export DEBIAN_FRONTEND=noninteractive
     apt-get update && apt-get install -y --no-install-recommends ca-certificates curl unzip bzip2 git cmake \
         libcurl4-openssl-dev libssl-dev libxml2-dev zlib1g-dev libbz2-dev liblzma-dev libzstd-dev libpng-dev \
-        libhdf5-dev libnetcdf-dev libgsl-dev libfontconfig1-dev libfreetype6-dev time \
+        libhdf5-dev libnetcdf-dev libgsl-dev libfontconfig1-dev libfreetype6-dev libglpk-dev libgmp-dev libgomp1 time \
         && apt-get clean && rm -rf /var/lib/apt/lists/*
     # GCTA 1.95.4: the released executable, an AppImage, unpacked once
     cd /tmp

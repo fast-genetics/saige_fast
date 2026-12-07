@@ -56,6 +56,9 @@ pub struct Grm {
     pub markers_pass: usize,
     /// the passing markers that also pass R's test of the frequency
     pub markers_for_draw: usize,
+    /// the n of R's `sample.int(n, size)` behind the draw: the number of such markers, or, as
+    /// R's `sample()` has it, the one marker's index when there is only one
+    pub draw_n: usize,
     pub candidates: usize,
     /// the default mode: the pair SAIGE's loop leaves out was related and is kept here
     pub restored_pair: Option<(u32, u32, f32)>,
@@ -196,7 +199,7 @@ pub fn create(fs: &mut Fileset, o: &Opts) -> Result<Grm, String> {
         }
     }
     let diag = if o.diag_one { vec![1.0f32; n] } else { diag.iter().map(|&d| d / m_f).collect() };
-    Ok(Grm { n, pairs, diag, markers_total: fs.m, markers_pass: m_pass, markers_for_draw: for_draw.len(), candidates: candidates_all, restored_pair })
+    Ok(Grm { n, pairs, diag, markers_total: fs.m, markers_pass: m_pass, markers_for_draw: for_draw.len(), draw_n: if for_draw.len() == 1 { for_draw[0] as usize } else { for_draw.len() }, candidates: candidates_all, restored_pair })
 }
 
 impl Grm {

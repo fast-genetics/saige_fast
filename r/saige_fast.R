@@ -1,0 +1,114 @@
+# saige_fast from R: the arguments and the value of SAIGE::createSparseGRM().
+#
+#   source("r/saige_fast.R")
+#   res <- createSparseGRM_fast(bedFile = "d.bed", bimFile = "d.bim", famFile = "d.fam",
+#                               outputPrefix = "out", nThreads = 8)
+#   res$sparseGRM           # a symmetric sparse matrix (dsCMatrix), as SAIGE returns it
+#   res$sparseGRMSampleID   # the sample IDs
+#
+# With exact = TRUE the value is identical() to that of SAIGE 1.5.1's createSparseGRM(), the
+# files are the same bytes, and R's random number generator is left in the same state: like
+# SAIGE, the function draws the markers with sample() from the state of the session (the
+# script createSparseGRM.R calls set.seed(1) first; do the same for its result). Without
+# exact, the one related pair that SAIGE never compares is in the matrix when it is related.
+#
+# For other programs:
+#   K <- read_sparse_grm("out_relatednessCutoff_0.125_2000_randomMarkersUsed.sparseGRM.mtx")
+#        a dsCMatrix with the sample IDs as row and column names: the `kins` of
+#        GMMAT::glmmkin() and STAAR::fit_null_glmmkin(), the `cov.mat` of GENESIS::fitNullModel()
+#   export_sparse_grm(mtx, format = "gcta")   files for GCTA fastGWA; format = "grab" for GRAB
+#
+# Needs the program saige_fast on the PATH, or its path in `program` or in
+# options(saige_fast.program = ), and the R package Matrix (as SAIGE does).
+# `memoryChunk` is accepted and not used. `isSetGeno = FALSE` (genotypes already loaded into
+# SAIGE's memory by an earlier call) has no meaning here and stops.
+
+.saige_fast_program <- function(program) {
+    if (!file.exists(program) && !nzchar(Sys.which(program)))
+        stop("saige_fast: the program '", program, "' was not found; put it on the PATH or give its path in `program`")
+    program
+}
+
+.saige_fast_run <- function(program, args) {
+    log <- suppressWarnings(system2(program, shQuote(args), stdout = TRUE, stderr = TRUE))
+    status <- attr(log, "status")
+    if (!is.null(status) && status != 0) {
+        at <- grep("^Error: ", log)
+        msg <- if (length(at)) paste(sub("^Error: ", "", log[at[1L]:length(log)]), collapse = "\n") else paste(c("saige_fast failed:", log), collapse = "\n")
+        stop(msg, call. = FALSE)
+    }
+    for (note in sub("^Note: ", "", grep("^Note: ", log, value = TRUE))) message("saige_fast: ", note)
+    invisible(log)
+}
+
+# SAIGE's file as the matrix SAIGE holds in memory: sparseMatrix(i, j, x, symmetric = TRUE)
+# with the pairs above the diagonal.
+.saige_fast_read <- function(mtx) {
+    head <- readLines(mtx, n = 2L)
+    kind <- strsplit(head[1L], " +")[[1L]][4L]
+    n <- as.integer(strsplit(head[2L], " +")[[1L]][1L])
+    what <- if (kind == "pattern") list(0L, 0L) else list(0L, 0L, 0)
+    v <- scan(mtx, what = what, skip = 2L, quiet = TRUE)
+    x <- if (kind == "pattern") rep(1, length(v[[1L]])) else as.numeric(v[[3L]])
+    # the file holds row >= column; in memory the pairs are (smaller, larger)
+    Matrix::sparseMatrix(i = v[[2L]], j = v[[1L]], x = x, dims = c(n, n), symmetric = TRUE)
+}
+
+createSparseGRM_fast <- function(bedFile = "", bimFile = "", famFile = "", outputPrefix = "",
+                                 numRandomMarkerforSparseKin = 1000, relatednessCutoff = 0.125,
+                                 memoryChunk = 2, isDiagofKinSetAsOne = FALSE, nThreads = 1,
+                                 minMAFforGRM = 0.01, maxMissingRateforGRM = 0.15,
+                                 isSetGeno = TRUE, isWritetoFiles = TRUE, exact = FALSE,
+                                 program = getOption("saige_fast.program", "saige_fast")) {
+    program <- .saige_fast_program(program)
+    if (!isSetGeno) stop("saige_fast: isSetGeno = FALSE (genotypes kept in SAIGE's memory from an earlier call) is not ported")
+    tmp <- tempfile("saige_fast_")
+    on.exit(unlink(Sys.glob(paste0(tmp, "*"))), add = TRUE)
+    prefix <- if (isWritetoFiles) path.expand(outputPrefix) else tmp
+    # the state sample() would draw from; a session that has not drawn yet has none
+    if (!exists(".Random.seed", envir = globalenv(), inherits = FALSE)) stats::runif(1)
+    seed <- get(".Random.seed", envir = globalenv(), inherits = FALSE)
+    writeLines(as.character(seed), paste0(tmp, ".seed"))
+    num <- function(x) format(x, digits = 17, scientific = FALSE, trim = TRUE)
+    args <- c("createSparseGRM", paste0("--bedFile=", path.expand(bedFile)), paste0("--bimFile=", path.expand(bimFile)),
+              paste0("--famFile=", path.expand(famFile)), paste0("--outputPrefix=", prefix),
+              paste0("--numRandomMarkerforSparseKin=", num(numRandomMarkerforSparseKin)),
+              paste0("--relatednessCutoff=", num(relatednessCutoff)),
+              paste0("--isDiagofKinSetAsOne=", if (isDiagofKinSetAsOne) "TRUE" else "FALSE"),
+              paste0("--nThreads=", as.integer(nThreads)), paste0("--minMAFforGRM=", num(minMAFforGRM)),
+              paste0("--maxMissingRateforGRM=", num(maxMissingRateforGRM)),
+              paste0("--randomSeedFile=", tmp, ".seed"), paste0("--info=", tmp, ".info"),
+              paste0("--fileTail=_relatednessCutoff_", relatednessCutoff, "_", numRandomMarkerforSparseKin, "_randomMarkersUsed.sparseGRM.mtx"))
+    if (exact) args <- c(args, "--exact")
+    .saige_fast_run(program, args)
+    info <- utils::read.table(paste0(tmp, ".info"), sep = "\t", colClasses = "character", quote = "", comment.char = "")
+    info <- stats::setNames(info[[2L]], info[[1L]])
+    # leave the generator where SAIGE's sample(MAFindex, size, replace = FALSE) leaves it
+    invisible(sample.int(as.integer(info[["draw_n"]]), size = numRandomMarkerforSparseKin, replace = FALSE))
+    ids <- readLines(info[["sample_ids"]])
+    list(sparseGRMSampleID = ids, sparseGRM = .saige_fast_read(info[["matrix"]]))
+}
+
+# The matrix of a .mtx file of SAIGE or saige_fast with its sample IDs as names.
+read_sparse_grm <- function(sparseGRMFile, sparseGRMSampleIDFile = paste0(sparseGRMFile, ".sampleIDs.txt")) {
+    K <- .saige_fast_read(sparseGRMFile)
+    ids <- readLines(sparseGRMSampleIDFile)
+    if (length(ids) != nrow(K)) stop("saige_fast: ", sparseGRMFile, " has ", nrow(K), " samples and ", sparseGRMSampleIDFile, " has ", length(ids))
+    dimnames(K) <- list(ids, ids)
+    K
+}
+
+# The files other programs read, from a .mtx file of SAIGE or saige_fast; the value is the
+# output prefix. format "gcta": <prefix>.grm.sp and <prefix>.grm.id; "grab": <prefix>.SparseGRM.txt.
+export_sparse_grm <- function(sparseGRMFile, format = c("gcta", "grab"), outputPrefix = sub("\\.mtx$", "", sparseGRMFile),
+                              sparseGRMSampleIDFile = paste0(sparseGRMFile, ".sampleIDs.txt"), famFile = NULL,
+                              program = getOption("saige_fast.program", "saige_fast")) {
+    program <- .saige_fast_program(program)
+    format <- match.arg(format)
+    args <- c("exportSparseGRM", paste0("--sparseGRMFile=", path.expand(sparseGRMFile)),
+              paste0("--sparseGRMSampleIDFile=", path.expand(sparseGRMSampleIDFile)),
+              paste0("--format=", format), paste0("--outputPrefix=", path.expand(outputPrefix)))
+    if (!is.null(famFile)) args <- c(args, paste0("--famFile=", path.expand(famFile)))
+    .saige_fast_run(program, args)
+    invisible(outputPrefix)
+}

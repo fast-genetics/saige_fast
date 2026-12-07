@@ -92,13 +92,16 @@ fn create(argv: &[String]) -> Result<(), String> {
     let exports: Vec<String> = take("export").map(|v| v.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect()).unwrap_or_default();
     for f in &exports { if !matches!(f.as_str(), "gcta" | "fastgwa" | "fastGWA" | "grab" | "GRAB") { return Err(format!("--export: unknown format '{f}': gcta or grab")); } }
     let info = take("info");
+    // the name after the prefix as R pastes it (r/saige_fast.R passes it)
+    let tail = take("fileTail");
     let _ = take("memoryChunk");
     if let Some(k) = a.keys().next() { return Err(format!("unknown option: --{k}")); }
     let mut fs = Fileset::open(&bed, &bim, &fam)?;
-    let grm = sparse::create(&mut fs, &o)?;
-    let stem = format!("{out}{}", file_tail(&o));
+    // the sample IDs first, as SAIGE writes them before it looks at the markers
+    let stem = format!("{out}{}", tail.unwrap_or_else(|| file_tail(&o)));
     let ids = format!("{stem}.sampleIDs.txt");
     std::fs::write(&ids, fs.ids.iter().map(|s| format!("{s}\n")).collect::<String>()).map_err(|e| format!("cannot write {ids}: {e}"))?;
+    let grm = sparse::create(&mut fs, &o)?;
     let f = std::fs::File::create(&stem).map_err(|e| format!("cannot write {stem}: {e}"))?;
     mtx::write_symmetric(std::io::BufWriter::with_capacity(1 << 20, f), grm.n, &grm.columns()).map_err(|e| format!("cannot write {stem}: {e}"))?;
     eprintln!("saige_fast {}: {} samples, {} markers ({} pass the filters, {} of them can be drawn); {} candidate pairs, {} related pairs kept; {} thread{}",
@@ -113,8 +116,8 @@ fn create(argv: &[String]) -> Result<(), String> {
         for f in &exports { eprintln!("Wrote {}", sp.write(f, base)?.join(" and ")); }
     }
     if let Some(p) = info {
-        let text = format!("samples\t{}\nmarkers\t{}\nmarkers_pass\t{}\nmarkers_for_draw\t{}\ncandidates\t{}\npairs\t{}\nmatrix\t{}\nsample_ids\t{}\n",
-            grm.n, grm.markers_total, grm.markers_pass, grm.markers_for_draw, grm.candidates, grm.pairs.len(), stem, ids);
+        let text = format!("samples\t{}\nmarkers\t{}\nmarkers_pass\t{}\nmarkers_for_draw\t{}\ndraw_n\t{}\ncandidates\t{}\npairs\t{}\nmatrix\t{}\nsample_ids\t{}\n",
+            grm.n, grm.markers_total, grm.markers_pass, grm.markers_for_draw, grm.draw_n, grm.candidates, grm.pairs.len(), stem, ids);
         std::fs::write(&p, text).map_err(|e| format!("cannot write {p}: {e}"))?;
     }
     Ok(())
