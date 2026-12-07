@@ -73,7 +73,7 @@ pub fn create(fs: &mut Fileset, o: &Opts) -> Result<Grm, String> {
     let mut markers: Vec<Marker> = Vec::new();       // the passing ones, in order
     let mut pass_at: Vec<u32> = Vec::new();          // their place in the file
     let mut raw = Vec::new();
-    let block = 4096usize;
+    let block = ((32usize << 20) / fs.bpl).clamp(16, 4096);
     let mut first = 0;
     while first < fs.m {
         let cnt = block.min(fs.m - first);
@@ -148,48 +148,8 @@ pub fn create(fs: &mut Fileset, o: &Opts) -> Result<Grm, String> {
     let missed_is_candidate = missed.is_some_and(|p| cand.binary_search(&p).is_ok());
     if o.exact { if let Some(p) = missed { if let Ok(at) = cand.binary_search(&p) { cand.remove(at); } } }
     // ---- 4: all passing markers for the candidates and for the diagonal
-    let mut acc = vec![0f32; cand.len()];
-    let mut diag = vec![0f32; n];
-    let mut dosb = vec![0u8; 0];
-    let mut tabs: Vec<[f32; 9]> = Vec::new();
-    let b2 = 64usize.min(m_pass.max(1));
-    let mut at = 0usize;
-    while at < m_pass {
-        let cnt = b2.min(m_pass - at);
-        dosb.resize(cnt * n, 0);
-        tabs.clear();
-        for l in 0..cnt {
-            let mk = &markers[at + l];
-            fs.read_raw(pass_at[at + l] as usize, 1, &mut raw)?;
-            geno::dosages(&raw, n, mk.fill, &mut dosb[l * n..(l + 1) * n]);
-            let a = geno::std_values(mk);
-            // setSparseKinLookUpArr: the nine products, the lower ones copied from the upper
-            tabs.push([a[0] * a[0], a[0] * a[1], a[0] * a[2], a[0] * a[1], a[1] * a[1], a[1] * a[2], a[0] * a[2], a[1] * a[2], a[2] * a[2]]);
-        }
-        let (dosb, tabs, cand) = (&dosb, &tabs, &cand);
-        let chunk_p = cand.len().div_ceil(threads).max(1);
-        let chunk_d = n.div_ceil(threads).max(1);
-        std::thread::scope(|s| {
-            for (ci, part) in acc.chunks_mut(chunk_p).enumerate() {
-                s.spawn(move || {
-                    let pairs = &cand[ci * chunk_p..ci * chunk_p + part.len()];
-                    for l in 0..cnt {
-                        let (row, t) = (&dosb[l * n..(l + 1) * n], &tabs[l]);
-                        for (v, &(i, j)) in part.iter_mut().zip(pairs) { *v += t[row[i as usize] as usize * 3 + row[j as usize] as usize]; }
-                    }
-                });
-            }
-            for (ci, part) in diag.chunks_mut(chunk_d).enumerate() {
-                s.spawn(move || {
-                    for l in 0..cnt {
-                        let (row, t) = (&dosb[l * n + ci * chunk_d..], &tabs[l]);
-                        for (v, &g) in part.iter_mut().zip(row) { *v += t[g as usize * 4]; }
-                    }
-                });
-            }
-        });
-        at += cnt;
-    }
+    let plain = std::env::var_os("SAIGE_FAST_PLAIN").is_some();
+    let crate::refine::Refined { acc, diag } = crate::refine::refine(fs, &markers, &pass_at, &cand, threads, !o.diag_one, plain)?;
     lap("the candidates and the diagonal on all markers");
     let m_f = m_pass as f32;
     let mut pairs = Vec::new();

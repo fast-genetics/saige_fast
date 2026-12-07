@@ -25,13 +25,16 @@ fn every_case_of_the_key() {
         let dir = key().join("cases").join(name);
         let status: i32 = std::fs::read_to_string(dir.join("status")).unwrap_or_else(|_| panic!("no key for {name}")).trim().parse().unwrap();
         // the threads of the key and two other numbers: the result may not depend on them
-        for t in [threads, "1", "5"] {
+        // and once without vector instructions (the path of other processors)
+        for t in [threads, "1", "5", "plain"] {
             n += 1;
-            let out = tmp.join(format!("{name}_{t}"));
+            let plain = t == "plain";
+            let t = if plain { "3" } else { t };
+            let out = tmp.join(format!("{name}_{t}{}", if plain { "p" } else { "" }));
             let run = Command::new(env!("CARGO_BIN_EXE_saige_fast"))
                 .arg("createSparseGRM").arg(format!("--plinkFile={}", prefix_of(set).display()))
                 .arg(format!("--outputPrefix={}", out.display())).arg(format!("--nThreads={t}")).arg("--exact")
-                .args(opts.split_whitespace()).output().unwrap();
+                .args(opts.split_whitespace()).envs(plain.then_some(("SAIGE_FAST_PLAIN", "1"))).output().unwrap();
             let err = String::from_utf8_lossy(&run.stderr).to_string();
             if status != 0 {
                 let want = std::fs::read_to_string(dir.join("error.txt")).unwrap_or_default();

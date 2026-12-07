@@ -94,7 +94,14 @@ pub fn count_codes(raw: &[u8], n: usize) -> [u32; 4] {
     let full = n / 4;
     // per byte: the number of codes 1, 2 and 3 from bit tricks; code 0 is the rest
     let (mut c1, mut c2, mut c3) = (0u32, 0u32, 0u32);
-    for &b in &raw[..full] {
+    const LO: u64 = 0x5555_5555_5555_5555;
+    let mut words = raw[..full].chunks_exact(8);
+    for w in &mut words {
+        let b = u64::from_le_bytes(w.try_into().unwrap());
+        let (lo, hi) = (b & LO, (b >> 1) & LO);
+        c1 += (lo & !hi).count_ones(); c2 += (hi & !lo).count_ones(); c3 += (lo & hi).count_ones();
+    }
+    for &b in words.remainder() {
         let (lo, hi) = (b & 0x55, (b >> 1) & 0x55);
         c1 += (lo & !hi).count_ones(); c2 += (hi & !lo).count_ones(); c3 += (lo & hi).count_ones();
     }
