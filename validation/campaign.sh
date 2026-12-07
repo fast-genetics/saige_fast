@@ -9,6 +9,9 @@
 # One line per fileset and program is added to <output directory>/results.tsv; a fileset that
 # already has its lines is skipped, so a run that was cut short can be started again.
 # Options of createSparseGRM for both programs: $GRM_OPTS. Only one of the two: $ONLY=saige|fast.
+# SAIGE starts as many threads as the machine has processors whatever --nThreads says, and
+# they cost it much; $SAIGE_ENV (for example RCPP_PARALLEL_NUM_THREADS=1) is set for SAIGE
+# alone, and $SAIGE_LABEL names such a run in the table (default: SAIGE).
 set -u
 BIN=$1; OUT=$2; T=$3; shift 3
 mkdir -p "$OUT"
@@ -17,6 +20,7 @@ RES="$OUT/results.tsv"
 CPU=$(grep -m1 "model name" /proc/cpuinfo | sed 's/.*: //'); [ -n "$CPU" ] && [ "$CPU" != unknown ] || CPU="family $(grep -m1 'cpu family' /proc/cpuinfo | sed 's/.*: //') model $(grep -m1 -E '^model\s' /proc/cpuinfo | sed 's/.*: //')"
 grep -m1 flags /proc/cpuinfo | grep -q avx512f && CPU="$CPU, AVX-512"
 W=$(mktemp -d)
+SL=${SAIGE_LABEL:-SAIGE}
 for P in "$@"; do
   name=$(basename "$P")
   n=$(wc -l < "$P.fam"); m=$(wc -l < "$P.bim")
@@ -25,11 +29,11 @@ for P in "$@"; do
     entries=$(sed -n 2p "$3" 2>/dev/null | cut -d' ' -f3)
     printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$name" "$1" "$T" "$n" "$m" "$wall" "$user" "$sys" "$(awk -v a="$user" -v b="$sys" "BEGIN { print a + b }")" "$((rss / 1024))" "${entries:-NA}" "$4" "$CPU" >> "$RES"
   }
-  if [ "${ONLY:-}" != fast ] && ! grep -q "^$name	SAIGE	" "$RES"; then
+  if [ "${ONLY:-}" != fast ] && ! grep -q "^$name	$SL	" "$RES"; then
     # shellcheck disable=SC2086
-    (cd /app && /usr/bin/time -f "%e %U %S %M" -o "$W/t_saige" pixi run createSparseGRM.R --plinkFile="$P" --outputPrefix="$W/s_$name" --nThreads="$T" ${GRM_OPTS:-}) > "$OUT/${name}_saige.log" 2>&1
+    (cd /app && /usr/bin/time -f "%e %U %S %M" -o "$W/t_saige" env ${SAIGE_ENV:-} pixi run createSparseGRM.R --plinkFile="$P" --outputPrefix="$W/s_$name" --nThreads="$T" ${GRM_OPTS:-}) > "$OUT/${name}_saige.log" 2>&1
     S=$(ls "$W"/s_"$name"_*.sparseGRM.mtx 2>/dev/null | head -1)
-    if [ -n "$S" ]; then cp "$S" "$OUT/${name}_saige.mtx"; cp "$S.sampleIDs.txt" "$OUT/${name}_saige.ids"; line SAIGE "$W/t_saige" "$S" "-"; else echo "SAIGE failed on $name" >&2; tail -5 "$OUT/${name}_saige.log" >&2; fi
+    if [ -n "$S" ]; then cp "$S" "$OUT/${name}_saige.mtx"; cp "$S.sampleIDs.txt" "$OUT/${name}_saige.ids"; line "$SL" "$W/t_saige" "$S" "-"; else echo "SAIGE failed on $name" >&2; tail -5 "$OUT/${name}_saige.log" >&2; fi
   fi
   if [ "${ONLY:-}" != saige ] && ! grep -q "^$name	saige_fast	" "$RES"; then
     # shellcheck disable=SC2086
