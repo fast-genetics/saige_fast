@@ -15,9 +15,18 @@
 //!    when the sum divided by the number of markers reaches the cut-off. The diagonal is the
 //!    same sum of each sample with itself.
 use crate::geno::{self, Fileset, Marker};
-use fast_openblas::v0330::{arma_dot_f32_haswell_block, AlignedRows};
+use fast_openblas::v0330::{arma_dot_f32_haswell_block, arma_dot_f32_haswell_block_plain, AlignedRows};
 use fast_rlib::rng::Rng;
 use std::sync::atomic::{AtomicUsize, Ordering};
+
+/// The state of R's random number generator when the markers are drawn.
+#[derive(Clone, Debug)]
+pub enum Seed {
+    /// after `set.seed(n)`: createSparseGRM.R calls `set.seed(1)`
+    Set(i32),
+    /// `.Random.seed` of an R session: what `SAIGE::createSparseGRM()` called from R draws from
+    State(Vec<i32>),
+}
 
 #[derive(Clone, Debug)]
 pub struct Opts {
@@ -27,13 +36,15 @@ pub struct Opts {
     pub max_missing: f64,
     pub diag_one: bool,
     pub threads: usize,
-    /// the seed of R's generator before the markers are drawn (`set.seed(1)` in createSparseGRM.R)
-    pub seed: i32,
+    /// R's generator before the markers are drawn
+    pub seed: Seed,
     /// SAIGE 1.5.1 exactly: the pair its loop never visits stays out
     pub exact: bool,
+    /// without vector instructions (what other processors run; for tests)
+    pub plain: bool,
 }
 impl Default for Opts {
-    fn default() -> Opts { Opts { num_random: 2000, cutoff: 0.125, min_maf: 0.01, max_missing: 0.15, diag_one: false, threads: 1, seed: 1, exact: false } }
+    fn default() -> Opts { Opts { num_random: 2000, cutoff: 0.125, min_maf: 0.01, max_missing: 0.15, diag_one: false, threads: 1, seed: Seed::Set(1), exact: false, plain: false } }
 }
 
 pub struct Grm {
@@ -95,7 +106,7 @@ pub fn create(fs: &mut Fileset, o: &Opts) -> Result<Grm, String> {
         let cmp = if o.min_maf > 0.0 { ">=" } else { ">" };
         return Err(format!("ERROR! not enough genetic markers with MAF {cmp} {maf} to detect which samples are related\nTry include at least {k} genetic markers with MAF {cmp} {maf} in the plink file\n", maf = r_number(o.min_maf), k = o.num_random));
     }
-    let mut rng = Rng::set_seed(o.seed);
+    let mut rng = match &o.seed { Seed::Set(n) => Rng::set_seed(*n), Seed::State(v) => Rng::from_random_seed(v)? };
     let drawn: Vec<usize> = rng.sample(&for_draw, Some(o.num_random), false)?.iter().map(|&v| v as usize - 1).collect();
     let msub = drawn.len();
     // ---- 3: the standardised genotypes at the drawn markers, a row of floats per sample
@@ -116,6 +127,7 @@ pub fn create(fs: &mut Fileset, o: &Opts) -> Result<Grm, String> {
     let msub_f = msub as f32;
     // Blocks of 256 samples are the work of a thread. A block stays in the outer caches
     // while the samples after it pass by, 24 at a time; inside, eight samples meet eight.
+    let plain_first = o.plain;
     const BLOCK: usize = 256;
     const PASS: usize = 24;
     const SMALL_I: usize = 8;
@@ -143,7 +155,7 @@ pub fn create(fs: &mut Fileset, o: &Opts) -> Result<Grm, String> {
                         if je - 1 > ia {
                             let (ni, nj) = (ie - ia, je - ja);
                             let o = &mut out[..ni * nj];
-                            arma_dot_f32_haswell_block(std.rows(ia, ie), ni, std.rows(ja, je), nj, msub, stride, &mut scratch, o);
+                            if plain_first { arma_dot_f32_haswell_block_plain(std.rows(ia, ie), ni, std.rows(ja, je), nj, msub, stride, o); } else { arma_dot_f32_haswell_block(std.rows(ia, ie), ni, std.rows(ja, je), nj, msub, stride, &mut scratch, o); }
                             for i in ia..ie {
                                 for j in ja.max(i + 1)..je {
                                     if o[(i - ia) * nj + (j - ja)] / msub_f >= cutoff_f { mine.push((i as u32, j as u32)); }
@@ -170,7 +182,7 @@ pub fn create(fs: &mut Fileset, o: &Opts) -> Result<Grm, String> {
     let missed_is_candidate = missed.is_some_and(|p| cand.binary_search(&p).is_ok());
     if o.exact { if let Some(p) = missed { if let Ok(at) = cand.binary_search(&p) { cand.remove(at); } } }
     // ---- 4: all passing markers for the candidates and for the diagonal
-    let plain = std::env::var_os("SAIGE_FAST_PLAIN").is_some();
+    let plain = o.plain;
     let crate::refine::Refined { acc, diag } = crate::refine::refine(fs, &markers, &pass_at, &cand, threads, !o.diag_one, plain)?;
     lap("the candidates and the diagonal on all markers");
     let m_f = m_pass as f32;

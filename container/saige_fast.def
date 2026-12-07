@@ -1,0 +1,34 @@
+# Apptainer / Singularity image of saige_fast, built from source. From a clean checkout:
+#   apptainer build saige_fast-X.Y.Z-x86_64.sif container/saige_fast.def
+#   apptainer run saige_fast-X.Y.Z-x86_64.sif selftest
+# The image of a release is built this way by .github/workflows/release.yml (job apptainer).
+Bootstrap: docker
+From: rust:1-bookworm
+Stage: build
+
+%files
+    Cargo.toml /src/Cargo.toml
+    Cargo.lock /src/Cargo.lock
+    rust-toolchain.toml /src/rust-toolchain.toml
+    src /src/src
+    tests/key/cases /src/tests/key/cases
+
+%post
+    cd /src && cargo build --release --locked
+
+Bootstrap: docker
+From: debian:bookworm-slim
+Stage: final
+
+%files from build
+    /src/target/release/saige_fast /usr/local/bin/saige_fast
+
+%test
+    saige_fast selftest
+
+%runscript
+    exec saige_fast "$@"
+
+%help
+    saige_fast: kinship and FST for arbitrary population structure from a PLINK fileset, the
+    numbers of the R package popkin. Commands: popkin, inbr, fst, pwfst and others; selftest.
