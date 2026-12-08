@@ -8,7 +8,7 @@ validation/synthetic/simulate.py of the tool and commit it with the list of coho
               [--related 0.2] [--duplicates 0.001] [--spectrum common|sequencing]
               [--missing 0.0] [--seed 1] [--chunk 2000]
               [--ld 0.98 [--founders 200]] [--spacing 1000]
-              [--traits 2 [--causal 10] [--h2 0.1]]
+              [--traits 2 [--causal 10] [--h2 0.1] [--mixed-model-table [--prevalence 0.1]]]
               [--plan] [--force]
 
 The model (Balding-Nichols subpopulations with admixture): every locus has an ancestral
@@ -55,6 +55,13 @@ Catalog's harmonised format; a p-value below the smallest double is written from
 logarithm (as text such as 3.21e-400), which is how such tables store it. Compress with
 bgzip and index with `tabix -s 1 -b 2 -e 2 -S 1` for the tools that read windows.
 
+--mixed-model-table (an extension of this copy for saige_fast; needs --traits) also writes
+PREFIX.glmm.tsv, the phenotype table a mixed-model association tool such as SAIGE takes:
+IID, two covariates (x1 normal, x2 zero or one with probability one half), y_quantitative
+(trait 1 plus 0.4 x1 + 0.3 x2) and y_binary (the last trait plus the same covariate effects
+as a liability, cut so that a share --prevalence are cases). The covariates come from a
+stream of their own, so the genotypes and the traits do not depend on the option.
+
 Writes PREFIX.bed/.bim/.fam, PREFIX.labs.txt (one label per individual), PREFIX.pedigree.tsv
 (who is whose child or copy), with --traits PREFIX.pheno.tsv, PREFIX.traitT.sumstats.tsv and
 PREFIX.traitT.causal.tsv, and PREFIX.sim.txt (the settings, the numpy version and the
@@ -80,10 +87,12 @@ ap.add_argument("--seed", type=int, default=1); ap.add_argument("--chunk", type=
 ap.add_argument("--ld", type=float, default=0.0); ap.add_argument("--founders", type=int, default=200); ap.add_argument("--spacing", type=int, default=1)
 ap.add_argument("--traits", type=int, default=0); ap.add_argument("--causal", type=int, default=10); ap.add_argument("--h2", type=float, default=0.1)
 ap.add_argument("--plan", action="store_true"); ap.add_argument("--force", action="store_true")
+ap.add_argument("--mixed-model-table", action="store_true"); ap.add_argument("--prevalence", type=float, default=0.1)
 a = ap.parse_args()
 n, m, K, F, H, T = a.n, a.m, a.k, a.fst, a.founders, a.traits
 if not 0 <= a.ld < 1: sys.exit("--ld must be 0 (independent loci) or between 0 and 1")
 if T and not (0 < a.h2 < 1 and 1 <= a.causal <= m): sys.exit("--h2 must be between 0 and 1, --causal between 1 and --m")
+if a.mixed_model_table and not (T and 0 < a.prevalence < 1): sys.exit("--mixed-model-table needs --traits and a --prevalence between 0 and 1")
 if a.ld and K * H > 32767: sys.exit("--k times --founders must be below 32768")
 if m * a.spacing > 2**31 - 1: sys.exit("the last position (--m times --spacing) is beyond what PLINK reads")
 
@@ -298,6 +307,20 @@ if T:
         for i in range(n):
             f.write(f"pop{home[i] + 1}\tid{i + 1}\t" + "\t".join(f"{v:.10g}" for v in Y[i]) + "\n")
     hashes.append(("the phenotype file", sha_of(a.out + ".pheno.tsv")))
+    if a.mixed_model_table:
+        rng3 = np.random.Generator(np.random.PCG64([a.seed, 2]))     # its own stream again
+        x1 = rng3.standard_normal(n)
+        x2 = (rng3.random(n) < 0.5).astype(int)
+        fixed = 0.4 * x1 + 0.3 * x2
+        yq = Y[:, 0] + fixed
+        liability = Y[:, T - 1] + fixed
+        cut = np.sort(liability)[min(n - 1, int((1 - a.prevalence) * n))]
+        yb = (liability > cut).astype(int)
+        with open(a.out + ".glmm.tsv", "w") as f:
+            f.write("IID\tx1\tx2\ty_quantitative\ty_binary\n")
+            for i in range(n):
+                f.write(f"id{i + 1}\t{x1[i]:.6f}\t{x2[i]}\t{yq[i]:.6f}\t{yb[i]}\n")
+        hashes.append(("the table for mixed models", sha_of(a.out + ".glmm.tsv")))
     for t in range(T):
         with open(f"{a.out}.trait{t + 1}.causal.tsv", "w") as f:
             f.write("rsid\tbase_pair_location\teffect_on_standardised_genotype\n")
@@ -336,7 +359,8 @@ if T:
 with open(a.out + ".sim.txt", "w") as f:
     f.write(f"simulate.py --n {n} --m {m} --k {K} --fst {F} --admixed {a.admixed} --related {a.related} --duplicates {a.duplicates} --spectrum {a.spectrum} --missing {a.missing} --seed {a.seed} --chunk {a.chunk}"
             + (f" --ld {a.ld} --founders {H}" if a.ld else "") + (f" --spacing {a.spacing}" if a.spacing != 1 else "")
-            + (f" --traits {T} --causal {a.causal} --h2 {a.h2}" if T else "") + "\n")
+            + (f" --traits {T} --causal {a.causal} --h2 {a.h2}" if T else "")
+            + (f" --mixed-model-table --prevalence {a.prevalence}" if a.mixed_model_table else "") + "\n")
     f.write(f"{n_fam} families of eight, {n_dup} copies\nnumpy {np.__version__}\n")
     for what, h in hashes:
         f.write(f"sha256 of {what}: {h}\n")

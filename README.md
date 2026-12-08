@@ -6,10 +6,10 @@
   <a href="https://github.com/fast-genetics/saige_fast/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/fast-genetics/saige_fast?color=2a78d6"></a>
   <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-GPL--3.0-2a78d6"></a>
   <a href="#install"><img alt="platform" src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-59636e"></a>
-  <a href="docs/VALIDATION.md"><img alt="validated" src="https://img.shields.io/badge/validated-391%20runs%20identical-1baf7a"></a>
+  <a href="docs/VALIDATION.md"><img alt="validated" src="https://img.shields.io/badge/validated-384%20runs%20identical-1baf7a"></a>
 </p>
 
-| 5× | 51× | 0 of 391 | 1 file |
+| 5× | 51× | 0 of 384 | 1 file |
 |:---:|:---:|:---:|:---:|
 | less CPU time for the null model (step 1), on one thread and on eight | less CPU time for the sparse matrix over the 1000 Genomes campaign; 4 to 7× for 50,000 people and more | runs differ from SAIGE held to one thread | no dependencies, Linux, macOS, Windows |
 
@@ -105,8 +105,8 @@ results exactly, errors included, for reproducing an existing analysis.
 | The same data again and again: does SAIGE itself write the same file? Processors without AVX-512 | 70 runs | **0** |
 | Called from R: value, files, messages and the state of the random generator against `SAIGE::createSparseGRM()` | 12 cases | **0** |
 | SAIGE's next step (`step1_fitNULLGLMM.R`) on the matrix of saige_fast and on SAIGE's: null model and variance ratios | 2 traits | **0** |
-| **Step 1**, the model file and the variance ratios: SAIGE's example data over its options (29 with the full matrix, 12 with a sparse one), the bundled key (10), 5,000 simulated people (2), 50,000 with a sparse matrix (2) | 55 runs | **0** |
-| **Step 2**, the result file: SAIGE's example data over its options (31 runs, 405,161 tests), the bundled key (11), 5,000 and 50,000 simulated people (3 runs, 300,000 tests) | 45 runs | **0** |
+| **Step 1**, the model file and the variance ratios: SAIGE's example data over its options (29 with the full matrix, 12 with a sparse one), the bundled key (10) | 51 runs | **0** |
+| **Step 2**, the result file: SAIGE's example data over its options (31 runs, 405,161 tests), the bundled key (11) | 42 runs | **0** |
 | Steps 1 and 2 called from R against SAIGE's functions: model, variance ratios, results, the state of the random generator | 4 cases | **0** |
 | SAIGE's own step 2 on the models of saige_fast | 9 cases | **0** |
 
