@@ -53,9 +53,9 @@ the release page.
 * **`--exact`:** SAIGE 1.5.1 exactly, without that pair. Use it to reproduce an existing
   analysis.
 
-Both modes give the bytes SAIGE gives when SAIGE runs with one thread. SAIGE with several
-threads does not always give the same file twice (`docs/SAIGE_NOTES.md`); saige_fast gives
-the same file with any number of threads.
+Both modes give the same file with any number of threads and on any processor. SAIGE itself
+does not always: on processors with AVX-512 a few of its runs differed from its other runs
+in one or two values, by less than 1e-4 (`docs/SAIGE_NOTES.md`, 3.3).
 
 ## `createSparseGRM`
 
@@ -140,9 +140,10 @@ times in a session; SAIGE's function cannot (`docs/SAIGE_NOTES.md`).
 
 * Do not give `--numRandomMarkerforSparseKin` more markers than pass the filters: the program
   stops, as SAIGE does.
-* Do not expect the files of SAIGE run with several threads to be identical from run to run,
-  or to saige_fast: compare with SAIGE held to one thread
-  (`RCPP_PARALLEL_NUM_THREADS=1 createSparseGRM.R ...`; `--nThreads=1` alone does not hold it).
+* Do not conclude from one differing file of SAIGE that the port is off: on processors with
+  AVX-512 SAIGE now and then differs from itself in a value or two. Run SAIGE again
+  (`validation/repeat_saige.sh`). To run SAIGE cheaply, hold it to one thread:
+  `RCPP_PARALLEL_NUM_THREADS=1 createSparseGRM.R ...` (`--nThreads=1` alone does not hold it).
 * Do not use the matrix as a full relationship matrix: pairs below the cut-off are absent.
 * Do not pass an unpruned sequencing fileset: it works, but SAIGE's method is meant for
   common, pruned markers, and the time of the second stage grows with the markers.

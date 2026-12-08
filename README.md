@@ -1,14 +1,238 @@
-# saige_fast
+<h1 align="center">saige_fast</h1>
 
-The sparse genetic relationship matrix of [SAIGE](https://github.com/saigegit/SAIGE)
-(`createSparseGRM.R`, SAIGE 1.5.1) from a PLINK fileset: the same file, byte for byte, in a
-fraction of the time, and the same matrix in the formats GCTA fastGWA, GRAB, GMMAT and STAAR
-read.
+<p align="center"><b>The sparse genetic relationship matrix of SAIGE, from a PLINK fileset.<br>SAIGE's file, byte for byte, at 7 to PUB_RATIO× less CPU time: 400,000 people in under five minutes.</b></p>
 
-**In progress.** The port reproduces SAIGE on the bundled answer key (`cargo test --release`);
-the validation on public data and the benchmarks are being run, and this page will be
-replaced by the full one with the first release. How to use it: [AGENTS.md](AGENTS.md).
-The work is tracked in [fast-genetics/skills, issue 63](https://github.com/fast-genetics/skills/issues/63).
+<p align="center">
+  <a href="https://github.com/fast-genetics/saige_fast/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/fast-genetics/saige_fast?color=2a78d6"></a>
+  <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-GPL--3.0-2a78d6"></a>
+  <a href="#install"><img alt="platform" src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-59636e"></a>
+  <a href="docs/VALIDATION.md"><img alt="validated" src="https://img.shields.io/badge/validated-281%20runs%20identical-1baf7a"></a>
+</p>
 
-Licence: GPL-3.0-or-later. SAIGE is by Wei Zhou and the SAIGE authors, GPL (>= 2); see
-[THIRD_PARTY.md](THIRD_PARTY.md).
+| PUB_RATIO× | 0 of 281 | 1 file |
+|:---:|:---:|:---:|
+| less CPU time than SAIGE over the 1000 Genomes campaign; 7× for a cohort of 50,000 and more | runs differ from SAIGE 1.5.1 held to one thread | no dependencies, Linux, macOS, Windows |
+
+saige_fast is a rewrite of the first command of [SAIGE](https://github.com/saigegit/SAIGE),
+`createSparseGRM.R`, which finds the related pairs of a cohort and writes the sparse matrix
+that SAIGE, SAIGE-GENE+ and SAIGE-QTL take. The method is unchanged and every operation is
+done in SAIGE's order, so the file is the same; it also writes the matrix for GCTA fastGWA
+and GRAB and reads it into R for GMMAT and STAAR. The rest of SAIGE is not here. For a few
+thousand people SAIGE itself is fine, if it is held to one thread
+([when SAIGE is fine](docs/BENCHMARKS.md#3-when-saige-itself-is-fine)).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/headline-dark.svg">
+  <img alt="CPU time of SAIGE and saige_fast for the sparse relationship matrix of 10,000, 50,000 and 400,000 people" src="docs/img/headline-light.svg" width="760">
+</picture>
+
+<sub>CPU time for 100,000 markers on simulated cohorts with families. Grey: SAIGE 1.5.1 held to one thread, its cheapest way to run (with its own threads it needs more CPU time, and for small cohorts more wall time too). Blue: saige_fast, one thread for the first two rows; for 400,000 people 32 threads, 4.6 minutes of wall time, with SAIGE's bar an estimate from its scaling. The number on the right is the ratio.</sub>
+
+## Install
+
+```bash
+curl -L -o saige_fast https://github.com/fast-genetics/saige_fast/releases/latest/download/saige_fast-x86_64-linux
+chmod +x saige_fast && ./saige_fast selftest
+```
+
+One file, nothing else to install: Linux on Intel or AMD, glibc 2.17 or newer, the reference
+platform, where results are identical to SAIGE. On other systems build it from source, which
+needs a Rust toolchain and a minute:
+
+```bash
+git clone https://github.com/fast-genetics/saige_fast && cd saige_fast
+cargo build --release && target/release/saige_fast selftest
+```
+
+| System | Results |
+|---|---|
+| Linux, arm64 | expected identical (no maths library is involved); not run by us |
+| macOS on Apple silicon | expected identical; not run by us |
+| Windows, x86-64 | expected identical; not run by us |
+
+`selftest` checks the build on your machine against two stored results of SAIGE. Containers:
+`docker run ghcr.io/fast-genetics/saige_fast:latest` (or
+`apptainer pull docker://ghcr.io/fast-genetics/saige_fast:latest`), or the Apptainer image
+of the release, `saige_fast-X.Y.Z-x86_64.sif`.
+
+## Quick start
+
+```bash
+saige_fast createSparseGRM --plinkFile=mydata --outputPrefix=out --nThreads=16
+```
+
+In: the PLINK fileset you would give SAIGE (common, pruned markers), and SAIGE's options
+under SAIGE's names. Out: `out_relatednessCutoff_0.125_2000_randomMarkersUsed.sparseGRM.mtx`
+and its `.sampleIDs.txt`, the two files `step1_fitNULLGLMM.R` takes. Add
+`--export=gcta,grab` for the files of GCTA fastGWA and GRAB; in R,
+`source("r/saige_fast.R")` gives `createSparseGRM_fast()` (the arguments and the value of
+SAIGE's function) and `read_sparse_grm()` (the matrix for GMMAT and STAAR). A runnable
+example is `examples/run.sh`.
+
+By default saige_fast runs with the correction listed under
+[Errors of SAIGE that are fixed here](#errors-that-are-fixed). `--exact` gives SAIGE's
+results exactly, errors included, for reproducing an existing analysis.
+
+## Is it really the same?
+
+| What was compared with SAIGE 1.5.1 | How much | Different |
+|---|---:|---:|
+| The bundled answer key: 66 cases from SAIGE (2 to 1,000 people; missing genotypes; markers on the edges of the filters; every option; the stops), each with three numbers of threads and without vector instructions | 264 runs | **0** |
+| 1000 Genomes: all 3,202 people, each continental group, an unpruned chromosome; several settings | 17 runs | **0** |
+| Simulated cohorts of 2,000 to SIM_ONE_MAX people, SAIGE held to one thread | SIM_ONE_RUNS runs | **0** |
+| The same data again and again: does SAIGE itself write the same file? Processors without AVX-512 | 70 runs | **0** |
+| Called from R: value, files, messages and the state of the random generator against `SAIGE::createSparseGRM()` | 12 cases | **0** |
+| SAIGE's next step (`step1_fitNULLGLMM.R`) on the matrix of saige_fast and on SAIGE's: null model and variance ratios | 2 traits | **0** |
+
+The comparison is of the exact mode on Linux x86-64, the reference platform; the files are
+compared byte for byte. The first two rows can be repeated from public data alone. On
+processors with AVX-512, 4 of 22 runs of SAIGE differed from SAIGE's own other runs of the
+same data in one or two values, by less than 1e-4; saige_fast writes the file of those other
+runs on every processor ([docs/VALIDATION.md](docs/VALIDATION.md), section 4). The method
+draws its 2,000 markers at random with the seed SAIGE's script sets: both modes draw exactly
+SAIGE's markers, with any number of threads.
+
+<a name="errors-that-are-fixed"></a>
+<details>
+<summary><b>Errors of SAIGE that are fixed here</b></summary>
+
+**One pair of samples is never compared.** SAIGE's loop over the pairs stops one short. For
+an even number of samples the two in the middle of the sample file, for an odd number
+samples (N-1)/2 and N, are never looked at: if they are relatives, even duplicates, they are
+missing from the matrix. With two samples no pair is compared. By default saige_fast
+compares the pair like every other and says so when it is kept (a line starting with
+`Note:`). In 15 of the 62 cases of the answer key (which were built to hit it) the pair is related and
+the default mode has this one line more than SAIGE. Nothing else differs between the modes, and no speed-up leaves SAIGE's path of
+operations.
+
+`--exact` turns this off.
+
+Not errors of the result, but worth knowing about SAIGE itself (long form in
+[docs/SAIGE_NOTES.md](docs/SAIGE_NOTES.md)): `--nThreads` does not hold its number of
+threads, and the threads make it slower for small cohorts (2,000 people: 7.5 s with one
+thread, 33 s with four); on processors with AVX-512 its file is not always the same from run
+to run; a second call of `createSparseGRM()` in one R session crashes R.
+
+</details>
+
+<details>
+<summary><b>Commands and options</b></summary>
+
+| Command | Does |
+|---|---|
+| `createSparseGRM` | SAIGE's `createSparseGRM.R`: `--plinkFile` (or `--bedFile`, `--bimFile`, `--famFile`), `--outputPrefix`, `--nThreads`, `--numRandomMarkerforSparseKin` (2000), `--relatednessCutoff` (0.125), `--minMAFforGRM` (0.01), `--maxMissingRateforGRM` (0.15), `--isDiagofKinSetAsOne` (FALSE), `--memoryChunk` (accepted, not used). Of its own: `--exact`, `--seed`, `--export=gcta,grab` |
+| `exportSparseGRM` | a matrix of SAIGE or saige_fast for another program: `--sparseGRMFile`, `--sparseGRMSampleIDFile`, `--format=gcta` (`.grm.sp`, `.grm.id`) or `grab` (`.SparseGRM.txt`), `--famFile` (family IDs for GCTA), `--outputPrefix` |
+| `selftest` | two bundled cases against stored results of SAIGE |
+
+In R (`r/saige_fast.R`): `createSparseGRM_fast()`, `read_sparse_grm()`, `export_sparse_grm()`.
+Not available: the other steps of SAIGE. Everything is in [AGENTS.md](AGENTS.md).
+
+</details>
+
+<details>
+<summary><b>The matrix in other programs</b></summary>
+
+Each export was given to the real program on 10,000 simulated people, next to the matrix of
+the program's own route (GCTA's `--make-grm`, then `--make-bK-sparse 0.05`):
+
+| Program | Reads | Result with the two matrices |
+|---|---|---|
+| SAIGE `step1_fitNULLGLMM.R` | `.mtx` | identical null model |
+| GCTA fastGWA | `--export=gcta` | the same 4,010 related pairs; -log10 p correlate at 1.000 |
+| GMMAT `glmmkin`, `glmm.score` | `read_sparse_grm()` | genetic variance 0.513 and 0.508; -log10 p correlate at 1.000 |
+| STAAR `fit_null_glmmkin`, `STAAR` | `read_sparse_grm()` | the variance components of GMMAT; the set test runs |
+| GRAB (POLMM) | `--export=grab` | -log10 p correlate at 0.999998 |
+
+GCTA and GRAB use a cut-off of 0.05 (`--relatednessCutoff=0.05`), SAIGE 0.125. SAIGE's
+matrix is not adjusted for ancestry: in a cohort of several ancestries use KING or
+FastSparseGRM ([docs/BENCHMARKS.md](docs/BENCHMARKS.md#4-other-programs), where saige_fast
+is also measured against GCTA, KING, PLINK 2 and FastSparseGRM).
+
+</details>
+
+<details>
+<summary><b>How it was validated</b></summary>
+
+SAIGE 1.5.1 is pinned as its published image, by digest (`container/original/`). The answer
+key holds what it wrote for 66 small cases; `cargo test` replays them without SAIGE. The
+public campaign runs SAIGE and saige_fast back to back on filesets of the 1000 Genomes panel
+prepared as SAIGE's documentation prepares them, and the simulated cohorts (families,
+duplicates, missing genotypes) do the same up to 200,000 people; all files are compared with
+`cmp`. Because SAIGE turned out to differ from itself now and then on some processors, the
+same data were run through SAIGE up to 30 times. How to repeat all of it:
+[docs/VALIDATION.md](docs/VALIDATION.md). Odd but intended behaviour of SAIGE that is
+reproduced: missing genotypes are filled with the most likely genotype; a marker exactly at
+the frequency limit counts for the values but is never drawn; the file of sample IDs is
+written even when the run stops.
+
+</details>
+
+<details>
+<summary><b>Time and memory as the problem grows</b></summary>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/scaling-dark.svg">
+  <img alt="CPU time of SAIGE and saige_fast against the number of people" src="docs/img/scaling-light.svg" width="760">
+</picture>
+
+The cost grows with the square of the number of people. One thread each, 100,000 markers:
+45 s against 4.7 s at 10,000 people, 13 minutes against 1.8 at 50,000. With 32 threads
+saige_fast needs 19 s for 100,000 people, 69 s for 200,000 and 4.6 minutes (2.3 CPU hours,
+3.1 GB) for 400,000; the result does not depend on the threads. SAIGE with its own threads
+needed 20 minutes of wall time for 200,000 people on 16 cores. For a few thousand people
+both take seconds and SAIGE is fine. All tables, the machines and the other programs:
+[docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+
+</details>
+
+<details>
+<summary><b>How it is fast without changing the result</b></summary>
+
+* The first stage (every pair of people on 2,000 markers) is OpenBLAS's dot product,
+  operation for operation, but for a block of people at a time and in stretches that stay
+  in the processor's first cache, where SAIGE fetches 8 kB from main memory for every pair.
+* The second stage (the candidates on all markers) takes sixteen pairs at a time on the two
+  bits per genotype of the file, with the same rounded product and sum per marker.
+* The fileset is never unpacked into memory.
+* Threads split the pairs, never the sum of a pair; SAIGE starts its threads twice for every
+  marker.
+
+</details>
+
+<details>
+<summary><b>Limitations</b></summary>
+
+* Only `createSparseGRM`. The null model and the tests of SAIGE are not ported.
+* Input: a PLINK fileset in variant-major mode.
+* The candidates of the first stage are those of OpenBLAS's kernel for processors with AVX2;
+  on a processor where OpenBLAS uses another kernel a pair exactly at the cut-off could in
+  principle fall on the other side in SAIGE. None did in the runs on such processors.
+* Memory: 8 kB per person (3.1 GB at 400,000 people).
+* Released binary: Linux x86-64. Elsewhere, build from source.
+
+</details>
+
+## Upstream and licence
+
+| | |
+|---|---|
+| Original | [SAIGE](https://github.com/saigegit/SAIGE) 1.5.1, by Wei Zhou and the SAIGE authors |
+| Licence of the original | GPL (>= 2) |
+| What was ported | `extdata/createSparseGRM.R`, `createSparseGRM()` of `R/SAIGE_createSparseGRM.R`, and the functions it calls in `src/SAIGE_fitGLMM_fast.cpp` (the loading of the fileset, the two stages, the diagonal), operation for operation |
+| Other code followed | through [fast_core](https://github.com/fast-genetics/fast_core): OpenBLAS (BSD-3-Clause), Armadillo (Apache-2.0), R (GPL-2 or later), SuiteSparse CHOLMOD's writer (LGPL-2.1 or later) (notices in [THIRD_PARTY.md](THIRD_PARTY.md)) |
+| Licence of saige_fast | GPL-3.0-or-later |
+
+The method is SAIGE's; please cite their papers, not this repository:
+
+* Zhou W, Zhao Z, Nielsen JB, et al. Scalable generalized linear mixed model for region-based association tests in large biobanks and cohorts. *Nature Genetics* 52: 634-639 (2020).
+* Zhou W, Nielsen JB, Fritsche LG, et al. Efficiently controlling for case-control imbalance and sample relatedness in large-scale genetic association studies. *Nature Genetics* 50: 1335-1341 (2018).
+
+## More
+
+- [AGENTS.md](AGENTS.md): every command and option, compact, for people, scripts and AI agents, and how to work on this repository
+- [docs/VALIDATION.md](docs/VALIDATION.md): how it was tested, and how to repeat it
+- [docs/BENCHMARKS.md](docs/BENCHMARKS.md): time and memory, the machines, the other programs
+- [docs/SAIGE_NOTES.md](docs/SAIGE_NOTES.md): the method step by step, what the result rests on, the errors of SAIGE
+- [CONTRIBUTING.md](CONTRIBUTING.md): how to report a result that differs from the original, and how to contribute
+
+Written by Claude (Anthropic's AI model) under the direction of nickhir.

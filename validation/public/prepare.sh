@@ -37,8 +37,9 @@ for s in AFR AMR EAS EUR SAS; do
 done
 plink2 --bfile "${PRE}22" --maf 0.01 --snps-only just-acgt --max-alleles 2 --make-bed --threads "$T" --out kg_chr22 > /dev/null
 # markers as dense as a genotyping array's, not pruned: what KING needs for IBD segments
+# (KING wants the first allele of a marker to be the minor one, as PLINK 1.9 writes it)
 for c in $(seq 1 22); do
-  plink2 --bfile "$PRE$c" --maf 0.05 --snps-only just-acgt --max-alleles 2 --rm-dup exclude-all --thin 0.1 --seed "$c" --make-bed --threads "$T" --out "dn$c" > /dev/null
+  plink2 --bfile "$PRE$c" --maf 0.05 --snps-only just-acgt --max-alleles 2 --rm-dup exclude-all --thin 0.1 --seed "$c" --maj-ref force --make-bed --threads "$T" --out "dn$c" > /dev/null
 done
 python3 "$HERE/merge_chr.py" dn kg_dense
 for s in AFR AMR EAS EUR SAS; do

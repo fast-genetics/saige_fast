@@ -100,17 +100,27 @@ The threads cost more than they bring, because stage 2 starts two parallel loops
 marker (`parallelcalsparseGRM` and `parallelsumTwoVec` inside the loop over the markers of
 `refineKin`): for 100,000 markers, 200,000 times all threads are woken for a few
 microseconds of work. On SAIGE's bundled example (1,000 people, 10,000 markers) one thread
-needs 7.9 s of wall time and 9 s of CPU time; the default needs 34 s and 650 s
-(`docs/BENCHMARKS.md`, where the cost on an ordinary machine is measured too).
+needs 7.9 s of wall time and 9 s of CPU time on the cloud machine of the benchmarks, the
+default 34 s and 650 s. That machine runs its jobs in a sandbox that makes threads dear; on
+an ordinary one (a GitHub runner with 4 virtual processors) it is 2.7 s against 4.8 s of
+wall time and 2.7 s against 12 s of CPU time, and at 2,000 people and 100,000 markers 7.5 s
+against 33 s of wall time (`docs/BENCHMARKS.md`).
 
 Nothing to fix here: saige_fast uses the threads it is given, and its result does not depend
 on them.
 
-### 3.3 With several threads the result is not always the same
+### 3.3 On some processors the file is not always the same
 
-See section 4 of `docs/VALIDATION.md` for the runs. In short: SAIGE held to one thread
-always gave the file saige_fast gives. SAIGE with its threads sometimes gave a file that
-differs from it in one number on the diagonal.
+On processors without AVX-512 SAIGE wrote the same file every time (70 of 70 repeated runs,
+and every other run made here). On processors with AVX-512 (an AMD Zen 4 and an Intel Xeon)
+4 of 22 runs wrote a file that differs from SAIGE's other runs of the same data in one or
+two numbers: always a value of one of the first four samples of the file (a diagonal, once
+also a pair), by 3e-6 to 9e-5. The related pairs were the same. Three of the four runs had
+16 threads, one had one thread. The cause was not established; the runs are listed in
+section 4 of [VALIDATION.md](VALIDATION.md).
+
+saige_fast writes the same file on every processor and with every number of threads: the
+one SAIGE writes in its other runs.
 
 ### 3.4 A second call in one R session crashes R
 
