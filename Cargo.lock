@@ -25,26 +25,26 @@ dependencies = [
 
 [[package]]
 name = "fast_base"
-version = "0.12.0"
-source = "git+https://github.com/fast-genetics/fast_core?tag=v0.12.0#7f503a98d515a159eac9f684113e5b3f55a50248"
+version = "0.13.0"
+source = "git+https://github.com/fast-genetics/fast_core?branch=superlu#e0ea15e24b8425e43629c16c67c965e45abaf982"
 
 [[package]]
 name = "fast_libm"
-version = "0.12.0"
-source = "git+https://github.com/fast-genetics/fast_core?tag=v0.12.0#7f503a98d515a159eac9f684113e5b3f55a50248"
+version = "0.13.0"
+source = "git+https://github.com/fast-genetics/fast_core?branch=superlu#e0ea15e24b8425e43629c16c67c965e45abaf982"
 
 [[package]]
 name = "fast_openblas"
-version = "0.12.0"
-source = "git+https://github.com/fast-genetics/fast_core?tag=v0.12.0#7f503a98d515a159eac9f684113e5b3f55a50248"
+version = "0.13.0"
+source = "git+https://github.com/fast-genetics/fast_core?branch=superlu#e0ea15e24b8425e43629c16c67c965e45abaf982"
 dependencies = [
  "fast_base",
 ]
 
 [[package]]
 name = "fast_r_openblas"
-version = "0.12.0"
-source = "git+https://github.com/fast-genetics/fast_core?tag=v0.12.0#7f503a98d515a159eac9f684113e5b3f55a50248"
+version = "0.13.0"
+source = "git+https://github.com/fast-genetics/fast_core?branch=superlu#e0ea15e24b8425e43629c16c67c965e45abaf982"
 dependencies = [
  "fast_base",
  "fast_libm",
@@ -54,8 +54,8 @@ dependencies = [
 
 [[package]]
 name = "fast_rlib"
-version = "0.12.0"
-source = "git+https://github.com/fast-genetics/fast_core?tag=v0.12.0#7f503a98d515a159eac9f684113e5b3f55a50248"
+version = "0.13.0"
+source = "git+https://github.com/fast-genetics/fast_core?branch=superlu#e0ea15e24b8425e43629c16c67c965e45abaf982"
 dependencies = [
  "fast_base",
  "fast_libm",
@@ -63,12 +63,20 @@ dependencies = [
 
 [[package]]
 name = "fast_rstats"
-version = "0.12.0"
-source = "git+https://github.com/fast-genetics/fast_core?tag=v0.12.0#7f503a98d515a159eac9f684113e5b3f55a50248"
+version = "0.13.0"
+source = "git+https://github.com/fast-genetics/fast_core?branch=superlu#e0ea15e24b8425e43629c16c67c965e45abaf982"
 dependencies = [
  "fast_base",
  "fast_libm",
  "flate2",
+]
+
+[[package]]
+name = "fast_superlu"
+version = "0.13.0"
+source = "git+https://github.com/fast-genetics/fast_core?branch=superlu#e0ea15e24b8425e43629c16c67c965e45abaf982"
+dependencies = [
+ "fast_openblas",
 ]
 
 [[package]]
@@ -102,6 +110,7 @@ dependencies = [
  "fast_r_openblas",
  "fast_rlib",
  "fast_rstats",
+ "fast_superlu",
 ]
 
 [[package]]

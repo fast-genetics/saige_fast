@@ -92,14 +92,25 @@ pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
     // accepted and without effect on the result
     for k in ["memoryChunk", "SPAcutoff"] { let _ = take(k); }
     // not ported: refused when they ask for something else than the default
-    for (k, default) in [("useSparseGRMtoFitNULL", "FALSE"), ("usePCGwithSparseGRM", "FALSE"), ("useSparseGRMforVarRatio", "FALSE"), ("isLowMemLOCO", "FALSE"),
+    o.use_sparse_grm_null = flag(take("useSparseGRMtoFitNULL"), "useSparseGRMtoFitNULL", false)?;
+    o.sparse_grm_file = take("sparseGRMFile").unwrap_or_default();
+    o.sparse_grm_ids = take("sparseGRMSampleIDFile").unwrap_or_default();
+    o.relatedness_cutoff = num(take("relatednessCutoff"), "relatednessCutoff", 0.0)?;
+    if o.use_sparse_grm_null {
+        if o.sparse_grm_file.is_empty() || o.sparse_grm_ids.is_empty() { return Err("--useSparseGRMtoFitNULL=TRUE needs --sparseGRMFile and --sparseGRMSampleIDFile".to_string()); }
+        if o.skip_variance_ratio { return Err("--skipVarianceRatioEstimation=TRUE with a sparse matrix is not ported yet".to_string()); }
+        o.n_threads = 1;
+    } else if !o.sparse_grm_file.is_empty() {
+        return Err("--sparseGRMFile without --useSparseGRMtoFitNULL=TRUE (a sparse matrix for the variance ratios only) is not ported yet".to_string());
+    }
+    for (k, default) in [("usePCGwithSparseGRM", "FALSE"), ("useSparseGRMforVarRatio", "FALSE"), ("isLowMemLOCO", "FALSE"),
                          ("skipModelFitting", "FALSE"), ("FemaleOnly", "FALSE"), ("MaleOnly", "FALSE"), ("pcgforUhatforSurvAnalysis", "FALSE")] {
         if let Some(v) = take(k) { if logical(&v, k)? != (default == "TRUE") { return Err(format!("--{k}={v} is not ported yet")); } }
     }
-    for k in ["sparseGRMFile", "sparseGRMSampleIDFile", "eventTimeCol", "eventTimeBinSize", "sexCol"] {
+    for k in ["eventTimeCol", "eventTimeBinSize", "sexCol"] {
         if let Some(v) = take(k) { if !v.is_empty() { return Err(format!("--{k} is not ported yet")); } }
     }
-    for k in ["FemaleCode", "MaleCode", "relatednessCutoff"] { let _ = take(k); }
+    for k in ["FemaleCode", "MaleCode"] { let _ = take(k); }
     if let Some(k) = a.keys().next() { return Err(format!("unknown option: --{k}")); }
     if o.qcovars.iter().any(|q| !o.covars.contains(q)) { return Err("ERROR! all covariates in qCovarCol must be in covarColList\n".to_string()); }
     Ok(o)
