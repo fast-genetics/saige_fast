@@ -287,6 +287,8 @@ struct Ctx<'a> {
     cate_max: Vec<f64>,
     /// for every sample of the model its place in the fileset
     pos_in_fam: &'a [usize],
+    /// for every sample of the model: 0 a control, 1 a case, 2 neither (a quantitative trait: 0)
+    group: &'a [u8],
     tol1: f64,
 }
 
@@ -333,9 +335,8 @@ impl Ctx<'_> {
     }
 
     /// `scoreTestFast`
-    fn score_fast(&self, g: &[f64], idx: &[usize], ratio: f64) -> Score {
+    fn score_fast(&self, g1: &[f64], idx: &[usize], ratio: f64) -> Score {
         let (m, k, p, n) = (self.m, idx.len(), self.m.p, self.m.n);
-        let g1: Vec<f64> = idx.iter().map(|&i| g[i]).collect();
         let mut x1 = vec![0.0f64; k * p];
         let mut a1 = vec![0.0f64; k * p];
         for j in 0..p { for (r, &i) in idx.iter().enumerate() { x1[r + j * k] = m.x[i + j * n]; a1[r + j * k] = m.xvx_inv_xv[i + j * n]; } }
@@ -366,9 +367,8 @@ impl Ctx<'_> {
     }
 
     /// `scoreTestFast_noadjCov`
-    fn score_noadj(&self, g: &[f64], idx: &[usize], ratio: f64) -> Score {
+    fn score_noadj(&self, g1: &[f64], idx: &[usize], ratio: f64) -> Score {
         let m = self.m;
-        let g1: Vec<f64> = idx.iter().map(|&i| g[i]).collect();
         let mu21: Vec<f64> = idx.iter().map(|&i| m.mu2[i]).collect();
         let res1: Vec<f64> = idx.iter().map(|&i| m.res[i]).collect();
         let freq = accu(&g1) / (2.0 * m.n as f64);
@@ -381,30 +381,39 @@ impl Ctx<'_> {
         self.finish(s, var2, ratio)
     }
 
-    /// `getadjGFast`
-    fn adj_g(&self, g: &[f64], idx: &[usize]) -> Vec<f64> {
+    /// `getadjGFast`: `g1` are the genotypes of the samples `idx`, everyone else has none of the allele.
+    fn adj_g(&self, g1: &[f64], idx: &[usize]) -> Vec<f64> {
         let (m, p, n) = (self.m, self.m.p, self.m.n);
         let mut xvg = vec![0.0f64; p];
-        for &i in idx { for j in 0..p { xvg[j] += m.xv[j + i * p] * g[i]; } }
+        for (r, &i) in idx.iter().enumerate() { for j in 0..p { xvg[j] += m.xv[j + i * p] * g1[r]; } }
         let prod = gemv(false, n, p, &m.xxvx_inv, &xvg);
-        (0..n).map(|i| g[i] - prod[i]).collect()
+        let mut gt: Vec<f64> = prod.iter().map(|&v| 0.0 - v).collect();
+        for (r, &i) in idx.iter().enumerate() { gt[i] = g1[r] - prod[i]; }
+        gt
     }
 
     /// One marker: its raw bytes to the line of the result file, or nothing when a filter drops it.
-    fn marker(&self, raw: &[u8], b: &BimLine) -> Result<Option<Line>, String> {
+    ///
+    /// The genotypes are never written out as numbers for everyone: a sample's value is one of
+    /// four (by its two bits: the three genotypes, after the flip to the minor allele, and what
+    /// replaces a missing one), so the sums SAIGE takes over all samples are sums of whole
+    /// numbers, exact in any order, and come from the counts of the four codes among the
+    /// cases and the controls. With `impute_method=mean` and missing genotypes the value of a
+    /// missing genotype is a fraction, and the sums are then taken in SAIGE's order.
+    fn marker(&self, raw: &[u8], b: &BimLine, codes: &mut Vec<u8>) -> Result<Option<Line>, String> {
         let (m, o, n) = (self.m, self.o, self.m.n);
         let map: [f64; 4] = if o.alt_first { [2.0, -1.0, 1.0, 0.0] } else { [0.0, -1.0, 1.0, 2.0] };
         let (t_ref, t_alt) = if o.alt_first { (&b.a6, &b.a5) } else { (&b.a5, &b.a6) };
-        let mut g = vec![0.0f64; n];
-        let mut counts = [0usize; 4];
-        let mut missing: Vec<usize> = Vec::new();
+        // the codes of the samples of the model, counted by group (controls, cases, neither)
+        codes.resize(n, 0);
+        let mut by = [[0usize; 4]; 3];
         for i in 0..n {
             let ind = self.pos_in_fam[i];
-            let code = ((raw[ind / 4] >> (2 * (ind % 4))) & 3) as usize;
-            counts[code] += 1;
-            if code == 1 { missing.push(i); }
-            g[i] = map[code];
+            let code = (raw[ind / 4] >> (2 * (ind % 4))) & 3;
+            codes[i] = code;
+            by[self.group[i] as usize][code as usize] += 1;
         }
+        let counts: [usize; 4] = std::array::from_fn(|c| by[0][c] + by[1][c] + by[2][c]);
         let num_missing = counts[1];
         let count = n - num_missing;
         let missing_rate = num_missing as f64 / n as f64;
@@ -415,36 +424,45 @@ impl Ctx<'_> {
         let mut maf = alt_freq.min(1.0 - alt_freq);
         let mut mac = maf * n as f64 * (1.0 - missing_rate) * 2.0;
         if missing_rate > o.max_missing || maf < o.min_maf || mac < o.min_mac || info < o.min_info { return Ok(None); }
-        // imputeGenoAndFlip
+        // imputeGenoAndFlip: the value of each of the four codes
+        let mut val = map;
         let mut flip = false;
         if alt_freq > 0.5 {
             flip = true;
-            for v in g.iter_mut() { *v = 2.0 - *v; }
+            for v in val.iter_mut() { *v = 2.0 - *v; }
             alt_freq = 1.0 - alt_freq;
         }
         if num_missing > 0 {
             let impute_g = match o.impute.as_str() { "best_guess" => (2.0 * alt_freq).round(), "mean" => 2.0 * alt_freq, _ => 0.0 };
-            for &j in &missing { g[j] = impute_g; }
+            val[1] = impute_g;
             mac += impute_g * num_missing as f64;
         }
         if o.zerod_cutoff > 0.0 && mac <= o.zerod_mac_cutoff {
-            for v in g.iter_mut() { if v.abs() <= o.zerod_cutoff { *v = 0.0; } }
+            for v in val.iter_mut() { if v.abs() <= o.zerod_cutoff { *v = 0.0; } }
         }
-        let mut alt_counts = accu(&g);
+        // sums of whole numbers are exact; a fractional value for the missing genotypes needs SAIGE's order
+        let whole = (0..4).all(|c| counts[c] == 0 || val[c].fract() == 0.0);
+        let sum_of = |cnt: &[usize; 4]| -> f64 { (0..4).filter(|&c| cnt[c] > 0).map(|c| cnt[c] as f64 * val[c]).sum() };
+        let mut alt_counts = if whole { sum_of(&counts) } else { accu(&codes.iter().map(|&c| val[c as usize]).collect::<Vec<f64>>()) };
         alt_freq = alt_counts / (2 * n) as f64;
         if flip {
             alt_freq = 1.0 - alt_freq;
             alt_counts = (2 * n) as f64 - alt_counts;
         }
-        let (mut zero, mut nonzero): (Vec<usize>, Vec<usize>) = (Vec::new(), Vec::new());
-        for i in 0..n { if g[i] == 0.0 { zero.push(i); } else { nonzero.push(i); } }
         mac = alt_counts.min((2 * n) as f64 - alt_counts);
         maf = alt_freq.min(1.0 - alt_freq);
         if maf < o.min_maf || mac < o.min_mac { return Ok(None); }
+        // the carriers and their genotypes
+        let n_nonzero: usize = (0..4).filter(|&c| val[c] != 0.0).map(|c| counts[c]).sum();
+        let mut nonzero: Vec<usize> = Vec::with_capacity(n_nonzero);
+        let mut g1: Vec<f64> = Vec::with_capacity(n_nonzero);
+        let is_carrier: [bool; 4] = std::array::from_fn(|c| val[c] != 0.0);
+        for (i, &c) in codes.iter().enumerate() { if is_carrier[c as usize] { nonzero.push(i); g1.push(val[c as usize]); } }
+        let n_zero = n - nonzero.len();
         let ratio = self.var_ratio(mac);
         let er_allowed = mac <= o.max_mac_er && m.binary;
         // getMarkerPval
-        let mut sc = if o.noadj { self.score_noadj(&g, &nonzero, ratio) } else { self.score_fast(&g, &nonzero, ratio) };
+        let mut sc = if o.noadj { self.score_noadj(&g1, &nonzero, ratio) } else { self.score_fast(&g1, &nonzero, ratio) };
         let pval_nospa = sc.pval_str.clone();
         let std_stat = sc.tstat.abs() / sc.var1.sqrt();
         let mut converged = false;
@@ -452,8 +470,8 @@ impl Ctx<'_> {
         let is_er = (std_stat > o.spa_cutoff || std_stat.is_nan()) && m.binary && er_allowed;
         if !is_er {
             if !std_stat.is_nan() && std_stat > o.spa_cutoff && m.binary {
-                let gt = self.adj_g(&g, &nonzero);
-                let p_comp = zero.len() as f64 / n as f64;
+                let gt = self.adj_g(&g1, &nonzero);
+                let p_comp = n_zero as f64 / n as f64;
                 let m1 = dot(&m.mu, &gt);
                 let q = sc.tstat / (sc.var1 / sc.var2).sqrt() + m1;
                 let qinv = if (q - m1) > 0.0 { -1.0 * (q - m1).abs() + m1 } else if (q - m1) == 0.0 { m1 } else { (q - m1).abs() + m1 };
@@ -479,7 +497,10 @@ impl Ctx<'_> {
                 if converged { pval_text = if !sc.islog { fmt_e6(spa_p) } else { fmt_logp(spa_p) }; }
             }
         } else {
-            let p_er = er::exact_pvalue(&g, &m.res, &m.mu, m.case_idx.len(), &nonzero, &zero)?;
+            // everyone who is not a carrier, in order
+            let mut zero: Vec<usize> = Vec::with_capacity(n_zero);
+            for (i, &c) in codes.iter().enumerate() { if !is_carrier[c as usize] { zero.push(i); } }
+            let p_er = er::exact_pvalue(&g1, &m.res, &m.mu, m.case_idx.len(), &nonzero, &zero)?;
             pval_text = fmt_e6(p_er);
             if p_er / 2.0 > 0.0 {
                 let q = num::boost_qnorm(p_er / 2.0).abs();
@@ -499,17 +520,20 @@ impl Ctx<'_> {
         if m.binary {
             put(&pval_nospa);
             put(if converged { "true" } else { "false" });
-            let d_case: Vec<f64> = m.case_idx.iter().map(|&i| g[i]).collect();
-            let d_ctrl: Vec<f64> = m.ctrl_idx.iter().map(|&i| g[i]).collect();
-            let (mut af_case, mut af_ctrl) = (mean(&d_case) / 2.0, mean(&d_ctrl) / 2.0);
+            // the mean dosage of the cases and of the controls (group 1 and group 0)
+            let (n_case, n_ctrl) = (m.case_idx.len(), m.ctrl_idx.len());
+            let mean_of = |grp: usize, idx: &[usize]| -> f64 {
+                if whole { sum_of(&by[grp]) / idx.len() as f64 } else { mean(&idx.iter().map(|&i| val[codes[i] as usize]).collect::<Vec<f64>>()) }
+            };
+            let (mut af_case, mut af_ctrl) = (mean_of(1, &m.case_idx) / 2.0, mean_of(0, &m.ctrl_idx) / 2.0);
             if flip { af_case = 1.0 - af_case; af_ctrl = 1.0 - af_ctrl; }
             put(&fmt_g(af_case)); put(&fmt_g(af_ctrl));
-            put(&d_case.len().to_string()); put(&d_ctrl.len().to_string());
+            put(&n_case.to_string()); put(&n_ctrl.to_string());
             if o.more {
-                let hom = |d: &[f64]| d.iter().filter(|&&v| v <= 2.0 && v >= 1.5).count() as f64;
-                let het = |d: &[f64]| d.iter().filter(|&&v| v < 1.5 && v >= 0.5).count() as f64;
-                let (mut ca_hom, ca_het, mut ct_hom, ct_het) = (hom(&d_case), het(&d_case), hom(&d_ctrl), het(&d_ctrl));
-                if flip { ca_hom = d_case.len() as f64 - ca_het - ca_hom; ct_hom = d_ctrl.len() as f64 - ct_het - ct_hom; }
+                let hom = |grp: usize| (0..4).filter(|&c| val[c] <= 2.0 && val[c] >= 1.5).map(|c| by[grp][c]).sum::<usize>() as f64;
+                let het = |grp: usize| (0..4).filter(|&c| val[c] < 1.5 && val[c] >= 0.5).map(|c| by[grp][c]).sum::<usize>() as f64;
+                let (mut ca_hom, ca_het, mut ct_hom, ct_het) = (hom(1), het(1), hom(0), het(0));
+                if flip { ca_hom = n_case as f64 - ca_het - ca_hom; ct_hom = n_ctrl as f64 - ct_het - ct_hom; }
                 put(&fmt_g(ca_hom)); put(&fmt_g(ca_het)); put(&fmt_g(ct_hom)); put(&fmt_g(ct_het));
             }
         } else {
@@ -562,7 +586,8 @@ pub fn run(a: HashMap<String, String>) -> Result<(), String> {
     let mut bed = std::fs::File::open(&o.bed).map_err(|e| format!("cannot read {}: {e}", o.bed))?;
     let size = bed.metadata().map_err(|e| e.to_string())?.len();
     if size != 3 + (bpm as u64) * (bim.len() as u64) { return Err(format!("{}: its size does not fit {} samples and {} markers", o.bed, fam_ids.len(), bim.len())); }
-    let ctx = Ctx { m: &m, o: &o, ratios: &ratios, cate_max, pos_in_fam: &pos_in_fam, tol1: fast_libm::pow(f64::EPSILON, 0.25) };
+    let group: Vec<u8> = (0..m.n).map(|i| if !m.binary { 0 } else if m.y[i] == 1.0 { 1 } else if m.y[i] == 0.0 { 0 } else { 2 }).collect();
+    let ctx = Ctx { m: &m, o: &o, ratios: &ratios, cate_max, pos_in_fam: &pos_in_fam, group: &group, tol1: fast_libm::pow(f64::EPSILON, 0.25) };
     let file = std::fs::File::create(&o.out).map_err(|_| format!("Output file {} can't be opened\n", o.out))?;
     let mut out = std::io::BufWriter::with_capacity(1 << 20, file);
     out.write_all(header(m.binary, o.imputed, o.more).as_bytes()).map_err(|e| e.to_string())?;
@@ -605,14 +630,16 @@ pub fn run(a: HashMap<String, String>) -> Result<(), String> {
                             let (ctx, raws, bim) = (&ctx, &raws, &bim);
                             sc.spawn(move || {
                                 let (lo, hi) = ((t * per).min(batch.len()), ((t + 1) * per).min(batch.len()));
-                                (lo..hi).map(|k| ctx.marker(&raws[k * bpm..(k + 1) * bpm], &bim[batch[k]])).collect::<Vec<_>>()
+                                let mut codes = Vec::new();
+                                (lo..hi).map(|k| ctx.marker(&raws[k * bpm..(k + 1) * bpm], &bim[batch[k]], &mut codes)).collect::<Vec<_>>()
                             })
                         }).collect();
                         for h in handles { parts.push(h.join().expect("a worker thread")); }
                     });
                     parts.into_iter().flatten().collect()
                 } else {
-                    (0..batch.len()).map(|k| ctx.marker(&raws[k * bpm..(k + 1) * bpm], &bim[batch[k]])).collect()
+                    let mut codes = Vec::new();
+                    (0..batch.len()).map(|k| ctx.marker(&raws[k * bpm..(k + 1) * bpm], &bim[batch[k]], &mut codes)).collect()
                 };
                 for l in lines {
                     tested += 1;

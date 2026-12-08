@@ -52,7 +52,7 @@ fn hypergeo(k: usize, ncase: i32, group: &[i32], weight: &[f64]) -> Vec<f64> {
 fn fact(n: i32) -> i32 { if n <= 1 { 1 } else { n.wrapping_mul(fact(n - 1)) } }
 
 /// `SKATExactBin_Work(Z, res, pi1, ncase, idx, idxCompVec, ...)` for one variant: `g` the
-/// genotypes, `res` the residuals, `mu` the fitted probabilities, `idx` the carriers and
+/// genotypes of the carriers, `res` the residuals, `mu` the fitted probabilities, `idx` the carriers and
 /// `idx_comp` everyone else.
 pub fn exact_pvalue(g: &[f64], res: &[f64], mu: &[f64], ncase: usize, idx: &[usize], idx_comp: &[usize]) -> Result<f64, String> {
     let n = res.len();
@@ -84,8 +84,8 @@ pub fn exact_pvalue(g: &[f64], res: &[f64], mu: &[f64], ncase: usize, idx: &[usi
     let total_k: Vec<usize> = (0..=k as i32).map(|i| (fact(k as i32) / (fact(i) * fact(k as i32 - i))) as usize).collect();
     let total: usize = total_k.iter().sum();
     // Z0 = Z * (0 - p), Z1 = Z * (1 - p) for the carriers
-    let z0: Vec<f64> = (0..k).map(|i| g[idx[i]] * -p1[i]).collect();
-    let z1: Vec<f64> = (0..k).map(|i| g[idx[i]] * (1.0 - p1[i])).collect();
+    let z0: Vec<f64> = (0..k).map(|i| g[i] * -p1[i]).collect();
+    let z1: Vec<f64> = (0..k).map(|i| g[i] * (1.0 - p1[i])).collect();
     let odds: Vec<f64> = p1.iter().map(|&p| p / (1.0 - p)).collect();
     // the carriers that are cases (positive residual)
     let observed: Vec<usize> = (0..k).filter(|&i| res[idx[i]] > 0.0).collect();
