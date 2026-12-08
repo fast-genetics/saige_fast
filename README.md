@@ -295,11 +295,6 @@ Details: [docs/BENCHMARKS.md](docs/BENCHMARKS.md), section 8.
 | Other code followed | through [fast_core](https://github.com/fast-genetics/fast_core): OpenBLAS (BSD-3-Clause), SuperLU (BSD-3-Clause), Armadillo (Apache-2.0), R (GPL-2 or later), SuiteSparse CHOLMOD's writer (LGPL-2.1 or later) (notices in [THIRD_PARTY.md](THIRD_PARTY.md)) |
 | Licence of saige_fast | GPL-3.0-or-later |
 
-The method is SAIGE's; please cite their papers, not this repository:
-
-* Zhou W, Zhao Z, Nielsen JB, et al. Scalable generalized linear mixed model for region-based association tests in large biobanks and cohorts. *Nature Genetics* 52: 634-639 (2020).
-* Zhou W, Nielsen JB, Fritsche LG, et al. Efficiently controlling for case-control imbalance and sample relatedness in large-scale genetic association studies. *Nature Genetics* 50: 1335-1341 (2018).
-
 ## More
 
 - [AGENTS.md](AGENTS.md): every command and option, compact, for people, scripts and AI agents, and how to work on this repository
@@ -309,3 +304,30 @@ The method is SAIGE's; please cite their papers, not this repository:
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to report a result that differs from the original, and how to contribute
 
 Written by Claude (Anthropic's AI model) under the direction of nickhir.
+
+## How to cite
+
+SAIGE is the work of Wei Zhou and colleagues. Please cite their papers:
+
+* Zhou W, Nielsen JB, Fritsche LG, et al. (2018). [Efficiently controlling for case-control
+  imbalance and sample relatedness in large-scale genetic association
+  studies](https://doi.org/10.1038/s41588-018-0184-y). *Nature Genetics* 50:1335-1341. For the
+  null model and the single-variant tests.
+* Zhou W, Zhao Z, Nielsen JB, et al. (2020). [Scalable generalized linear mixed model for
+  region-based association tests in large biobanks and
+  cohorts](https://doi.org/10.1038/s41588-020-0621-6). *Nature Genetics* 52:634-639. For the
+  sparse relationship matrix.
+
+A sentence to copy if you have used saige_fast:
+
+**The null model and the single-variant tests** (one mode):
+
+> Association tests were performed with SAIGE ([Zhou et al., 2018](https://doi.org/10.1038/s41588-018-0184-y)) using saige_fast v0.2.0, a reimplementation of SAIGE 1.5.3 that reproduces exactly the results SAIGE gives on one thread.
+
+**The sparse relationship matrix, with `--exact`:**
+
+> The sparse genetic relationship matrix was computed as in SAIGE ([Zhou et al., 2020](https://doi.org/10.1038/s41588-020-0621-6)) using saige_fast v0.2.0, a reimplementation of `createSparseGRM` of SAIGE 1.5.1 that, run with `--exact` as here, reproduces its output exactly.
+
+**The sparse relationship matrix, without `--exact` (the default mode):**
+
+> The sparse genetic relationship matrix was computed as in SAIGE ([Zhou et al., 2020](https://doi.org/10.1038/s41588-020-0621-6)) using saige_fast v0.2.0, a reimplementation of `createSparseGRM` of SAIGE 1.5.1 that, in the default mode used here, gives SAIGE's matrix apart from one documented correction: it also compares the one pair of samples that SAIGE skips.
