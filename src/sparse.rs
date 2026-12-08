@@ -42,9 +42,11 @@ pub struct Opts {
     pub exact: bool,
     /// without vector instructions (what other processors run; for tests)
     pub plain: bool,
+    /// a line on standard error after each step, with its time
+    pub verbose: bool,
 }
 impl Default for Opts {
-    fn default() -> Opts { Opts { num_random: 2000, cutoff: 0.125, min_maf: 0.01, max_missing: 0.15, diag_one: false, threads: 1, seed: Seed::Set(1), exact: false, plain: false } }
+    fn default() -> Opts { Opts { num_random: 2000, cutoff: 0.125, min_maf: 0.01, max_missing: 0.15, diag_one: false, threads: 1, seed: Seed::Set(1), exact: false, plain: false, verbose: false } }
 }
 
 pub struct Grm {
@@ -79,9 +81,9 @@ fn r_number(x: f64) -> String { fast_rstats::text::as_character(x) }
 
 pub fn create(fs: &mut Fileset, o: &Opts) -> Result<Grm, String> {
     let n = fs.n;
-    let timing = std::env::var_os("SAIGE_FAST_TIMING").is_some();
+    let timing = o.verbose;
     let mut clock = std::time::Instant::now();
-    let mut lap = |what: &str| { if timing { eprintln!("timing: {what} {:.2} s", clock.elapsed().as_secs_f64()); } clock = std::time::Instant::now(); };
+    let mut lap = |what: &str| { if timing { eprintln!("  {what}: {:.1} s", clock.elapsed().as_secs_f64()); } clock = std::time::Instant::now(); };
     let (min_maf_f, max_miss_f, cutoff_f) = (o.min_maf as f32, o.max_missing as f32, o.cutoff as f32);
     // ---- 1: every marker
     let mut markers: Vec<Marker> = Vec::new();       // the passing ones, in order
@@ -126,6 +128,7 @@ pub fn create(fs: &mut Fileset, o: &Opts) -> Result<Grm, String> {
         }
     }
     lap("the drawn markers as floats");
+    if o.verbose { eprintln!("  comparing {} pairs of samples on {} markers ...", n as u64 * (n as u64 - 1) / 2, msub); }
     let missed = missed_pair(n);
     let msub_f = msub as f32;
     // Blocks of 256 samples are the work of a thread. A block stays in the outer caches

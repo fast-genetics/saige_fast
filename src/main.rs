@@ -89,6 +89,7 @@ fn create(argv: &[String]) -> Result<(), String> {
     }
     o.exact = take("exact").is_some();
     o.plain = std::env::var_os("SAIGE_FAST_PLAIN").is_some();
+    o.verbose = true;
     let exports: Vec<String> = take("export").map(|v| v.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect()).unwrap_or_default();
     for f in &exports { if !matches!(f.as_str(), "gcta" | "fastgwa" | "fastGWA" | "grab" | "GRAB") { return Err(format!("--export: unknown format '{f}': gcta or grab")); } }
     let info = take("info");
