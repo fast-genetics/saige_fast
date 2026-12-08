@@ -82,6 +82,12 @@ notices (`THIRD_PARTY.md` there):
   glibc (`exp`, `log`, `pow`: `fast_libm`). Armadillo 15.6 (Apache-2.0): which products go to
   the BLAS and how sums are accumulated, in `src/step1/arma.rs` and `src/step2/num.rs`.
   `lchoose` of R (`src/nmath/choose.c`) is in `src/step2/num.rs`.
+* SuperLU 7.0.1 (BSD-3-Clause, the Regents of the University of California through Lawrence
+  Berkeley National Laboratory) with its copy of COLAMD (Timothy A. Davis and Stefan
+  Larimore): `dgssv` as Armadillo's `spsolve()` calls it, in `fast_superlu` (fast_core
+  0.14.0), for step 1 with a sparse relationship matrix (`src/step1/sparse_grm.rs`, which
+  follows `gen_sp_Sigma`, `gen_spsolve_v4`, `getCrossprodMatAndKin` of
+  `src/SAIGE_fitGLMM_fast.cpp` and `getsubGRM()` of `R/SAIGE_fitGLMM_fast.R`).
 * Boost 1.90 (Boost Software License): no code was followed; the two functions SAIGE takes
   from it (the upper tail of the chi-square distribution with one degree of freedom, the
   normal quantile) are computed from their definitions in `src/step2/num.rs`.

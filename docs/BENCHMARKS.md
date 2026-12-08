@@ -385,6 +385,20 @@ table are not compared: SAIGE's own result on 8 threads differs from its result 
 thread, which is what saige_fast gives; step 2 with SAIGE's model gave SAIGE's file byte for
 byte (VALIDATION.md, section 6).
 
+### Step 1 with a sparse relationship matrix, 50,000 people
+
+The matrix of `createSparseGRM` (19,054 related pairs above 0.125), one thread each, the two
+programs one after the other:
+
+| | SAIGE: CPU s | wall s | peak GB | saige_fast: CPU s | wall s | peak GB | CPU ratio |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Quantitative | 94.0 | 92.6 | 1.67 | 13.3 | 13.5 | 1.36 | 7.1 |
+| Binary | 89.4 | 86.8 | 1.67 | 14.4 | 14.6 | 1.37 | 6.2 |
+
+The models and the variance ratios are SAIGE's byte for byte. This route is cheap in both
+programs: most of what remains is reading the fileset, which both do because the variance
+ratios need its markers.
+
 ### What this says
 
 * **Step 1** is where the time of an analysis goes, and it grows with people times markers

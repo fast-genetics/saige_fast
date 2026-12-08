@@ -225,6 +225,7 @@ quantitative trait.
 | `glm`, `lm`, `qr`, `solve`, `%*%` | R 4.5.2 over OpenBLAS 0.3.34 | `fast_r_openblas` |
 | Vectors and small matrices of the C++ code | Armadillo 15.6 over OpenBLAS (`sdot`, `sgemv`, `dgemv`, small inverses) | `src/step1/arma.rs`, `src/step2/num.rs`, `fast_openblas` |
 | The pass over the markers | one dot product and one update per marker, in `float` | the same sums in the same order, read from the packed genotypes |
+| With a sparse matrix: the solve | Sigma = tau1 K + diag(tau0 / W) built in double and solved by `arma::spsolve`, that is SuperLU 7.0.1's `dgssv` (column order by COLAMD, partial pivoting), factorised anew for every solve; K b by Armadillo's sparse product | `fast_superlu`, `src/step1/sparse_grm.rs` |
 | Random draws | R's generator with the seeds above | `fast_rlib::rng` |
 | The model file | `save()` | `fast_rstats::serialize`; the stream inside the compressed file is R's, byte for byte |
 | `exp`, `log`, `pow` | glibc | `fast_libm` |

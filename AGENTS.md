@@ -2,10 +2,10 @@
 
 saige_fast does three steps of SAIGE and writes SAIGE's files: the sparse genetic
 relationship matrix of `createSparseGRM.R` (SAIGE 1.5.1), the null model and the variance
-ratios of `step1_fitNULLGLMM.R` with the full relationship matrix, and the single-variant
+ratios of `step1_fitNULLGLMM.R` with the full or a sparse relationship matrix, and the single-variant
 tests of `step2_SPAtests.R` for a PLINK fileset (both SAIGE 1.5.3), for binary and
 quantitative traits. It also writes the sparse matrix in the formats of other programs. Not
-here: the sparse-matrix route of step 1, survival traits, set-based tests (SAIGE-GENE+),
+here: survival traits, set-based tests (SAIGE-GENE+),
 VCF, BGEN and PGEN input, conditioning, Firth estimates. Part 1 is how to use it, part 2 how
 to work on this repository.
 
@@ -120,9 +120,22 @@ Time is spent in the passes over all markers and samples; it grows with their pr
 with the number of iterations, which is larger for a binary trait. With several threads a
 second copy of the packed genotypes is held (samples x markers / 4 bytes each).
 
+With a sparse relationship matrix (the files of `createSparseGRM`), as in SAIGE:
+
+```bash
+saige_fast fitNULLGLMM --useSparseGRMtoFitNULL=TRUE --sparseGRMFile=out_relatednessCutoff_0.125_2000_randomMarkersUsed.sparseGRM.mtx \
+    --sparseGRMSampleIDFile=out_relatednessCutoff_0.125_2000_randomMarkersUsed.sparseGRM.mtx.sampleIDs.txt \
+    --plinkFile=grm_markers --phenoFile=pheno.txt --phenoCol=y --traitType=binary --covarColList=age,sex --sampleIDColinphenoFile=IID --outputPrefix=out
+```
+
+Only the samples of the matrix are analysed, no chromosome is left out, and the run uses one
+thread, all as in SAIGE; it takes seconds to minutes where the full matrix takes hours. The
+fileset is still needed, for the markers of the variance ratios. Every solve factorises the
+sparse covariance matrix anew, as SAIGE does (SuperLU's order of operations is reproduced).
+
 Refused with a message: `--traitType=survival` and the other trait types,
-`--useSparseGRMtoFitNULL=TRUE` and `--sparseGRMFile` (the sparse route),
-`--useSparseGRMforVarRatio=TRUE`, `--isLowMemLOCO=TRUE`, `--skipModelFitting=TRUE`, the
+`--useSparseGRMforVarRatio=TRUE` and `--sparseGRMFile` without `--useSparseGRMtoFitNULL=TRUE`,
+`--usePCGwithSparseGRM=TRUE`, `--skipVarianceRatioEstimation=TRUE` with a sparse matrix, `--isLowMemLOCO=TRUE`, `--skipModelFitting=TRUE`, the
 sex-specific options, more than 32 covariates fitted in the mixed model
 (`--isCovariateOffset=FALSE`), sample IDs outside printable ASCII.
 
@@ -276,6 +289,7 @@ Steps 1 and 2:
 |---|---|
 | `src/step1/frame.rs`, `prep.rs` | the phenotype table as R builds it; the transform of the covariates and the fits without the relationship matrix |
 | `src/step1/geno1.rs`, `kernel.rs`, `solver.rs` | the packed genotypes; the two inner loops with AVX2 and FMA; the product with the relationship matrix and the conjugate-gradient solve, on one or several threads |
+| `src/step1/sparse_grm.rs` | the sparse relationship matrix cut to the samples of the model, its product with a vector and the solve through `fast_superlu` |
 | `src/step1/fit.rs`, `varratio.rs`, `model.rs` | the average-information fit, the variance ratios, the model as R saves it |
 | `src/step1/arma.rs`, `cli.rs` | Armadillo's operations on floats; the options of step 1 |
 | `src/step2/mod.rs` | the model, the order of the markers, the score tests, the result file, the options |
