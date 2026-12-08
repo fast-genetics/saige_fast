@@ -97,6 +97,7 @@ name = "saige_fast"
 version = "0.1.0"
 dependencies = [
  "fast_base",
+ "fast_libm",
  "fast_openblas",
  "fast_r_openblas",
  "fast_rlib",

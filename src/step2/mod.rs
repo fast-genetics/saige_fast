@@ -1,0 +1,628 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! SAIGE's step 2, the single-variant association tests (`SPAGMMATtest()` of SAIGE 1.5.3 with
+//! a PLINK binary fileset and without a sparse relationship matrix): the score test of every
+//! marker against the null model of step 1, with the saddlepoint approximation for a binary
+//! trait and the exact test for its rarest variants, written as SAIGE writes its result file.
+pub mod er;
+pub mod num;
+pub mod spa;
+
+use fast_base::fread::{parse_double_regular, Version};
+use fast_rlib::nmath::pchisq;
+use fast_rlib::nmath::qnorm;
+use fast_rstats::serialize::{read_rda, Robj};
+use num::{accu, chisq1_sf, dot, dot_loop, fmt_e6, fmt_g, fmt_logp, gemv, mean};
+use std::collections::HashMap;
+use std::io::{Read, Seek, SeekFrom, Write};
+
+pub const HELP: &str = "  saige_fast SPAtests --bedFile=<.bed> [--bimFile --famFile] --GMMATmodelFile=<.rda> --varianceRatioFile=<file> --SAIGEOutputFile=<file> [options]
+      Step 2 of SAIGE 1.5.3 (step2_SPAtests.R), the single-variant tests, for a PLINK binary fileset:
+      the result file of SAIGE. The model and the variance ratios are those of step 1, from SAIGE or
+      from saige_fast fitNULLGLMM. The options have SAIGE's names and defaults:
+      --AlleleOrder=alt-first|ref-first (alt-first), --chrom, --LOCO (TRUE), --minMAF (0), --minMAC (0.5),
+      --maxMissing (0.15), --minInfo (0), --impute_method=best_guess|mean|minor, --SPAcutoff (2),
+      --max_MAC_for_ER (4), --dosage_zerod_MAC_cutoff (10), --is_noadjCov (FALSE), --is_imputed_data (FALSE),
+      --is_output_moreDetails (FALSE), --markers_per_chunk (10000), --idstoIncludeFile, --nThreads (1)
+      Not ported, and refused when asked for: VCF, BGEN, SAV and PGEN input, set-based tests (--groupFile),
+      a sparse relationship matrix, conditioning, Firth estimates, --is_fastTest, sample subsets,
+      the X chromosome rewrite for males, restarting an interrupted run.";
+
+/// The null model as step 2 uses it (`ReadModel()` and `setSAIGEobjInCPP()`).
+pub struct Model {
+    pub binary: bool,
+    pub n: usize,
+    pub p: usize,
+    pub tau: [f64; 2],
+    pub sample_ids: Vec<String>,
+    pub y: Vec<f64>,
+    /// n x p by columns
+    pub x: Vec<f64>,
+    pub mu: Vec<f64>,
+    pub mu2: Vec<f64>,
+    pub res: Vec<f64>,
+    /// p x n
+    pub xv: Vec<f64>,
+    pub xvx: Vec<f64>,
+    /// n x p
+    pub xxvx_inv: Vec<f64>,
+    /// n x p
+    pub xvx_inv_xv: Vec<f64>,
+    pub s_a: Vec<f64>,
+    pub case_idx: Vec<usize>,
+    pub ctrl_idx: Vec<usize>,
+    pub sum_mu2: f64,
+    pub sum_res: f64,
+}
+
+fn field<'a>(o: &'a Robj, name: &str) -> Result<&'a Robj, String> { o.get(name).ok_or_else(|| format!("the model file has no {name}")) }
+fn nums(o: &Robj, name: &str) -> Result<Vec<f64>, String> { field(o, name)?.to_f64().ok_or_else(|| format!("{name} of the model file is not numeric")) }
+
+/// `getChromNumber(chrom)`: the number in the chromosome's name, if it has one.
+fn chrom_number(chrom: &str) -> Option<f64> {
+    // gsub("CHR", "", x, ignore.case = TRUE), then every character that is not a digit or a point
+    let mut s = String::new();
+    let b = chrom.as_bytes();
+    let mut i = 0;
+    while i < b.len() {
+        if i + 3 <= b.len() && b[i..i + 3].eq_ignore_ascii_case(b"chr") { i += 3; continue; }
+        s.push(b[i] as char);
+        i += 1;
+    }
+    let digits: String = s.chars().filter(|c| c.is_ascii_digit() || *c == '.').collect();
+    digits.parse::<f64>().ok()
+}
+
+impl Model {
+    pub fn load(path: &str, chrom: &str, loco: bool) -> Result<Model, String> {
+        let bytes = std::fs::read(path).map_err(|_| format!("GMMATmodelFile {path} does not exist"))?;
+        let (_, objs) = read_rda(&bytes).map_err(|e| format!("{path}: {e}"))?;
+        let m = &objs.first().ok_or_else(|| format!("{path} holds no object"))?.1;
+        let trait_type = field(m, "traitType")?.as_strs().and_then(|s| s[0].as_str().map(|s| s.to_string())).ok_or("traitType of the model file is not text")?;
+        let binary = match trait_type.as_str() { "binary" => true, "quantitative" => false, t => return Err(format!("a model of trait type {t} is not ported: binary and quantitative are")) };
+        if m.get("useSparseGRMtoFitNULL").and_then(|v| v.as_lgl()).map(|v| v[0] == 1).unwrap_or(false) {
+            return Err("the model was fitted with a sparse relationship matrix: step 2 for such a model is not ported yet".to_string());
+        }
+        let theta = nums(m, "theta")?;
+        let y = nums(m, "y")?;
+        let n = y.len();
+        let xo = field(m, "X")?;
+        let x = xo.to_f64().ok_or("X of the model file is not numeric")?;
+        let p = x.len() / n.max(1);
+        let sample_ids: Vec<String> = field(m, "sampleID")?.as_strs().ok_or("sampleID of the model file is not text")?.iter().map(|s| s.as_str().unwrap_or("NA").to_string()).collect();
+        let model_loco = field(m, "LOCO")?.as_lgl().map(|v| v[0] == 1).unwrap_or(false);
+        // which fit: the one without the chromosome, or the overall one
+        let mut src: &Robj = m;
+        if loco {
+            if !model_loco {
+                return Err("LOCO is TRUE but the null model file .rda does not contain LOCO results. In order to apply Leave-one-chromosome-out, please run Step 1 using LOCO. Otherwise, please set LOCO=FALSE in Step 2".to_string());
+            }
+            if chrom.is_empty() { return Err("chrom needs to be specified in order to apply Leave-one-chromosome-out on gene- or region-based tests".to_string()); }
+            if let Some(c) = chrom_number(chrom) {
+                if (1.0..=22.0).contains(&c) {
+                    if c.fract() != 0.0 { return Err(format!("--chrom={chrom}: not a chromosome")); }
+                    let list = field(m, "LOCOResult")?.as_list().ok_or("LOCOResult of the model file is not a list")?;
+                    let entry = list.get(c as usize - 1).ok_or("LOCOResult of the model file is too short")?;
+                    if entry.get("fitted.values").is_none() {
+                        return Err(format!("the model has no fit without chromosome {} (step 1 saw no markers on it): SAIGE cannot test it with LOCO=TRUE either", c as usize));
+                    }
+                    src = entry;
+                }
+            }
+        }
+        let mu = nums(src, "fitted.values")?;
+        let res = nums(src, "residuals")?;
+        let nk = field(src, "obj.noK")?;
+        let tau = [theta[0], theta[1]];
+        let mu2: Vec<f64> = if binary { mu.iter().map(|&m| m * (1.0 - m)).collect() } else { vec![(1.0 / tau[0]) * 1.0; n] };
+        let case_idx: Vec<usize> = (0..n).filter(|&i| y[i] == 1.0).collect();
+        let ctrl_idx: Vec<usize> = (0..n).filter(|&i| y[i] == 0.0).collect();
+        let (sum_mu2, sum_res) = (accu(&mu2), accu(&res));
+        Ok(Model { binary, n, p, tau, sample_ids, y, x, mu, mu2, res, xv: nums(nk, "XV")?, xvx: nums(nk, "XVX")?, xxvx_inv: nums(nk, "XXVX_inv")?,
+                   xvx_inv_xv: nums(nk, "XVX_inv_XV")?, s_a: nums(nk, "S_a")?, case_idx, ctrl_idx, sum_mu2, sum_res })
+    }
+}
+
+/// The variance ratios of step 1 (`Get_Variance_Ratio()` without a sparse matrix).
+pub struct Ratios { pub null: Vec<f64>, pub null_noxadj: Vec<f64> }
+
+fn read_ratios(path: &str) -> Result<Ratios, String> {
+    if path.is_empty() { return Ok(Ratios { null: vec![1.0], null_noxadj: vec![1.0] }); }
+    let text = std::fs::read_to_string(path).map_err(|_| format!("varianceRatioFile is specified but the file {path} does not exist\n"))?;
+    let rows: Vec<Vec<&str>> = text.lines().filter(|l| !l.trim().is_empty()).map(|l| l.split_whitespace().collect()).collect();
+    let val = |t: &str| -> Result<f64, String> { match parse_double_regular(t.as_bytes(), b'.', Version::V1_18_6_1) { Some((v, used)) if used == t.len() => Ok(v), _ => Err(format!("{path}: not a number: {t}")) } };
+    if rows.iter().all(|r| r.len() == 3) {
+        if rows.iter().any(|r| r[1] == "sparse") { return Err("the variance ratios were estimated with a sparse relationship matrix: step 2 with one is not ported yet".to_string()); }
+        let pick = |kind: &str| -> Result<Vec<f64>, String> { rows.iter().filter(|r| r[1] == kind).map(|r| val(r[0])).collect() };
+        Ok(Ratios { null: pick("null")?, null_noxadj: pick("null_noXadj")? })
+    } else {
+        let v: Vec<f64> = rows.iter().map(|r| val(r[0])).collect::<Result<_, _>>()?;
+        Ok(Ratios { null: v, null_noxadj: Vec::new() })
+    }
+}
+
+#[derive(Clone)]
+pub struct Opts {
+    pub bed: String,
+    pub bim: String,
+    pub fam: String,
+    pub alt_first: bool,
+    pub chrom: String,
+    pub loco: bool,
+    pub min_maf: f64,
+    pub min_mac: f64,
+    pub min_info: f64,
+    pub max_missing: f64,
+    pub impute: String,
+    pub model_file: String,
+    pub vr_file: String,
+    pub out: String,
+    pub chunk: usize,
+    pub more: bool,
+    pub imputed: bool,
+    pub spa_cutoff: f64,
+    pub zerod_cutoff: f64,
+    pub zerod_mac_cutoff: f64,
+    pub max_mac_er: f64,
+    pub noadj: bool,
+    pub ids_file: String,
+    pub ranges_file: String,
+    pub threads: usize,
+    pub cate_min: Vec<f64>,
+    pub cate_max: Vec<f64>,
+}
+
+fn logical(v: &str, name: &str) -> Result<bool, String> {
+    match v { "TRUE" | "T" | "true" | "True" => Ok(true), "FALSE" | "F" | "false" | "False" => Ok(false), _ => Err(format!("--{name}={v}: TRUE or FALSE is needed")) }
+}
+
+pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
+    let mut take = |k: &str| a.remove(k);
+    for k in ["vcfFile", "vcfFileIndex", "savFile", "savFileIndex", "bgenFile", "bgenFileIndex", "sampleFile", "pgenPrefix", "groupFile", "sparseGRMFile", "sparseGRMSampleIDFile",
+              "condition", "subSampleFile", "sampleFile_male", "X_PARregion"] {
+        if let Some(v) = take(k) { if !v.is_empty() { return Err(format!("--{k} is not ported yet: step 2 reads a PLINK binary fileset and makes the single-variant tests")); } }
+    }
+    for k in ["is_Firth_beta", "is_fastTest", "is_rewrite_XnonPAR_forMales", "is_single_in_groupTest", "is_no_weight_in_groupTest", "is_output_markerList_in_groupTest"] {
+        if let Some(v) = take(k) { if logical(&v, k)? { return Err(format!("--{k}=TRUE is not ported yet")); } }
+    }
+    if let Some(v) = take("is_overwrite_output") { if !logical(&v, "is_overwrite_output")? { return Err("--is_overwrite_output=FALSE (restarting an interrupted run) is not ported: the output file is always written anew".to_string()); } }
+    for k in ["vcfField", "vcfFilters", "minGroupMAC_in_BurdenTest", "groups_per_chunk", "maxMAF_in_groupTest", "maxMAC_in_groupTest", "annotation_in_groupTest", "relatednessCutoff",
+              "MACCutoff_to_CollapseUltraRare", "markers_per_chunk_in_groupTest", "pCutoffforFirth", "weights.beta"] { let _ = take(k); }
+    let bed = take("bedFile").filter(|s| !s.is_empty()).ok_or("--bedFile is required")?;
+    let swap = |ext: &str| -> String { match bed.strip_suffix("bed") { Some(s) => format!("{s}{ext}"), None => bed.clone() } };
+    let bim = take("bimFile").filter(|s| !s.is_empty()).unwrap_or_else(|| swap("bim"));
+    let fam = take("famFile").filter(|s| !s.is_empty()).unwrap_or_else(|| swap("fam"));
+    let num = |v: Option<String>, name: &str, d: f64| -> Result<f64, String> { match v { Some(s) => s.parse::<f64>().map_err(|_| format!("--{name}={s}: a number is needed")), None => Ok(d) } };
+    let flag = |v: Option<String>, name: &str, d: bool| -> Result<bool, String> { match v { Some(s) => logical(&s, name), None => Ok(d) } };
+    let list = |v: Option<String>, name: &str, d: Vec<f64>| -> Result<Vec<f64>, String> { match v { Some(s) => s.split(',').filter(|t| !t.is_empty()).map(|t| t.trim().parse::<f64>().map_err(|_| format!("{name} is not numeric\n"))).collect(), None => Ok(d) } };
+    let order = take("AlleleOrder").unwrap_or_else(|| "alt-first".to_string());
+    let alt_first = match order.as_str() { "alt-first" => true, "ref-first" => false, o => return Err(format!("--AlleleOrder={o}: alt-first or ref-first")) };
+    let impute = take("impute_method").unwrap_or_else(|| "best_guess".to_string());
+    if !matches!(impute.as_str(), "best_guess" | "mean" | "minor") { return Err("impute_method should be 'best_guess', 'mean' or 'minor'.".to_string()); }
+    let o = Opts {
+        bed, bim, fam, alt_first,
+        chrom: take("chrom").unwrap_or_default(),
+        loco: flag(take("LOCO"), "LOCO", true)?,
+        min_maf: num(take("minMAF"), "minMAF", 0.0)?,
+        min_mac: num(take("minMAC"), "minMAC", 0.5)?,
+        min_info: num(take("minInfo"), "minInfo", 0.0)?,
+        max_missing: num(take("maxMissing"), "maxMissing", 0.15)?,
+        impute,
+        model_file: take("GMMATmodelFile").ok_or("--GMMATmodelFile is required")?,
+        vr_file: take("varianceRatioFile").unwrap_or_default(),
+        out: take("SAIGEOutputFile").filter(|s| !s.is_empty()).ok_or("Argument of 'OutputFile' is required.")?,
+        chunk: num(take("markers_per_chunk"), "markers_per_chunk", 10000.0)?.max(1.0) as usize,
+        more: flag(take("is_output_moreDetails"), "is_output_moreDetails", false)?,
+        imputed: flag(take("is_imputed_data"), "is_imputed_data", false)?,
+        spa_cutoff: num(take("SPAcutoff"), "SPAcutoff", 2.0)?,
+        zerod_cutoff: num(take("dosage_zerod_cutoff"), "dosage_zerod_cutoff", 0.2)?,
+        zerod_mac_cutoff: num(take("dosage_zerod_MAC_cutoff"), "dosage_zerod_MAC_cutoff", 10.0)?,
+        max_mac_er: num(take("max_MAC_for_ER"), "max_MAC_for_ER", 4.0)?,
+        noadj: flag(take("is_noadjCov"), "is_noadjCov", false)?,
+        ids_file: take("idstoIncludeFile").unwrap_or_default(),
+        ranges_file: take("rangestoIncludeFile").unwrap_or_default(),
+        threads: num(take("nThreads"), "nThreads", 1.0)?.max(1.0) as usize,
+        cate_min: list(take("cateVarRatioMinMACVecExclude"), "cateVarRatioMinMACVecExclude", vec![10.0, 20.5])?,
+        cate_max: list(take("cateVarRatioMaxMACVecInclude"), "cateVarRatioMaxMACVecInclude", vec![20.5])?,
+    };
+    if let Some(k) = a.keys().next() { return Err(format!("unknown option: --{k}")); }
+    Ok(o)
+}
+
+/// A line of the marker table, as PLINK.cpp splits it (at every single tab or space).
+struct BimLine { chr: String, id: String, pos: i64, a5: String, a6: String }
+
+fn read_bim(path: &str) -> Result<Vec<BimLine>, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("cannot read {path}: {e}"))?;
+    let mut v = Vec::new();
+    for (k, line) in text.lines().enumerate() {
+        if line.is_empty() { continue; }
+        let f: Vec<&str> = line.split(['\t', ' ']).collect();
+        if f.len() < 6 { return Err(format!("{path}, line {}: six columns are needed", k + 1)); }
+        let last = f[5].replace('\r', "");
+        let pos: i64 = f[3].trim().parse().map_err(|_| format!("{path}, line {}: the position {} is not a whole number", k + 1, f[3]))?;
+        v.push(BimLine { chr: f[0].to_string(), id: f[1].to_string(), pos, a5: f[4].to_ascii_uppercase(), a6: last.to_ascii_uppercase() });
+    }
+    Ok(v)
+}
+
+/// The markers to test in SAIGE's order: `setGenoInput()` sorts the table by the marker ID
+/// and `SPAGMMATtest()` then by chromosome and position (ties keep the order of the IDs);
+/// chromosomes are compared as numbers when every one is a whole number, as text otherwise.
+fn marker_order(bim: &[BimLine], o: &Opts) -> Result<Vec<(String, Vec<usize>)>, String> {
+    let numeric = bim.iter().all(|b| !b.chr.is_empty() && b.chr.len() <= 9 && b.chr.bytes().all(|c| c.is_ascii_digit()));
+    let chr_text = |b: &BimLine| -> String { if numeric { b.chr.parse::<u64>().unwrap().to_string() } else { b.chr.clone() } };
+    let mut idx: Vec<usize> = (0..bim.len()).collect();
+    if !o.chrom.is_empty() { idx.retain(|&i| chr_text(&bim[i]) == o.chrom); }
+    idx.sort_by(|&a, &b| bim[a].id.as_bytes().cmp(bim[b].id.as_bytes()));
+    if !o.ranges_file.is_empty() {
+        // SAIGE applies ranges to VCF input only and is left without markers for a PLINK fileset
+        idx.clear();
+    } else if !o.ids_file.is_empty() {
+        let text = std::fs::read_to_string(&o.ids_file).map_err(|e| format!("cannot read {}: {e}", o.ids_file))?;
+        let want: std::collections::HashSet<&str> = text.lines().map(|l| l.trim()).filter(|l| !l.is_empty()).collect();
+        idx.retain(|&i| want.contains(bim[i].id.as_str()));
+    }
+    if numeric {
+        idx.sort_by(|&a, &b| (bim[a].chr.parse::<u64>().unwrap(), bim[a].pos).cmp(&(bim[b].chr.parse::<u64>().unwrap(), bim[b].pos)));
+    } else {
+        idx.sort_by(|&a, &b| (bim[a].chr.as_bytes(), bim[a].pos).cmp(&(bim[b].chr.as_bytes(), bim[b].pos)));
+    }
+    if o.loco { idx.retain(|&i| chr_text(&bim[i]) == o.chrom); }
+    // splitMarker: chunks within each chromosome, the chromosomes in their order of first appearance
+    let mut groups: Vec<(String, Vec<usize>)> = Vec::new();
+    for &i in &idx {
+        let c = chr_text(&bim[i]);
+        match groups.iter_mut().find(|g| g.0 == c) { Some(g) => g.1.push(i), None => groups.push((c, vec![i])) }
+    }
+    Ok(groups)
+}
+
+/// What the tests of one marker write.
+struct Line { text: String }
+
+struct Ctx<'a> {
+    m: &'a Model,
+    o: &'a Opts,
+    ratios: &'a Ratios,
+    cate_max: Vec<f64>,
+    /// for every sample of the model its place in the fileset
+    pos_in_fam: &'a [usize],
+    tol1: f64,
+}
+
+struct Score { beta: f64, se: f64, pval_str: String, pval: f64, islog: bool, tstat: f64, var1: f64, var2: f64 }
+
+impl Ctx<'_> {
+    fn var_ratio(&self, mac: f64) -> f64 {
+        let v = if self.o.noadj { &self.ratios.null_noxadj } else { &self.ratios.null };
+        if self.ratios.null.len() == 1 { return v[0]; }
+        // assignVarianceRatio
+        let (mut val, mut has) = (f64::NAN, false);
+        for i in 0..self.cate_max.len() {
+            if mac <= self.cate_max[i] && mac > self.o.cate_min[i] { val = v[i]; has = true; }
+        }
+        if !has && mac <= self.o.cate_min[0] { val = v[0]; has = true; }
+        if !has && mac > *self.cate_max.last().unwrap() { val = *v.last().unwrap(); }
+        val
+    }
+
+    fn finish(&self, s: f64, var2: f64, ratio: f64) -> Score {
+        let var1 = var2 * ratio;
+        let mut stat = s * s / var1;
+        let mut pval;
+        if var1 <= f64::MIN_POSITIVE {
+            pval = 1.0;
+        } else if !stat.is_nan() && stat.is_finite() {
+            pval = chisq1_sf(stat);
+        } else {
+            pval = 1.0;
+            stat = 0.0;
+        }
+        let (pval_str, islog);
+        if pval != 0.0 {
+            pval_str = fmt_e6(pval);
+            islog = false;
+        } else {
+            let logp = pchisq(stat, 1.0, false, true);
+            pval_str = fmt_logp(logp);
+            pval = logp;
+            islog = true;
+        }
+        let beta = s / var1;
+        Score { beta, se: beta.abs() / stat.abs().sqrt(), pval_str, pval, islog, tstat: s, var1, var2 }
+    }
+
+    /// `scoreTestFast`
+    fn score_fast(&self, g: &[f64], idx: &[usize], ratio: f64) -> Score {
+        let (m, k, p, n) = (self.m, idx.len(), self.m.p, self.m.n);
+        let g1: Vec<f64> = idx.iter().map(|&i| g[i]).collect();
+        let mut x1 = vec![0.0f64; k * p];
+        let mut a1 = vec![0.0f64; k * p];
+        for j in 0..p { for (r, &i) in idx.iter().enumerate() { x1[r + j * k] = m.x[i + j * n]; a1[r + j * k] = m.xvx_inv_xv[i + j * n]; } }
+        let res1: Vec<f64> = idx.iter().map(|&i| m.res[i]).collect();
+        let z = gemv(true, k, p, &a1, &g1);
+        let b = gemv(false, k, p, &x1, &z);
+        let g1_tilde: Vec<f64> = (0..k).map(|r| g1[r] - b[r]).collect();
+        // Z' XVX Z: (Z' XVX) first, then times Z
+        let tmp = gemv(true, p, p, &m.xvx, &z);
+        let ztxvxz = gemv(true, p, 1, &z, &tmp)[0];
+        let var2 = if m.binary {
+            let mu21: Vec<f64> = idx.iter().map(|&i| m.mu2[i]).collect();
+            let sq: Vec<f64> = g1_tilde.iter().map(|&v| v * v).collect();
+            let g1tildemu2 = dot_loop(&sq, &mu21);
+            let sqb: Vec<f64> = b.iter().map(|&v| v * v).collect();
+            let bmu2 = dot_loop(&sqb, &mu21);
+            ztxvxz - bmu2 + g1tildemu2
+        } else {
+            let bmu2 = dot(&g1, &b);
+            ztxvxz * m.tau[0] + dot(&g1, &g1) - 2.0 * bmu2
+        };
+        let s1 = dot(&res1, &g1_tilde);
+        let res1x1 = gemv(true, k, p, &x1, &res1);
+        let s_a2: Vec<f64> = (0..p).map(|j| m.s_a[j] - res1x1[j]).collect();
+        let s2 = -dot(&s_a2, &z);
+        let s = (s1 + s2) / m.tau[0];
+        self.finish(s, var2, ratio)
+    }
+
+    /// `scoreTestFast_noadjCov`
+    fn score_noadj(&self, g: &[f64], idx: &[usize], ratio: f64) -> Score {
+        let m = self.m;
+        let g1: Vec<f64> = idx.iter().map(|&i| g[i]).collect();
+        let mu21: Vec<f64> = idx.iter().map(|&i| m.mu2[i]).collect();
+        let res1: Vec<f64> = idx.iter().map(|&i| m.res[i]).collect();
+        let freq = accu(&g1) / (2.0 * m.n as f64);
+        let g1sq: Vec<f64> = g1.iter().map(|&v| fast_libm::pow(v, 2.0)).collect();
+        let var2_a = dot_loop(&mu21, &g1sq);
+        let var2_b = dot(&mu21, &g1) * 1.0 * (2.0 * 2.0 * freq);
+        let var2_c = m.sum_mu2 * fast_libm::pow(2.0 * freq, 2.0);
+        let var2 = (var2_a - var2_b + var2_c) * m.tau[0];
+        let s = (dot(&g1, &res1) - m.sum_res * (2.0 * freq)) / m.tau[0];
+        self.finish(s, var2, ratio)
+    }
+
+    /// `getadjGFast`
+    fn adj_g(&self, g: &[f64], idx: &[usize]) -> Vec<f64> {
+        let (m, p, n) = (self.m, self.m.p, self.m.n);
+        let mut xvg = vec![0.0f64; p];
+        for &i in idx { for j in 0..p { xvg[j] += m.xv[j + i * p] * g[i]; } }
+        let prod = gemv(false, n, p, &m.xxvx_inv, &xvg);
+        (0..n).map(|i| g[i] - prod[i]).collect()
+    }
+
+    /// One marker: its raw bytes to the line of the result file, or nothing when a filter drops it.
+    fn marker(&self, raw: &[u8], b: &BimLine) -> Result<Option<Line>, String> {
+        let (m, o, n) = (self.m, self.o, self.m.n);
+        let map: [f64; 4] = if o.alt_first { [2.0, -1.0, 1.0, 0.0] } else { [0.0, -1.0, 1.0, 2.0] };
+        let (t_ref, t_alt) = if o.alt_first { (&b.a6, &b.a5) } else { (&b.a5, &b.a6) };
+        let mut g = vec![0.0f64; n];
+        let mut counts = [0usize; 4];
+        let mut missing: Vec<usize> = Vec::new();
+        for i in 0..n {
+            let ind = self.pos_in_fam[i];
+            let code = ((raw[ind / 4] >> (2 * (ind % 4))) & 3) as usize;
+            counts[code] += 1;
+            if code == 1 { missing.push(i); }
+            g[i] = map[code];
+        }
+        let num_missing = counts[1];
+        let count = n - num_missing;
+        let missing_rate = num_missing as f64 / n as f64;
+        // the frequency of the allele counted (PLINK.cpp; with ref-first the other allele's)
+        let mut alt_freq = if count > 0 { (counts[2] + 2 * counts[0]) as f64 / count as f64 / 2.0 } else { 0.0 };
+        if !o.alt_first { alt_freq = 1.0 - alt_freq; }
+        let info = 1.0f64;
+        let mut maf = alt_freq.min(1.0 - alt_freq);
+        let mut mac = maf * n as f64 * (1.0 - missing_rate) * 2.0;
+        if missing_rate > o.max_missing || maf < o.min_maf || mac < o.min_mac || info < o.min_info { return Ok(None); }
+        // imputeGenoAndFlip
+        let mut flip = false;
+        if alt_freq > 0.5 {
+            flip = true;
+            for v in g.iter_mut() { *v = 2.0 - *v; }
+            alt_freq = 1.0 - alt_freq;
+        }
+        if num_missing > 0 {
+            let impute_g = match o.impute.as_str() { "best_guess" => (2.0 * alt_freq).round(), "mean" => 2.0 * alt_freq, _ => 0.0 };
+            for &j in &missing { g[j] = impute_g; }
+            mac += impute_g * num_missing as f64;
+        }
+        if o.zerod_cutoff > 0.0 && mac <= o.zerod_mac_cutoff {
+            for v in g.iter_mut() { if v.abs() <= o.zerod_cutoff { *v = 0.0; } }
+        }
+        let mut alt_counts = accu(&g);
+        alt_freq = alt_counts / (2 * n) as f64;
+        if flip {
+            alt_freq = 1.0 - alt_freq;
+            alt_counts = (2 * n) as f64 - alt_counts;
+        }
+        let (mut zero, mut nonzero): (Vec<usize>, Vec<usize>) = (Vec::new(), Vec::new());
+        for i in 0..n { if g[i] == 0.0 { zero.push(i); } else { nonzero.push(i); } }
+        mac = alt_counts.min((2 * n) as f64 - alt_counts);
+        maf = alt_freq.min(1.0 - alt_freq);
+        if maf < o.min_maf || mac < o.min_mac { return Ok(None); }
+        let ratio = self.var_ratio(mac);
+        let er_allowed = mac <= o.max_mac_er && m.binary;
+        // getMarkerPval
+        let mut sc = if o.noadj { self.score_noadj(&g, &nonzero, ratio) } else { self.score_fast(&g, &nonzero, ratio) };
+        let pval_nospa = sc.pval_str.clone();
+        let std_stat = sc.tstat.abs() / sc.var1.sqrt();
+        let mut converged = false;
+        let mut pval_text = pval_nospa.clone();
+        let is_er = (std_stat > o.spa_cutoff || std_stat.is_nan()) && m.binary && er_allowed;
+        if !is_er {
+            if !std_stat.is_nan() && std_stat > o.spa_cutoff && m.binary {
+                let gt = self.adj_g(&g, &nonzero);
+                let p_comp = zero.len() as f64 / n as f64;
+                let m1 = dot(&m.mu, &gt);
+                let q = sc.tstat / (sc.var1 / sc.var2).sqrt() + m1;
+                let qinv = if (q - m1) > 0.0 { -1.0 * (q - m1).abs() + m1 } else if (q - m1) == 0.0 { m1 } else { (q - m1).abs() + m1 };
+                let (spa_p, conv) = if p_comp >= 0.5 {
+                    let g_nb: Vec<f64> = nonzero.iter().map(|&i| gt[i]).collect();
+                    let mu_nb: Vec<f64> = nonzero.iter().map(|&i| m.mu[i]).collect();
+                    let gmu_nb = dot(&g_nb, &mu_nb);
+                    let na_mu = m1 - gmu_nb;
+                    let terms: Vec<f64> = (0..g_nb.len()).map(|r| (mu_nb[r] * (1.0 - mu_nb[r])) * fast_libm::pow(g_nb[r], 2.0)).collect();
+                    let na_sigma = sc.var2 - accu(&terms);
+                    let c = spa::Cgf { mu: &mu_nb, g: &g_nb, na_mu, na_sigma, fast: true };
+                    spa::spa(&c, &gt, q, qinv, sc.pval, self.tol1, sc.islog)
+                } else {
+                    let c = spa::Cgf { mu: &m.mu, g: &gt, na_mu: 0.0, na_sigma: 0.0, fast: false };
+                    spa::spa(&c, &gt, q, qinv, sc.pval, self.tol1, sc.islog)
+                };
+                converged = conv;
+                if converged {
+                    let qval = qnorm(spa_p / 2.0, 0.0, 1.0, false, sc.islog).abs();
+                    sc.se = sc.beta.abs() / qval;
+                }
+                if !sc.islog && spa_p == 0.0 { converged = false; }
+                if converged { pval_text = if !sc.islog { fmt_e6(spa_p) } else { fmt_logp(spa_p) }; }
+            }
+        } else {
+            let p_er = er::exact_pvalue(&g, &m.res, &m.mu, m.case_idx.len(), &nonzero, &zero)?;
+            pval_text = fmt_e6(p_er);
+            if p_er / 2.0 > 0.0 {
+                let q = num::boost_qnorm(p_er / 2.0).abs();
+                sc.se = sc.beta.abs() / q;
+                converged = true;
+            } else {
+                sc.se = 0.0;
+            }
+        }
+        let sgn = if flip { -1.0 } else { 1.0 };
+        let mut t = String::with_capacity(160);
+        let mut put = |s: &str| { if !t.is_empty() { t.push('\t'); } t.push_str(s); };
+        put(&b.chr); put(&b.pos.to_string()); put(&b.id); put(t_ref); put(t_alt);
+        put(&fmt_g(alt_counts)); put(&fmt_g(alt_freq));
+        put(&fmt_g(if o.imputed { info } else { missing_rate }));
+        put(&fmt_g(sc.beta * sgn)); put(&fmt_g(sc.se)); put(&fmt_g(sc.tstat * sgn)); put(&fmt_g(sc.var1)); put(&pval_text);
+        if m.binary {
+            put(&pval_nospa);
+            put(if converged { "true" } else { "false" });
+            let d_case: Vec<f64> = m.case_idx.iter().map(|&i| g[i]).collect();
+            let d_ctrl: Vec<f64> = m.ctrl_idx.iter().map(|&i| g[i]).collect();
+            let (mut af_case, mut af_ctrl) = (mean(&d_case) / 2.0, mean(&d_ctrl) / 2.0);
+            if flip { af_case = 1.0 - af_case; af_ctrl = 1.0 - af_ctrl; }
+            put(&fmt_g(af_case)); put(&fmt_g(af_ctrl));
+            put(&d_case.len().to_string()); put(&d_ctrl.len().to_string());
+            if o.more {
+                let hom = |d: &[f64]| d.iter().filter(|&&v| v <= 2.0 && v >= 1.5).count() as f64;
+                let het = |d: &[f64]| d.iter().filter(|&&v| v < 1.5 && v >= 0.5).count() as f64;
+                let (mut ca_hom, ca_het, mut ct_hom, ct_het) = (hom(&d_case), het(&d_case), hom(&d_ctrl), het(&d_ctrl));
+                if flip { ca_hom = d_case.len() as f64 - ca_het - ca_hom; ct_hom = d_ctrl.len() as f64 - ct_het - ct_hom; }
+                put(&fmt_g(ca_hom)); put(&fmt_g(ca_het)); put(&fmt_g(ct_hom)); put(&fmt_g(ct_het));
+            }
+        } else {
+            put(&n.to_string());
+        }
+        t.push('\n');
+        Ok(Some(Line { text: t }))
+    }
+}
+
+fn header(binary: bool, imputed: bool, more: bool) -> String {
+    let mut h = String::from("CHR\tPOS\tMarkerID\tAllele1\tAllele2\tAC_Allele2\tAF_Allele2\t");
+    h.push_str(if imputed { "imputationInfo\t" } else { "MissingRate\t" });
+    h.push_str("BETA\tSE\tTstat\tvar\tp.value\t");
+    if binary {
+        h.push_str("p.value.NA\tIs.SPA\t");
+        h.push_str("AF_case\tAF_ctrl\tN_case\tN_ctrl");
+        if more { h.push_str("\tN_case_hom\tN_case_het\tN_ctrl_hom\tN_ctrl_het"); }
+        h.push('\n');
+    } else {
+        h.push_str("N\n");
+    }
+    h
+}
+
+/// Step 2: reads the model, tests the markers and writes SAIGE's result file.
+pub fn run(a: HashMap<String, String>) -> Result<(), String> {
+    let o = parse(a)?;
+    let t0 = std::time::Instant::now();
+    let m = Model::load(&o.model_file, &o.chrom, o.loco)?;
+    if m.binary && o.max_mac_er > er::MAX_CARRIERS as f64 { return Err(format!("--max_MAC_for_ER above {} is not ported (SAIGE itself warns above 4)", er::MAX_CARRIERS)); }
+    let ratios = read_ratios(&o.vr_file)?;
+    if ratios.null.is_empty() { return Err(format!("{}: no variance ratio of the kind 'null'", o.vr_file)); }
+    if o.noadj && ratios.null_noxadj.len() != ratios.null.len() { return Err("--is_noadjCov=TRUE needs the variance ratios of the kind 'null_noXadj' (step 1 of SAIGE 1.5.3 or of saige_fast writes them)".to_string()); }
+    if ratios.null.len() > 1 {
+        if ratios.null.len() != o.cate_min.len() { return Err("ERROR! The number of variance ratios are different from the length of cateVarRatioMinMACVecExclude\n".to_string()); }
+        if o.cate_min.len() != o.cate_max.len() + 1 { return Err("ERROR! The length of cateVarRatioMaxMACVecInclude does not match with the lenght of cateVarRatioMinMACVecExclude (-1)\n".to_string()); }
+    }
+    let mut cate_max = o.cate_max.clone();
+    cate_max.push(m.n as f64);
+    let bim = read_bim(&o.bim)?;
+    // the samples of the model in the fileset
+    let fam_text = std::fs::read_to_string(&o.fam).map_err(|e| format!("cannot read {}: {e}", o.fam))?;
+    let fam_ids: Vec<&str> = fam_text.lines().filter(|l| !l.is_empty()).map(|l| l.split(['\t', ' ']).nth(1).unwrap_or("")).collect();
+    let mut first: HashMap<&str, usize> = HashMap::with_capacity(fam_ids.len());
+    for (i, id) in fam_ids.iter().enumerate() { first.entry(id).or_insert(i); }
+    let pos_in_fam: Vec<usize> = m.sample_ids.iter().map(|s| first.get(s.as_str()).copied().ok_or_else(|| "At least one subject requested is not in Plink file.".to_string())).collect::<Result<_, _>>()?;
+    let bpm = (fam_ids.len() + 3) / 4;
+    let groups = marker_order(&bim, &o)?;
+    let mut bed = std::fs::File::open(&o.bed).map_err(|e| format!("cannot read {}: {e}", o.bed))?;
+    let size = bed.metadata().map_err(|e| e.to_string())?.len();
+    if size != 3 + (bpm as u64) * (bim.len() as u64) { return Err(format!("{}: its size does not fit {} samples and {} markers", o.bed, fam_ids.len(), bim.len())); }
+    let ctx = Ctx { m: &m, o: &o, ratios: &ratios, cate_max, pos_in_fam: &pos_in_fam, tol1: fast_libm::pow(f64::EPSILON, 0.25) };
+    let file = std::fs::File::create(&o.out).map_err(|_| format!("Output file {} can't be opened\n", o.out))?;
+    let mut out = std::io::BufWriter::with_capacity(1 << 20, file);
+    out.write_all(header(m.binary, o.imputed, o.more).as_bytes()).map_err(|e| e.to_string())?;
+    if groups.is_empty() {
+        // SAIGE has opened its output and written the header by now
+        out.flush().map_err(|e| e.to_string())?;
+        return Err(format!("No markers on chrom {} are found\n", o.chrom));
+    }
+    // SAIGE's place in the file: it starts after the three leading bytes and moves as PLINK.cpp seeks
+    let mut at: u64 = 3;
+    let (mut tested, mut written) = (0usize, 0usize);
+    const BATCH: usize = 2048;
+    let mut raws: Vec<u8> = Vec::new();
+    for (_, list) in &groups {
+        for chunk in list.chunks(o.chunk) {
+            for (bstart, batch) in chunk.chunks(BATCH).enumerate().map(|(k, b)| (k * BATCH, b)) {
+                raws.resize(batch.len() * bpm, 0);
+                for (k, &gi) in batch.iter().enumerate() {
+                    let i = bstart + k;
+                    let g_index = gi as u64;
+                    let prev = if i == 0 { 0 } else { chunk[i - 1] as u64 };
+                    if g_index > 0 {
+                        if prev == 0 {
+                            at = 3 + bpm as u64 * g_index;
+                        } else {
+                            let step = (bpm as u64).wrapping_mul(g_index.wrapping_sub(prev).wrapping_sub(1));
+                            if step > 0 { at = at.wrapping_add(step); }
+                        }
+                    }
+                    if at < 3 || at + bpm as u64 > size { return Err(format!("marker {} cannot be read where SAIGE would read it (the markers of the fileset are not in an order SAIGE handles)", bim[gi].id)); }
+                    bed.seek(SeekFrom::Start(at)).map_err(|e| e.to_string())?;
+                    bed.read_exact(&mut raws[k * bpm..(k + 1) * bpm]).map_err(|e| e.to_string())?;
+                    at += bpm as u64;
+                }
+                let lines: Vec<Result<Option<Line>, String>> = if o.threads > 1 && batch.len() >= 2 * o.threads {
+                    let per = batch.len().div_ceil(o.threads);
+                    let mut parts: Vec<Vec<Result<Option<Line>, String>>> = Vec::new();
+                    std::thread::scope(|sc| {
+                        let handles: Vec<_> = (0..o.threads).map(|t| {
+                            let (ctx, raws, bim) = (&ctx, &raws, &bim);
+                            sc.spawn(move || {
+                                let (lo, hi) = ((t * per).min(batch.len()), ((t + 1) * per).min(batch.len()));
+                                (lo..hi).map(|k| ctx.marker(&raws[k * bpm..(k + 1) * bpm], &bim[batch[k]])).collect::<Vec<_>>()
+                            })
+                        }).collect();
+                        for h in handles { parts.push(h.join().expect("a worker thread")); }
+                    });
+                    parts.into_iter().flatten().collect()
+                } else {
+                    (0..batch.len()).map(|k| ctx.marker(&raws[k * bpm..(k + 1) * bpm], &bim[batch[k]])).collect()
+                };
+                for l in lines {
+                    tested += 1;
+                    if let Some(l) = l? { out.write_all(l.text.as_bytes()).map_err(|e| e.to_string())?; written += 1; }
+                }
+            }
+        }
+    }
+    out.flush().map_err(|e| e.to_string())?;
+    eprintln!("saige_fast {}: {} samples, {} markers read, {} pass the filters and are written, {} thread{}, {:.1} s", env!("CARGO_PKG_VERSION"), m.n, tested, written, o.threads, if o.threads == 1 { "" } else { "s" }, t0.elapsed().as_secs_f64());
+    eprintln!("Wrote {}", o.out);
+    Ok(())
+}
