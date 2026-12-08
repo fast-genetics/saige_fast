@@ -1,6 +1,6 @@
 # Validation of saige_fast
 
-What was compared with SAIGE 1.5.1, on what, with which result, and how to repeat it. Speed
+What was compared with SAIGE, on what, with which result, and how to repeat it. Sections 1 to 5 are the sparse relationship matrix (against SAIGE 1.5.1), section 6 the null model and the single-variant tests (against SAIGE 1.5.3). Speed
 and memory are in [BENCHMARKS.md](BENCHMARKS.md); what the result rests on and where SAIGE
 itself fails in [SAIGE_NOTES.md](SAIGE_NOTES.md).
 
@@ -143,6 +143,58 @@ genotypes, GCTA skips them pair by pair), not the export.
 
 **The programs that make such a matrix** (GCTA, KING, PLINK 2, FastSparseGRM), on the same
 people: BENCHMARKS.md, section 4.
+
+## 6. Steps 1 and 2 (SAIGE 1.5.3)
+
+| | |
+|---|---|
+| SAIGE | 1.5.3 (tag v1.5.3 of 2026-11-17). No image of 1.5.3 was published under that name; the authors' image `wzhou88/saige:1.5.3-test-noadjCov`, pinned by digest, holds the R code, the C++ code and the example data of the tag |
+| In that image | R 4.5.2, OpenBLAS 0.3.34, RcppArmadillo 15.6.2, RcppParallel 5.1.11, Matrix 1.7-6, data.table 1.18.6, Boost 1.90 |
+| Recipe | `container/original/saige_1.5.3.def` |
+
+**What "reproduced" means.** `saige_fast fitNULLGLMM` writes the model file and the variance
+ratio file of `step1_fitNULLGLMM.R`: the variance ratio file byte for byte, the model file
+with the same stream inside its compression (R loads an `identical()` object).
+`saige_fast SPAtests` writes the result file of `step2_SPAtests.R` byte for byte. Each reads
+the other program's files: SAIGE's step 2 gives the same results from a model of saige_fast
+(9 cases). The reference is SAIGE held to one thread
+(`RCPP_PARALLEL_NUM_THREADS=1`), because its results change with the number of threads, and
+OpenBLAS with its kernels for processors with AVX2 and without AVX-512
+(`OPENBLAS_CORETYPE=Haswell`); on such processors SAIGE 1.5.3 wrote the same files in every
+repeated run.
+
+| What was compared | How much | Different |
+|---|---:|---:|
+| Step 1 on SAIGE's example data (1,000 people, 128,868 markers): both traits and the options (no leave-one-chromosome-out, covariates fitted or as offset, no transform, no covariates, a factor covariate, missing values, a subset of samples, categorical variance ratios, the fit's tolerances and starting values, the diagonal set to one, ...) | 29 runs | **0** |
+| Every intermediate result of four of those runs (each solve, each trace estimate, each update of the variance components: 240 to 366 per run), bit for bit | 4 runs | **0** |
+| Step 2 on the same data: both traits, the filters, the allele order, the exact test on and off, the saddlepoint cut-off, no covariate adjustment, categorical ratios, leave-one-chromosome-out on and off | 28 runs, 387,587 tests | **0** |
+| The bundled answer key (240 simulated people in families, 2,640 markers, in `cargo test`): step 1, step 2 with SAIGE's model and with the model of saige_fast, on one and on three threads | 7 + 9 cases | **0** |
+| Simulated cohort of 5,000 people, 100,000 markers, both traits: model, variance ratios, and the 100,000 tests of step 2 | 2 runs | **0** |
+| Simulated cohort of 50,000 people: the 100,000 tests of step 2 with SAIGE's model | 1 run | **0** |
+| Called from R (`fitNULLGLMM_fast`, `SPAGMMATtest_fast` against SAIGE's functions): model, variance ratios, the state of R's random generator afterwards, the result of step 2 | 4 cases | **0** |
+| SAIGE's own step 2 on the models of saige_fast | 9 cases | **0** |
+
+One option of step 2 in SAIGE's own case list is not ported (`--is_Firth_beta`) and is
+refused; it is not counted above. Not compared at 50,000 people: the model of step 1,
+because SAIGE on one thread would need hours there; SAIGE with 8 threads gave variance
+ratios that differ from those of saige_fast from the eighth digit (1.28226735 and
+1.28226734), as its own results differ between numbers of threads.
+
+How to repeat it (the first inside the image of `saige_1.5.3.def`, the second with
+`saige_fast` on the PATH):
+
+```bash
+bash validation/step1/run_cases.sh original <SAIGE extdata/input> s1/ 8      # SAIGE's files for the 29 cases
+bash validation/step1/run_cases.sh fast     <SAIGE extdata/input> s1/ 8      # compare
+bash validation/step2/run_cases.sh original <SAIGE extdata/input> s1/ s2/ 8
+bash validation/step2/run_cases.sh fast     <SAIGE extdata/input> s1/ s2/ 8
+RECORD_OUT=rec.rds Rscript validation/step1/record.R <step 1 options>        # SAIGE's intermediate results
+Rscript validation/step12_from_r.R run 1 saige|fast <program> tests/key/step12 out/    # the calls from R
+```
+
+The bundled key is made by `examples/sim_fileset.rs` and `examples/sim_pheno.rs` and the two
+`cases_small.txt` files through the same scripts (`FILESET`, `PHENO` and `CASES` in the
+environment).
 
 ## The other platforms
 

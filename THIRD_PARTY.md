@@ -29,6 +29,39 @@ cohorts. Nature Genetics 52: 634-639 (2020). doi:10.1038/s41588-020-0621-6
   `extdata/input/plinkforGRM_1000samples_10kMarkers`, unchanged, under another name.
 * `tests/key/cases/`: what SAIGE 1.5.1 wrote for the cases of `tests/key/cases.tsv`.
 
+## SAIGE 1.5.3 (GPL (>= 2), Wei Zhou and the SAIGE authors)
+
+https://github.com/saigegit/SAIGE, tag v1.5.3, as in the image pinned in
+`container/original/saige_1.5.3.def`. The methods: the two papers above and in the README
+(Zhou et al. 2018 for the mixed model with the saddlepoint approximation, Zhou et al. 2020).
+
+* `src/step1/frame.rs`, `prep.rs`, `fit.rs`, `varratio.rs`, `model.rs`, `mod.rs`, `cli.rs`:
+  `extdata/step1_fitNULLGLMM.R` and, of `R/SAIGE_fitGLMM_fast.R`, `fitNULLGLMM()`,
+  `Covariate_Transform()`, `checkPerfectSep()`, `glmmkin.ai_PCG_Rcpp_Binary()`,
+  `glmmkin.ai_PCG_Rcpp_Quantitative()`, `Get_Coef()`, `ScoreTest_NULL_Model()`,
+  `extractVarianceRatio()`.
+* `src/step1/geno1.rs`, `solver.rs`, `kernel.rs`: of `src/SAIGE_fitGLMM_fast.cpp`, the
+  genotype object for step 1 (`setgeno`, the markers set aside for the variance ratios),
+  `parallelCrossProd` and its leave-one-chromosome-out form, `getPCG1ofSigmaAndVector`,
+  `getDiagOfSigma`, `GetTrace`, `getAIScore`, `fitglmmaiRPCG` and their forms for a
+  quantitative trait, `getSigma_X`, `getSigma_G`.
+* `src/step2/mod.rs`: `extdata/step2_SPAtests.R`, `SPAGMMATtest()` of `R/SAIGE_Test_main.R`,
+  `ReadModel()` and `Get_Variance_Ratio()` of `R/readInGLMM.R`, `setGenoInput()` of
+  `R/Geno.R`, `SAIGE.Marker()` of `R/SAIGE_SPATest_Marker.R`, and of the C++ code
+  `mainMarkerInCPP` and the writer of the result file (`src/Main.cpp`), `PlinkClass`
+  (`src/PLINK.cpp`), `imputeGenoAndFlip` (`src/UTIL.cpp`), `scoreTestFast`,
+  `scoreTestFast_noadjCov`, `getadjGFast`, `getMarkerPval` and `assignVarianceRatio`
+  (`src/SAIGE_test.cpp`).
+* `src/step2/spa.rs`: `src/SPA.cpp` and `src/SPA_binary.cpp`.
+* `src/step2/er.rs`: `src/ER_binary_func.cpp`, `src/Binary_HyperGeo.cpp`,
+  `src/Binary_ComputeExact.cpp`, which SAIGE took from the R package SKAT (Seunggeun Lee and
+  the SKAT authors, GPL (>= 2)).
+* `r/saige_fast.R`: the argument lists of `fitNULLGLMM()` and `SPAGMMATtest()`.
+* `tests/key/step12/s1`, `s2`: what SAIGE 1.5.3 wrote for the cases of
+  `validation/step1/cases_small.txt` and `validation/step2/cases_small.txt`.
+* `validation/step1/cases.txt`, `validation/step2/cases.txt` name files of SAIGE's example
+  data (`extdata/input`), which are not copied here.
+
 ## Through fast_core
 
 The routines of other libraries that SAIGE's result rests on are reproduced in
@@ -41,6 +74,17 @@ notices (`THIRD_PARTY.md` there):
   elements, the BLAS beyond), in `fast_openblas`.
 * R 4.4 (GPL-2 or later): `set.seed()` and `sample()` (`fast_rlib`), a number as
   `paste0()` writes it (`fast_rstats::text`).
+* For steps 1 and 2 (fast_core 0.12.0): OpenBLAS 0.3.34 (level 1, `gemv`, `gemm`, the small
+  Cholesky routines; `fast_openblas::v0334`), R 4.5.2 (`glm.fit`, `lm.fit`, `qr`, `solve`,
+  matrix products over that BLAS: `fast_r_openblas`; the format of `save()`:
+  `fast_rstats::serialize`; `pnorm`, `qnorm`, `pchisq`, `lbeta`: `fast_rlib`; the order of
+  text: `fast_rstats::text`), data.table 1.18.6 (`fread`'s reading of numbers: `fast_base`),
+  glibc (`exp`, `log`, `pow`: `fast_libm`). Armadillo 15.6 (Apache-2.0): which products go to
+  the BLAS and how sums are accumulated, in `src/step1/arma.rs` and `src/step2/num.rs`.
+  `lchoose` of R (`src/nmath/choose.c`) is in `src/step2/num.rs`.
+* Boost 1.90 (Boost Software License): no code was followed; the two functions SAIGE takes
+  from it (the upper tail of the chi-square distribution with one degree of freedom, the
+  normal quantile) are computed from their definitions in `src/step2/num.rs`.
 * The R package Matrix 1.7-4 with SuiteSparse CHOLMOD (the Check module, LGPL-2.1 or later):
   the file `writeMM()` writes for a symmetric sparse matrix (`fast_rstats::matrixmarket`).
 
