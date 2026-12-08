@@ -80,6 +80,19 @@ The cloud machine (Zen 3), 100,000 markers.
 | 50,000 | 785 | 106 | 7.4 | 1.9 GB | 421 MB |
 | 100,000 | 1,994 | 448 | 4.5 | 3.5 GB | 807 MB |
 
+A second job on the same kind of processor, another day's neighbours on the machine:
+
+| people | SAIGE, CPU s | saige_fast, CPU s | ratio |
+|---:|---:|---:|---:|
+| 10,000 | 51.0 | 4.83 | 11 |
+| 20,000 | 117 | 18.1 | 6.5 |
+| 50,000 | 567 | 107 | 5.3 |
+| 100,000 | 2,042 | 418 | 4.9 |
+
+saige_fast needs the same time in both jobs. SAIGE's first stage fetches its data from main
+memory for every pair, and what it gets there depends on the machine and on what else runs
+on it: 785 s and 567 s for the same 50,000 people.
+
 The same on the GitHub runner (Intel, an ordinary kernel):
 
 | people | SAIGE, CPU s | saige_fast, CPU s | ratio |
@@ -94,8 +107,8 @@ Both programs do the same two things. Reading the markers and the second stage g
 number of people; there SAIGE needs about ten seconds for 100,000 markers at 2,000 people,
 and saige_fast a third of a second. The first stage, every pair of people on
 2,000 markers, grows with the square and is all that counts from about 20,000 people on:
-SAIGE needs 0.6 microseconds per pair, saige_fast 0.09. So the ratio falls from about 40 for
-a small cohort to about 7 for a large one, and stays there.
+SAIGE needs 0.4 to 0.6 microseconds per pair, saige_fast 0.085. So the ratio falls from about
+40 for a small cohort to between 4.5 and 7.5 for a large one.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="img/scaling-dark.svg">
@@ -112,7 +125,11 @@ saige_fast alone, 32 threads, the cloud machine (Zen 3, 32 cores):
 | 200,000 | 69 s | 33 min | 1.6 GB | 76,228 |
 | 400,000 | 4.6 min | 2.3 h | 3.1 GB | 152,384 |
 
-**SAIGE at 400,000 people is an estimate:** SAIGE_400K_ESTIMATE
+**SAIGE at 400,000 people is an estimate:** about 9 CPU hours with one thread, which is its
+0.40 microseconds per pair at 100,000 people (both jobs) times the 80 billion pairs; the rest
+of its work is minutes. With one thread that is also 9 hours of waiting. With its threads
+SAIGE needed 20 minutes of wall time and 4.7 CPU hours for 200,000 people on 16 cores (next
+section), four times fewer pairs. saige_fast: 2.3 CPU hours, measured, about a quarter.
 
 ### Threads
 
@@ -164,8 +181,8 @@ a user of such a machine sees:
 For a few thousand people SAIGE held to one thread needs 10 to 20 seconds. If the matrix is
 made once, nothing much is gained; set `RCPP_PARALLEL_NUM_THREADS=1`, which makes SAIGE
 several times faster at this size than its default. The gain is worth having from tens of
-thousands of people on (two minutes become 18 seconds at 20,000, 13 minutes become under
-two at 50,000, one thread each), and whenever the matrix is made often: per ancestry, per
+thousands of people on (two minutes become 18 seconds at 20,000, half an hour becomes seven
+minutes at 100,000, one thread each; with threads the gap is wider, section 2), and whenever the matrix is made often: per ancestry, per
 subset, per cut-off.
 
 ## 4. Other programs

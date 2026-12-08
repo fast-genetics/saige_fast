@@ -19,10 +19,13 @@ line_chart <- function(name, title, subtitle, series, xlab, alt) {
     series <- series[vapply(series, function(s) length(s$x) > 0, TRUE)]
     xs <- unlist(lapply(series, `[[`, "x")); ys <- unlist(lapply(series, `[[`, "y"))
     W <- 760; H <- 400; x0 <- 70; x1 <- 700; y0 <- 344; y1 <- 104
-    lx <- range(log10(xs)); ly <- c(floor(min(log10(ys))), ceiling(max(log10(ys))))
+    # ticks a person reads: seconds, minutes, hours
+    ticks <- c(0.01, 0.1, 1, 10, 60, 600, 3600, 36000, 360000); tlab <- c("0.01 s", "0.1 s", "1 s", "10 s", "1 min", "10 min", "1 h", "10 h", "100 h")
+    lo <- max(which(ticks <= min(ys))); hi <- min(which(ticks >= max(ys)))
+    ticks <- ticks[lo:hi]; tlab <- tlab[lo:hi]
+    lx <- range(log10(xs)); ly <- log10(range(ticks))
     px <- function(x) x0 + (log10(x) - lx[1]) / diff(lx) * (x1 - x0)
     py <- function(y) y0 - (log10(y) - ly[1]) / diff(ly) * (y0 - y1)
-    lab <- function(v) if (v >= 3600) sprintf("%s h", fmt(v / 3600)) else if (v >= 60) sprintf("%s min", fmt(v / 60)) else sprintf("%s s", fmt(v))
     for (mode in names(theme)) {
         t <- theme[[mode]]
         s <- sprintf('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" role="img" aria-label="%s" %s>', W, H, W, H, alt, font)
@@ -35,9 +38,9 @@ line_chart <- function(name, title, subtitle, series, xlab, alt) {
             s <- c(s, sprintf('<rect x="%.0f" y="%d" width="12" height="12" rx="2" fill="%s"/><text x="%.0f" y="%d" font-size="13" fill="%s">%s</text>', lxpos, lypos, t[[q$col]], lxpos + 18, lypos + 11, t$text, q$name))
             lxpos <- lxpos + 34 + 7.2 * nchar(q$name)
         }
-        for (e in seq(ly[1], ly[2])) {
-            y <- py(10^e)
-            s <- c(s, sprintf('<line x1="%d" y1="%.1f" x2="%d" y2="%.1f" stroke="%s" stroke-width="1"/><text x="%d" y="%.1f" font-size="12" fill="%s" text-anchor="end">%s</text>', x0, y, x1 + 10, y, t$grid, x0 - 8, y + 4, t$sub, lab(10^e)))
+        for (e in seq_along(ticks)) {
+            y <- py(ticks[e])
+            s <- c(s, sprintf('<line x1="%d" y1="%.1f" x2="%d" y2="%.1f" stroke="%s" stroke-width="1"/><text x="%d" y="%.1f" font-size="12" fill="%s" text-anchor="end">%s</text>', x0, y, x1 + 10, y, t$grid, x0 - 8, y + 4, t$sub, tlab[e]))
         }
         for (x in sort(unique(xs))) s <- c(s, sprintf('<text x="%.1f" y="%d" font-size="12" fill="%s" text-anchor="middle">%s</text>', px(x), y0 + 20, t$sub, fmt(x)))
         s <- c(s, sprintf('<text x="%d" y="%d" font-size="12" fill="%s" text-anchor="middle">%s</text>', (x0 + x1) %/% 2, y0 + 42, t$sub, xlab))
@@ -82,7 +85,7 @@ if (!is.null(one)) {
     if (!is.null(large)) { l <- large[!large$samples %in% fx & large$threads == max(large$threads), ]; fx <- c(fx, l$samples); fy <- c(fy, l$user_s + l$sys_s) }
     series <- c(series, list(list(name = "saige_fast", col = "fast", x = fx, y = fy)))
     line_chart("scaling", "CPU time as the cohort grows", "100,000 markers, simulated cohorts with families; both axes logarithmic", series, "people", "CPU time of SAIGE and saige_fast against the number of people")
-    pick <- intersect(c(10000, 50000), sg$samples)
+    pick <- intersect(c(10000, 100000), sg$samples)
     rows <- lapply(pick, function(n) list(name = sprintf("%s people", fmt(n)), note = "100,000 markers, one thread, CPU time", stock = sg$cpu_s[sg$samples == n], fast = sf$cpu_s[sf$samples == n]))
     if (!is.null(est) && !is.null(large)) {
         n <- max(est$samples); l <- large[large$samples == n, ]

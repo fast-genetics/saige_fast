@@ -1,17 +1,17 @@
 <h1 align="center">saige_fast</h1>
 
-<p align="center"><b>The sparse genetic relationship matrix of SAIGE, from a PLINK fileset.<br>SAIGE's file, byte for byte, at 7 to 51× less CPU time: 400,000 people in under five minutes.</b></p>
+<p align="center"><b>The sparse genetic relationship matrix of SAIGE, from a PLINK fileset.<br>SAIGE's file, byte for byte, at 4 to 51× less CPU time: 400,000 people in under five minutes.</b></p>
 
 <p align="center">
   <a href="https://github.com/fast-genetics/saige_fast/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/fast-genetics/saige_fast?color=2a78d6"></a>
   <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-GPL--3.0-2a78d6"></a>
   <a href="#install"><img alt="platform" src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-59636e"></a>
-  <a href="docs/VALIDATION.md"><img alt="validated" src="https://img.shields.io/badge/validated-281%20runs%20identical-1baf7a"></a>
+  <a href="docs/VALIDATION.md"><img alt="validated" src="https://img.shields.io/badge/validated-291%20runs%20identical-1baf7a"></a>
 </p>
 
-| 51× | 0 of 281 | 1 file |
+| 51× | 0 of 291 | 1 file |
 |:---:|:---:|:---:|
-| less CPU time than SAIGE over the 1000 Genomes campaign; 7× for a cohort of 50,000 and more | runs differ from SAIGE 1.5.1 held to one thread | no dependencies, Linux, macOS, Windows |
+| less CPU time than SAIGE over the 1000 Genomes campaign; 4 to 7× for a cohort of 50,000 people and more | runs differ from SAIGE 1.5.1 held to one thread | no dependencies, Linux, macOS, Windows |
 
 saige_fast is a rewrite of the first command of [SAIGE](https://github.com/saigegit/SAIGE),
 `createSparseGRM.R`, which finds the related pairs of a cohort and writes the sparse matrix
@@ -23,7 +23,7 @@ thousand people SAIGE itself is fine, if it is held to one thread
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/headline-dark.svg">
-  <img alt="CPU time of SAIGE and saige_fast for the sparse relationship matrix of 10,000, 50,000 and 400,000 people" src="docs/img/headline-light.svg" width="760">
+  <img alt="CPU time of SAIGE and saige_fast for the sparse relationship matrix of 10,000, 100,000 and 400,000 people" src="docs/img/headline-light.svg" width="760">
 </picture>
 
 <sub>CPU time for 100,000 markers on simulated cohorts with families. Grey: SAIGE 1.5.1 held to one thread, its cheapest way to run (with its own threads it needs more CPU time, and for small cohorts more wall time too). Blue: saige_fast, one thread for the first two rows; for 400,000 people 32 threads, 4.6 minutes of wall time, with SAIGE's bar an estimate from its scaling. The number on the right is the ratio.</sub>
@@ -79,7 +79,7 @@ results exactly, errors included, for reproducing an existing analysis.
 |---|---:|---:|
 | The bundled answer key: 66 cases from SAIGE (2 to 1,000 people; missing genotypes; markers on the edges of the filters; every option; the stops), each with three numbers of threads and without vector instructions | 264 runs | **0** |
 | 1000 Genomes: all 3,202 people, each continental group, an unpruned chromosome; several settings | 17 runs | **0** |
-| Simulated cohorts of 2,000 to 100,000 people, SAIGE held to one thread | 6 runs | **0** |
+| Simulated cohorts of 2,000 to 100,000 people, SAIGE held to one thread | 10 runs | **0** |
 | The same data again and again: does SAIGE itself write the same file? Processors without AVX-512 | 70 runs | **0** |
 | Called from R: value, files, messages and the state of the random generator against `SAIGE::createSparseGRM()` | 12 cases | **0** |
 | SAIGE's next step (`step1_fitNULLGLMM.R`) on the matrix of saige_fast and on SAIGE's: null model and variance ratios | 2 traits | **0** |
@@ -176,10 +176,10 @@ written even when the run stops.
 </picture>
 
 The cost grows with the square of the number of people. One thread each, 100,000 markers:
-45 s against 4.7 s at 10,000 people, 13 minutes against 1.8 at 50,000. With 32 threads
+45 s against 4.7 s at 10,000 people, 33 minutes against 7.5 at 100,000. With 32 threads
 saige_fast needs 19 s for 100,000 people, 69 s for 200,000 and 4.6 minutes (2.3 CPU hours,
 3.1 GB) for 400,000; the result does not depend on the threads. SAIGE with its own threads
-needed 20 minutes of wall time for 200,000 people on 16 cores. For a few thousand people
+needed 20 minutes of wall time for 200,000 people on 16 cores, where saige_fast needed 96 seconds. For a few thousand people
 both take seconds and SAIGE is fine. All tables, the machines and the other programs:
 [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 

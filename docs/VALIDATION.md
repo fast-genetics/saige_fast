@@ -81,7 +81,7 @@ data cannot.
 
 | What is compared with SAIGE 1.5.1 | How much | Different |
 |---|---:|---:|
-| SAIGE held to one thread, processors with AVX2 (AMD Zen 3): 2,000 to 100,000 people | 6 runs | **0** |
+| SAIGE held to one thread, processors with AVX2 (AMD Zen 3): 2,000 to 100,000 people, in two jobs | 10 runs | **0** |
 | The same, each fileset many times (`validation/repeat_saige.sh`): 2,000, 5,000 and 20,000 people | 70 runs | **0** |
 | SAIGE on 5,000 people, 4 times with 16 threads and twice with one (the processor of this job was not recorded) | 6 runs | **0** |
 | SAIGE on a GitHub runner (Intel Xeon with AVX-512), one thread and four: SAIGE's example and 2,000 to 20,000 people, and 5,000 people five more times | 15 runs | 1 (see section 4) |
@@ -98,12 +98,12 @@ file SAIGE wrote for the same data in another run:
 | Data | The run of SAIGE | What differs | SAIGE's other runs of the same data |
 |---|---|---|---|
 | 5,000 people | 16 threads, AMD Zen 4 | the diagonal of sample 1, by 8.9e-5 | 44 runs in four jobs, on three kinds of processor, gave the file of saige_fast |
-| 20,000 people | 16 threads, AMD Zen 4 | the diagonal of sample 3 by 2.7e-6, and the value of samples 3 and 7 by 1.1e-5 | 12 runs in three jobs gave the file of saige_fast |
+| 20,000 people | 16 threads, AMD Zen 4 | the diagonal of sample 3 by 2.7e-6, and the value of samples 3 and 7 by 1.1e-5 | 13 runs in four jobs gave the file of saige_fast |
 | 200,000 people | 16 threads, AMD Zen 4 | the diagonals of samples 1 and 3, by 2.6e-5 and 1.2e-5 | not run again (20 minutes) |
 | 20,000 people | one thread, Intel Xeon with AVX-512 | not kept (the file was not saved) | the run with four threads on the same machine, minutes earlier, gave the file of saige_fast |
 
 All of them were on processors with AVX-512, where 18 other runs gave the usual file; none
-of the 170 runs on processors known to be without AVX-512 differed. What differs is always a
+of the more than 170 runs on processors known to be without AVX-512 differed. What differs is always a
 value of one of the first four samples of the file, by less than 1e-4, and the set of
 related pairs is the same. The cause was not established. It is not the kernel of the dot
 product (section 2 of SAIGE_NOTES.md): that would change which pairs are candidates, not a
