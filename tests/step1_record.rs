@@ -5,7 +5,7 @@
 //! of SAIGE's `extdata/input`, and passes without doing anything otherwise.
 //!
 //!   STEP1_RECORDS=<dir> SAIGE_INPUT=<dir> [STEP1_ONLY=<name>] cargo test --release --test step1_record -- --nocapture
-use fast_rstats::serialize::{read_rds, Robj, Value};
+use fast_rstats::serialize::{read_rda, read_rds, Robj, Value};
 use saige_fast::step1::fit::Hook;
 use saige_fast::step1::{fit_full, Opts};
 
@@ -62,6 +62,30 @@ impl Hook for RecordHook {
     }
 }
 
+/// The differences between two R objects, with the path to each (at most `left` are printed).
+fn diff(path: &str, a: &Robj, b: &Robj, left: &mut usize, n: &mut usize) {
+    let mut say = |msg: String| { *n += 1; if *left > 0 { *left -= 1; eprintln!("    {path}: {msg}"); } };
+    let (an, bn): (Vec<&str>, Vec<&str>) = (a.attrs.iter().map(|x| x.0.as_str()).collect(), b.attrs.iter().map(|x| x.0.as_str()).collect());
+    if an != bn { say(format!("attributes {an:?}, SAIGE has {bn:?}")); return; }
+    if a.altrep.is_some() != b.altrep.is_some() { say(format!("stored as {:?}, SAIGE has {:?}", a.altrep.is_some(), b.altrep.is_some())); }
+    match (&a.value, &b.value) {
+        (Value::Real(x), Value::Real(y)) => {
+            if x.len() != y.len() { say(format!("{} numbers, SAIGE has {}", x.len(), y.len())); }
+            else if let Some(i) = (0..x.len()).find(|&i| x[i].to_bits() != y[i].to_bits()) {
+                let nd = (0..x.len()).filter(|&i| x[i].to_bits() != y[i].to_bits()).count();
+                say(format!("{nd} of {} numbers differ; element {i}: {:e} for {:e}", x.len(), x[i], y[i]));
+            }
+        }
+        (Value::List(x), Value::List(y)) => {
+            if x.len() != y.len() { say(format!("{} elements, SAIGE has {}", x.len(), y.len())); return; }
+            let names = b.names();
+            for i in 0..x.len() { diff(&format!("{path}${}", names.get(i).cloned().unwrap_or_else(|| format!("[[{}]]", i + 1))), &x[i], &y[i], left, n); }
+        }
+        (x, y) => if x != y { say(format!("{} for {}", format!("{x:?}").chars().take(70).collect::<String>(), format!("{y:?}").chars().take(70).collect::<String>())); }
+    }
+    for i in 0..a.attrs.len() { diff(&format!("{path}@{}", a.attrs[i].0), &a.attrs[i].1, &b.attrs[i].1, left, n); }
+}
+
 #[test]
 fn full_route_matches_the_records() {
     let (Ok(rec), Ok(input)) = (std::env::var("STEP1_RECORDS"), std::env::var("SAIGE_INPUT")) else { eprintln!("STEP1_RECORDS and SAIGE_INPUT are not set: nothing compared"); return };
@@ -86,7 +110,28 @@ fn full_route_matches_the_records() {
             let mut hook = RecordHook { calls: load(&format!("{rec}/rec_{name}.rds")), at: 0, checked: 0, bad: 0, name: name.clone() };
             let t = std::time::Instant::now();
             match fit_full(&o, &mut hook) {
-                Ok(run) => eprintln!("[{name}] tau {:?}, converged {}, {} inner results compared, {} differ, {:.1} s", run.fitted.tau, run.fitted.converged, hook.checked, hook.bad, t.elapsed().as_secs_f64()),
+                Ok(run) => {
+                    eprintln!("[{name}] tau {:?}, converged {}, {} inner results compared, {} differ, {:.1} s", run.fitted.tau, run.fitted.converged, hook.checked, hook.bad, t.elapsed().as_secs_f64());
+                    // the model file
+                    let bytes = std::fs::read(format!("{rec}/plain_{name}.rda")).expect("the model file of SAIGE");
+                    let (_, theirs) = read_rda(&bytes).expect("a file of save()");
+                    match saige_fast::step1::model::model_object(&run, &o) {
+                        Ok(ours) => {
+                            let (mut left, mut nd) = (15usize, 0usize);
+                            diff("modglmm", &ours, &theirs[0].1, &mut left, &mut nd);
+                            let (mine, raw) = (saige_fast::step1::model::model_stream(&ours), fast_rstats::serialize::gunzip(&bytes).unwrap());
+                            let same_stream = mine == raw;
+                            if !same_stream {
+                                let i = mine.iter().zip(&raw).position(|(a, b)| a != b).unwrap_or(mine.len().min(raw.len()));
+                                let ctx = |v: &[u8]| v[i.saturating_sub(24)..(i + 40).min(v.len())].iter().map(|b| format!("{b:02x}")).collect::<Vec<_>>().join(" ");
+                                eprintln!("    streams of {} and {} bytes, first difference at byte {i}:\n      ours  {}\n      SAIGE {}", mine.len(), raw.len(), ctx(&mine), ctx(&raw));
+                            }
+                            eprintln!("[{name}] model object: {nd} parts differ; the stream inside the file is {}", if same_stream { "the same bytes" } else { "DIFFERENT" });
+                            if nd > 0 || !same_stream { hook.bad += 1; }
+                        }
+                        Err(e) => { eprintln!("[{name}] model object: {e}"); hook.bad += 1; }
+                    }
+                }
                 Err(e) => { eprintln!("[{name}] stopped: {e} ({} inner results compared, {} differ)", hook.checked, hook.bad); hook.bad += 1; }
             }
             if hook.bad > 0 { failed.push(name); }

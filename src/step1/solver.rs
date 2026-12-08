@@ -8,6 +8,7 @@
 //! of the markers), and Sigma x = b is solved by conjugate gradients with the diagonal of
 //! Sigma as the preconditioner (`getPCG1ofSigmaAndVector`).
 use super::arma::{dot, tdot};
+use fast_openblas::v0330::arma_dot_f32_haswell_rows;
 use super::geno1::Geno1;
 
 pub trait Sigma {
@@ -29,7 +30,8 @@ pub struct FullGrm<'a> {
     /// leave the markers `[lo, hi]` (places among the kept markers) out: one chromosome
     pub loco: Option<(usize, usize)>,
     diag_kin: Option<Vec<f32>>,
-    diag_kin_loco: Option<Vec<f32>>,
+    /// for the chromosome left out: the diagonal without it
+    diag_kin_loco: Option<((usize, usize), Vec<f32>)>,
     iters: usize,
     scratch: Vec<f32>,
 }
@@ -39,7 +41,54 @@ impl<'a> FullGrm<'a> {
         FullGrm { g, diag_one, max_iter, tol, loco: None, diag_kin: None, diag_kin_loco: None, iters: 0, scratch: vec![0.0; g.n] }
     }
 
-    fn markers(&self) -> (usize, Option<(usize, usize)>) { (self.g.grm.len(), self.loco) }
+    /// The sum over the markers `lo..hi` of (g . b) g, marker after marker (`CorssProd`).
+    /// The markers are taken a few at a time: their standardised genotypes are written out,
+    /// the dot products with b computed (each as `arma::dot` computes it), and then every
+    /// sample's sum takes the markers' terms in their order, as SAIGE's loop does.
+    fn pass(&mut self, lo: usize, hi: usize, b: &[f32]) -> Vec<f32> {
+        let n = self.g.n;
+        let mut out = vec![0.0f32; n];
+        // rows of at most 256 kB
+        let k_max = ((1usize << 16) / n.max(1)).clamp(1, 64);
+        if self.scratch.len() < k_max * n { self.scratch.resize(k_max * n, 0.0); }
+        let mut vals = [0.0f32; 64];
+        let mut m = lo;
+        while m < hi {
+            let k = k_max.min(hi - m);
+            for j in 0..k { self.g.grm.std_geno(m + j, n, &mut self.scratch[j * n..(j + 1) * n]); }
+            let rows = &self.scratch[..k * n];
+            arma_dot_f32_haswell_rows(b, rows, &mut vals[..k]);
+            const BLOCK: usize = 4096;
+            let mut i0 = 0;
+            while i0 < n {
+                let i1 = (i0 + BLOCK).min(n);
+                for j in 0..k {
+                    let (val, row) = (vals[j], &rows[j * n + i0..j * n + i1]);
+                    for (o, &v) in out[i0..i1].iter_mut().zip(row) { *o += val * v; }
+                }
+                i0 = i1;
+            }
+            m += k;
+        }
+        out
+    }
+
+    /// `set_Diagof_StdGeno_LOCO()` for the chromosome left out: the whole diagonal minus the
+    /// sum over the chromosome's markers.
+    fn diag_loco(&mut self, lo: usize, hi: usize) -> Vec<f32> {
+        if let Some((k, d)) = &self.diag_kin_loco { if *k == (lo, hi) { return d.clone(); } }
+        let n = self.g.n;
+        let mut c = vec![0.0f32; n];
+        let mut v = vec![0.0f32; n];
+        for m in lo..=hi {
+            self.g.grm.std_geno(m, n, &mut v);
+            for i in 0..n { c[i] += v[i] * v[i]; }
+        }
+        let full = self.diag().clone();
+        let d: Vec<f32> = (0..n).map(|i| full[i] - c[i]).collect();
+        self.diag_kin_loco = Some(((lo, hi), d.clone()));
+        d
+    }
 
     /// `Get_Diagof_StdGeno()`: for each sample the sum over the markers of its squared
     /// standardised genotype, added marker after marker.
@@ -61,7 +110,12 @@ impl<'a> FullGrm<'a> {
     fn diag_sigma(&mut self, w: &[f32], tau: [f32; 2]) -> Vec<f32> {
         let n = self.g.n;
         let mut out = vec![0.0f32; n];
-        if !self.diag_one {
+        if let Some((lo, hi)) = self.loco {
+            // getDiagOfSigma_LOCO
+            let d = self.diag_loco(lo, hi);
+            let mm = (self.g.grm.len() as i32 - (hi - lo + 1) as i32) as f32;
+            for i in 0..n { out[i] = (tau[1] * d[i]) / mm + tau[0] / w[i]; }
+        } else if !self.diag_one {
             let mm = self.g.grm.len() as i32 as f32;
             let d = self.diag().clone();
             for i in 0..n { out[i] = tau[1] * d[i] / mm + tau[0] / w[i]; }
@@ -88,16 +142,17 @@ impl Sigma for FullGrm<'_> {
     fn last_iter(&self) -> usize { self.iters }
 
     fn kin(&mut self, b: &[f32]) -> Vec<f32> {
-        let n = self.g.n;
-        let (mm, _loco) = self.markers();
-        let mut out = vec![0.0f32; n];
-        let v = &mut self.scratch;
-        for m in 0..mm {
-            self.g.grm.std_geno(m, n, v);
-            let val = dot(v, b);
-            for i in 0..n { out[i] += val * v[i]; }
-        }
-        let d = mm as i32 as f32;
+        let mm = self.g.grm.len();
+        let mut out = self.pass(0, mm, b);
+        let d = match self.loco {
+            None => mm as i32 as f32,
+            Some((lo, hi)) => {
+                // parallelCrossProd_LOCO: the sum over all markers minus the sum over the chromosome's
+                let c = self.pass(lo, hi + 1, b);
+                for i in 0..out.len() { out[i] -= c[i]; }
+                (mm as i32 - (hi - lo + 1) as i32) as f32
+            }
+        };
         for o in out.iter_mut() { *o /= d; }
         out
     }
@@ -126,7 +181,6 @@ impl Sigma for FullGrm<'_> {
             sumr2 = dot(&r, &r);
         }
         self.iters = iter;
-        let _ = &self.diag_kin_loco;
         x
     }
 }

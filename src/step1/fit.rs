@@ -63,6 +63,10 @@ fn inv_or_stop(a: &FMat) -> Result<FMat, String> {
 
 /// `getCoefficients(Yvec, Xmat, wVec, tauVec, maxiterPCG, tolPCG)`
 pub fn get_coefficients(s: &mut dyn Sigma, y: &[f64], x: &FMat, w: &[f64], tau: [f64; 2], hook: &mut dyn Hook) -> Result<Coef, String> {
+    get_coefficients_named(s, y, x, w, tau, "getCoefficients", hook)
+}
+
+fn get_coefficients_named(s: &mut dyn Sigma, y: &[f64], x: &FMat, w: &[f64], tau: [f64; 2], name: &str, hook: &mut dyn Hook) -> Result<Coef, String> {
     let (n, p) = (x.r, x.c);
     let (yf, wf, tf) = (fvec(y), fvec(w), [tau[0] as f32, tau[1] as f32]);
     let sigma_iy = s.solve(&wf, tf, &yf);
@@ -80,7 +84,7 @@ pub fn get_coefficients(s: &mut dyn Sigma, y: &[f64], x: &FMat, w: &[f64], tau: 
     let t = mul(&sigma_ix, &alpha);
     let eta: Vec<f32> = (0..n).map(|i| yf[i] - tf[0] * (sigma_iy[i] - t.d[i]) / wf[i]).collect();
     let c = Coef { sigma_iy: dvec(&sigma_iy), sigma_ix: sigma_ix.to_f64(), cov: cov.to_f64(), alpha: alpha.to_f64(), eta: dvec(&eta) };
-    hook.at("getCoefficients", &[("Sigma_iY", &c.sigma_iy), ("Sigma_iX", &c.sigma_ix), ("cov", &c.cov), ("alpha", &c.alpha), ("eta", &c.eta)]);
+    hook.at(name, &[("Sigma_iY", &c.sigma_iy), ("Sigma_iX", &c.sigma_ix), ("cov", &c.cov), ("alpha", &c.alpha), ("eta", &c.eta)]);
     Ok(c)
 }
 
@@ -103,12 +107,23 @@ fn working(family: Family, y: &[f64], eta: &[f64], offset: &[f64]) -> (Vec<f64>,
 /// iterated until they settle (within `tol_coef`).
 #[allow(clippy::too_many_arguments)]
 pub fn get_coef(s: &mut dyn Sigma, family: Family, y: &[f64], x: &FMat, tau: [f64; 2], alpha0: &[f64], eta0: &[f64], offset: &[f64], maxiter: usize, tol_coef: f64, hook: &mut dyn Hook) -> Result<GetCoef, String> {
+    get_coef_named(s, family, y, x, tau, alpha0, eta0, offset, maxiter, tol_coef, false, hook)
+}
+
+/// `Get_Coef_LOCO(...)`: the same with the chromosome that the solver leaves out.
+#[allow(clippy::too_many_arguments)]
+pub fn get_coef_loco(s: &mut dyn Sigma, family: Family, y: &[f64], x: &FMat, tau: [f64; 2], alpha0: &[f64], eta0: &[f64], offset: &[f64], maxiter: usize, tol_coef: f64, hook: &mut dyn Hook) -> Result<GetCoef, String> {
+    get_coef_named(s, family, y, x, tau, alpha0, eta0, offset, maxiter, tol_coef, true, hook)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn get_coef_named(s: &mut dyn Sigma, family: Family, y: &[f64], x: &FMat, tau: [f64; 2], alpha0: &[f64], eta0: &[f64], offset: &[f64], maxiter: usize, tol_coef: f64, loco: bool, hook: &mut dyn Hook) -> Result<GetCoef, String> {
     let n = y.len();
     let (mut mu, mut yw, mut w) = working(family, y, eta0, offset);
     let mut alpha0 = alpha0.to_vec();
     let mut last: Option<(Coef, Vec<f64>, Vec<f64>)> = None;
     for _ in 0..maxiter {
-        let c = get_coefficients(s, &yw, x, &w, tau, hook)?;
+        let c = get_coefficients_named(s, &yw, x, &w, tau, if loco { "getCoefficients_LOCO" } else { "getCoefficients" }, hook)?;
         let alpha = c.alpha.clone();
         let eta: Vec<f64> = (0..n).map(|i| c.eta[i] + offset[i]).collect();
         let r = working(family, y, &eta, offset);
@@ -120,7 +135,7 @@ pub fn get_coef(s: &mut dyn Sigma, family: Family, y: &[f64], x: &FMat, tau: [f6
         alpha0 = alpha;
     }
     let (c, alpha, eta) = last.ok_or("maxiter is 0")?;
-    hook.at("Get_Coef", &[("Y", &yw), ("alpha", &alpha), ("eta", &eta), ("W", &w), ("mu", &mu)]);
+    hook.at(if loco { "Get_Coef_LOCO" } else { "Get_Coef" }, &[("Y", &yw), ("alpha", &alpha), ("eta", &eta), ("W", &w), ("mu", &mu)]);
     Ok(GetCoef { y_work: yw, alpha, eta, w, mu, c })
 }
 

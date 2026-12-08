@@ -26,17 +26,17 @@ dependencies = [
 [[package]]
 name = "fast_base"
 version = "0.11.0"
-source = "git+https://github.com/fast-genetics/fast_core?branch=saige-foundations#c13d94b91cd6bd8c2059dc691eca39b2f6970ee6"
+source = "git+https://github.com/fast-genetics/fast_core?branch=saige-foundations#7874a890505197ab830e71b0c1266404e2cb3a30"
 
 [[package]]
 name = "fast_libm"
 version = "0.11.0"
-source = "git+https://github.com/fast-genetics/fast_core?branch=saige-foundations#c13d94b91cd6bd8c2059dc691eca39b2f6970ee6"
+source = "git+https://github.com/fast-genetics/fast_core?branch=saige-foundations#7874a890505197ab830e71b0c1266404e2cb3a30"
 
 [[package]]
 name = "fast_openblas"
 version = "0.11.0"
-source = "git+https://github.com/fast-genetics/fast_core?branch=saige-foundations#c13d94b91cd6bd8c2059dc691eca39b2f6970ee6"
+source = "git+https://github.com/fast-genetics/fast_core?branch=saige-foundations#7874a890505197ab830e71b0c1266404e2cb3a30"
 dependencies = [
  "fast_base",
 ]
@@ -44,7 +44,7 @@ dependencies = [
 [[package]]
 name = "fast_r_openblas"
 version = "0.11.0"
-source = "git+https://github.com/fast-genetics/fast_core?branch=saige-foundations#c13d94b91cd6bd8c2059dc691eca39b2f6970ee6"
+source = "git+https://github.com/fast-genetics/fast_core?branch=saige-foundations#7874a890505197ab830e71b0c1266404e2cb3a30"
 dependencies = [
  "fast_base",
  "fast_libm",
@@ -55,7 +55,7 @@ dependencies = [
 [[package]]
 name = "fast_rlib"
 version = "0.11.0"
-source = "git+https://github.com/fast-genetics/fast_core?branch=saige-foundations#c13d94b91cd6bd8c2059dc691eca39b2f6970ee6"
+source = "git+https://github.com/fast-genetics/fast_core?branch=saige-foundations#7874a890505197ab830e71b0c1266404e2cb3a30"
 dependencies = [
  "fast_base",
  "fast_libm",
@@ -64,7 +64,7 @@ dependencies = [
 [[package]]
 name = "fast_rstats"
 version = "0.11.0"
-source = "git+https://github.com/fast-genetics/fast_core?branch=saige-foundations#c13d94b91cd6bd8c2059dc691eca39b2f6970ee6"
+source = "git+https://github.com/fast-genetics/fast_core?branch=saige-foundations#7874a890505197ab830e71b0c1266404e2cb3a30"
 dependencies = [
  "fast_base",
  "fast_libm",

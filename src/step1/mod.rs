@@ -5,6 +5,7 @@ pub mod arma;
 pub mod fit;
 pub mod frame;
 pub mod geno1;
+pub mod model;
 pub mod prep;
 pub mod solver;
 
@@ -77,13 +78,62 @@ impl Default for Opts {
     }
 }
 
+/// The fit with one chromosome left out of the relationship matrix.
+pub struct LocoFit {
+    pub alpha: Vec<f64>,
+    pub eta: Vec<f64>,
+    pub mu: Vec<f64>,
+    pub y_work: Vec<f64>,
+    pub cov: Vec<f64>,
+}
+
 /// Everything computed up to the fitted model.
 pub struct Run {
     pub frame: frame::Frame,
     pub prep: prep::Prep,
     pub geno: Option<geno1::Geno1>,
     pub fitted: Fitted,
+    /// Leave-one-chromosome-out was applied; then one entry per chromosome 1 to 22 (`None` for a
+    /// chromosome without markers).
+    pub loco: Option<Vec<Option<LocoFit>>>,
     pub log: Vec<String>,
+}
+
+/// The first column of the marker table of the fileset, one entry per marker.
+fn chromosomes(path: &str) -> Result<Vec<String>, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("cannot read {path}: {e}"))?;
+    Ok(text.lines().filter(|l| !l.trim().is_empty()).map(|l| l.split_whitespace().next().unwrap_or("").to_string()).collect())
+}
+
+/// `updateChrStartEndIndexVec(chrVec)`: for the chromosomes 1 to 22 the first and the last
+/// place (from 0) among the given markers, and whether leave-one-chromosome-out can be done.
+pub fn chr_ranges(chr: &[&String], log: &mut Vec<String>) -> Result<(bool, Vec<Option<(usize, usize)>>), String> {
+    // data.table reads the column as numbers when every entry is a whole number, else as text
+    let numeric = chr.iter().all(|c| !c.is_empty() && c.len() <= 9 && c.bytes().all(|b| b.is_ascii_digit()));
+    let is = |c: &String, i: usize| if numeric { c.parse::<usize>().ok() == Some(i) } else { *c == i.to_string() };
+    log.push("WARNING: Genetic variants needs to be ordered by chromosome and position in the Plink file".to_string());
+    let mut v: Vec<Option<(usize, usize)>> = Vec::with_capacity(22);
+    for i in 1..=22usize {
+        let first = chr.iter().position(|c| is(c, i));
+        match first {
+            Some(lo) => {
+                let hi = chr.iter().rposition(|c| is(c, i)).unwrap();
+                if i > 1 {
+                    if let Some((plo, phi)) = v[i - 2] {
+                        if lo <= plo || hi <= phi { return Err("ERROR! chromosomes need to be ordered from 1 to 22 in the bim file.\n".to_string()); }
+                    }
+                }
+                v.push(Some((lo, hi)));
+            }
+            None => v.push(None),
+        }
+    }
+    let show = |f: &dyn Fn(&(usize, usize)) -> usize| v.iter().map(|r| r.as_ref().map(|r| f(r).to_string()).unwrap_or_else(|| "NA".to_string())).collect::<Vec<_>>().join(" ");
+    log.push(format!("chromosomeStartIndexVec:  {} ", show(&|r| r.0)));
+    log.push(format!("chromosomeEndIndexVec:  {} ", show(&|r| r.1)));
+    let loco = v.iter().filter(|r| r.is_some()).count() > 1;
+    if !loco { log.push("WARNING: The number of autosomal chromosomes is less than 2 and leave-one-chromosome-out can't be conducted! ".to_string()); }
+    Ok((loco, v))
 }
 
 /// The fit of the null model with the full relationship matrix, without the
@@ -95,6 +145,9 @@ pub fn fit_full(o: &Opts, hook: &mut dyn Hook) -> Result<Run, String> {
     log.push(format!("{}  samples have genotypes", fs.n));
     let fo = frame::FrameOpts { pheno_file: &o.pheno_file, pheno_col: &o.pheno_col, covars: &o.covars, qcovars: &o.qcovars, id_col: &o.id_col,
                                 include_file: &o.include_file, geno_ids: &fs.ids, grm_ids: None };
+    let chr_all = chromosomes(&o.bim)?;
+    let mut loco = o.loco;
+    if loco { loco = chr_ranges(&chr_all.iter().collect::<Vec<_>>(), &mut log)?.0; }
     let mut fr = frame::build(&fo, &mut log)?;
     let po = prep::PrepOpts { binary, inv_normalize: o.inv_normalize, covariate_transform: o.covariate_transform, covariate_offset: o.covariate_offset, min_covariate_count: o.min_covariate_count };
     let pr = prep::prepare(&mut fr, &po, &o.pheno_col, &mut log)?;
@@ -110,13 +163,40 @@ pub fn fit_full(o: &Opts, hook: &mut dyn Hook) -> Result<Run, String> {
     let n = fr.y.len();
     let x = arma::FMat::from_f64(n, pr.x.names.len(), &pr.x.m.data);
     let offset = pr.offset.clone().unwrap_or_else(|| vec![0.0; n]);
-    let fitted = {
-        let mut s = solver::FullGrm::new(&g, o.diag_one, o.maxiter_pcg, o.tol_pcg as f32);
-        if binary {
-            fit::fit_binary(&mut s, pr.family, &pr.y, &x, &offset, &pr.fit0.coefficients, &pr.fit0.linear_predictors, &fopts, hook)?
-        } else {
-            fit::fit_quantitative(&mut s, pr.family, &pr.y, &x, &offset, &pr.fit0.coefficients, &pr.fit0.linear_predictors, &pr.fit0.fitted_values, &fopts, hook)?
-        }
+    // the chromosomes of the markers of the relationship matrix
+    let mut ranges = Vec::new();
+    if loco {
+        let kept: Vec<&String> = g.grm.index.iter().map(|&i| &chr_all[i as usize]).collect();
+        let r = chr_ranges(&kept, &mut log)?;
+        loco = r.0;
+        ranges = r.1;
+    }
+    let mut s = solver::FullGrm::new(&g, o.diag_one, o.maxiter_pcg, o.tol_pcg as f32);
+    let fitted = if binary {
+        fit::fit_binary(&mut s, pr.family, &pr.y, &x, &offset, &pr.fit0.coefficients, &pr.fit0.linear_predictors, &fopts, hook)?
+    } else {
+        fit::fit_quantitative(&mut s, pr.family, &pr.y, &x, &offset, &pr.fit0.coefficients, &pr.fit0.linear_predictors, &pr.fit0.fitted_values, &fopts, hook)?
     };
-    Ok(Run { frame: fr, prep: pr, geno: Some(g), fitted, log })
+    // leave one chromosome out: the coefficients again for each, each starting from the one before
+    let loco_fits = if loco && !o.low_mem_loco {
+        let (mut alpha, mut eta) = (fitted.alpha.clone(), fitted.eta.clone());
+        let mut v = Vec::with_capacity(22);
+        for (j, r) in ranges.iter().enumerate() {
+            match r {
+                Some((lo, hi)) => {
+                    log.push(format!("leave chromosome  {}  out", j + 1));
+                    s.loco = Some((*lo, *hi));
+                    let rc = fit::get_coef_loco(&mut s, pr.family, &pr.y, &x, fitted.tau, &alpha, &eta, &offset, o.maxiter, if binary { o.tol } else { 0.1 }, hook)?;
+                    alpha = rc.alpha.clone();
+                    eta = rc.eta.clone();
+                    v.push(Some(LocoFit { alpha: rc.alpha, eta: rc.eta, mu: rc.mu, y_work: rc.y_work, cov: rc.c.cov }));
+                }
+                None => v.push(None),
+            }
+        }
+        s.loco = None;
+        Some(v)
+    } else { None };
+    drop(s);
+    Ok(Run { frame: fr, prep: pr, geno: Some(g), fitted, loco: loco_fits, log })
 }

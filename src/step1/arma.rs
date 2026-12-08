@@ -5,7 +5,7 @@
 //! square matrix of at most 4 x 4, a dot product of at most 32 elements), how sums, means
 //! and variances are accumulated (two running sums over the even and the odd elements), and
 //! `inv_sympd`.
-use fast_openblas::v0330::arma_dot_f32_haswell;
+use fast_openblas::v0330::{arma_dot_f32_haswell, arma_dot_f32_haswell_rows};
 use fast_openblas::v0334 as ob;
 
 /// A matrix of floats stored by columns.
@@ -34,7 +34,11 @@ pub fn fvec(x: &[f64]) -> Vec<f32> { x.iter().map(|&v| v as f32).collect() }
 pub fn dvec(x: &[f32]) -> Vec<f64> { x.iter().map(|&v| v as f64).collect() }
 
 /// `arma::dot(a, b)`, and with it `sum(a % b)` and `accu(a % b)` of two vectors.
-pub fn dot(a: &[f32], b: &[f32]) -> f32 { arma_dot_f32_haswell(a, b) }
+pub fn dot(a: &[f32], b: &[f32]) -> f32 {
+    // the form for many rows uses the processor's vector instructions where it has them; the bits are the same
+    let n = a.len().min(b.len());
+    if n > 32 { let mut o = [0.0f32]; arma_dot_f32_haswell_rows(&a[..n], &b[..n], &mut o); o[0] } else { arma_dot_f32_haswell(a, b) }
+}
 
 /// `arrayops::accumulate`: the sum of the elements, even and odd places apart.
 pub fn accumulate(x: &[f32]) -> f32 {
@@ -154,5 +158,12 @@ pub fn inv_sympd(a: &FMat) -> Result<Option<FMat>, String> {
         }
         return Ok(Some(out));
     }
-    Err(format!("the inverse of a {n} x {n} matrix of the covariates in single precision (LAPACK's spotrf and spotri as OpenBLAS computes them) is not reproduced yet: run with the covariates as an offset (--isCovariateOffset=TRUE, the default), or with at most two columns"))
+    if n > 32 {
+        return Err(format!("the inverse of a {n} x {n} matrix of the covariates in single precision is reproduced for at most 32 covariates when they are not an offset: run with --isCovariateOffset=TRUE (the default)"));
+    }
+    // auxlib::inv_sympd: spotrf and spotri on the lower triangle, then symmatl
+    if ob::spotrf_lower_small(n, &mut out.d, n) != 0 { return Ok(None); }
+    if ob::spotri_lower_small(n, &mut out.d, n) != 0 { return Ok(None); }
+    for j in 0..n { for i in 0..j { out.d[i + j * n] = out.d[j + i * n]; } }
+    Ok(Some(out))
 }
