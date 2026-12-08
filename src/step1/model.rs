@@ -27,9 +27,19 @@ pub fn row_names_object(row_names: &[String]) -> Robj {
 
 fn matrix(data: Vec<f64>, r: usize, c: usize) -> Robj { Robj::matrix(data, r, c) }
 
+/// The matrices of `ScoreTest_NULL_Model(mu, mu2, y, X)`.
+pub struct ScoreNull {
+    pub xv: Matrix,
+    pub xvx: Matrix,
+    pub xxvx_inv: Matrix,
+    pub xvx_inv: Matrix,
+    pub s_a: Vec<f64>,
+    pub xvx_inv_xv: Matrix,
+    pub v: Vec<f64>,
+}
+
 /// `ScoreTest_NULL_Model(mu, mu2, y, X)`.
-pub fn score_null(mu: &[f64], mu2: &[f64], y: &[f64], x: &Named, rows: &Robj) -> Result<Robj, String> {
-    let cols = &chr(&x.names);
+pub fn score_null(mu: &[f64], mu2: &[f64], y: &[f64], x: &Named) -> Result<ScoreNull, String> {
     let (n, p) = (x.m.nrow, x.m.ncol);
     let v = mu2.to_vec();
     let res: Vec<f64> = (0..n).map(|i| y[i] - mu[i]).collect();
@@ -45,17 +55,24 @@ pub fn score_null(mu: &[f64], mu2: &[f64], y: &[f64], x: &Named, rows: &Robj) ->
     let mut xres = Matrix::zeros(n, p);
     for j in 0..p { for i in 0..n { xres.data[i + j * n] = x.m.data[i + j * n] * res[i]; } }
     let s_a = col_sums(&xres, false);
+    Ok(ScoreNull { xv, xvx, xxvx_inv, xvx_inv, s_a, xvx_inv_xv, v })
+}
+
+/// The list `obj.noK` with R's names and attributes.
+pub fn score_object(sn: &ScoreNull, x: &Named, rows: &Robj) -> Robj {
+    let (n, p) = (x.m.nrow, x.m.ncol);
+    let cols = &chr(&x.names);
     let assign = Robj::int(x.assign.clone());
     let o = Robj::named_list(vec![
-        ("XV", matrix(xv.data, p, n).with_attr("dimnames", dimnames(Some(cols), Some(rows))).with_attr("assign", assign)),
-        ("XVX", matrix(xvx.data, p, p).with_attr("dimnames", dimnames(Some(cols), Some(cols)))),
-        ("XXVX_inv", matrix(xxvx_inv.data, n, p).with_attr("dimnames", dimnames(Some(rows), Some(cols)))),
-        ("XVX_inv", matrix(xvx_inv.data, p, p).with_attr("dimnames", dimnames(Some(cols), Some(cols)))),
-        ("S_a", Robj::real(s_a).with_attr("names", chr(&x.names))),
-        ("XVX_inv_XV", matrix(xvx_inv_xv.data, n, p).with_attr("dimnames", dimnames(Some(rows), Some(cols)))),
-        ("V", Robj::real(v)),
+        ("XV", matrix(sn.xv.data.clone(), p, n).with_attr("dimnames", dimnames(Some(cols), Some(rows))).with_attr("assign", assign)),
+        ("XVX", matrix(sn.xvx.data.clone(), p, p).with_attr("dimnames", dimnames(Some(cols), Some(cols)))),
+        ("XXVX_inv", matrix(sn.xxvx_inv.data.clone(), n, p).with_attr("dimnames", dimnames(Some(rows), Some(cols)))),
+        ("XVX_inv", matrix(sn.xvx_inv.data.clone(), p, p).with_attr("dimnames", dimnames(Some(cols), Some(cols)))),
+        ("S_a", Robj::real(sn.s_a.clone()).with_attr("names", chr(&x.names))),
+        ("XVX_inv_XV", matrix(sn.xvx_inv_xv.data.clone(), n, p).with_attr("dimnames", dimnames(Some(rows), Some(cols)))),
+        ("V", Robj::real(sn.v.clone())),
     ]);
-    Ok(o.with_attr("class", Robj::strs(&["SA_NULL"])))
+    o.with_attr("class", Robj::strs(&["SA_NULL"]))
 }
 
 /// The coefficients as SAIGE stores them: those of the covariates themselves when the
@@ -83,7 +100,7 @@ fn covariate_part(x: &Named, alpha: &[f64], rows: &Robj) -> Result<Robj, String>
     Ok(matrix(prod.data, n, 1).with_attr("dimnames", dimnames(Some(rows), None)))
 }
 
-fn mu2_of(binary: bool, mu: &[f64], tau: [f64; 2]) -> Vec<f64> {
+pub fn mu2_of(binary: bool, mu: &[f64], tau: [f64; 2]) -> Vec<f64> {
     if binary { mu.iter().map(|&m| m * (1.0 - m)).collect() } else { vec![1.0 / tau[0]; mu.len()] }
 }
 
@@ -114,7 +131,7 @@ pub fn model_object(run: &Run, o: &Opts) -> Result<Robj, String> {
         ("cov", matrix(f.cov.clone(), p, p)),
         ("converged", Robj::lgl(vec![f.converged])),
         ("sampleID", chr(&run.frame.ids)),
-        ("obj.noK", score_null(&f.mu, &mu2_of(binary, &f.mu, f.tau), &pr.y, x_score, rn)?),
+        ("obj.noK", score_object(&run.score, x_score, rn)),
         ("y", Robj::real(pr.y.clone()).with_attr("names", y_names)),
         ("X", x_obj(x_score)),
         ("traitType", Robj::strs(&[o.trait_type.as_str()])),
@@ -137,7 +154,7 @@ pub fn model_object(run: &Run, o: &Opts) -> Result<Robj, String> {
                         ("Y", matrix(y_work.clone(), n, 1)),
                         ("residuals", matrix(res, n, 1)),
                         ("cov", matrix(cov.clone(), p, p)),
-                        ("obj.noK", score_null(mu, &mu2_of(binary, mu, f.tau), &pr.y, x_score, rn)?),
+                        ("obj.noK", score_object(&score_null(mu, &mu2_of(binary, mu, f.tau), &pr.y, x_score)?, x_score, rn)),
                         ("alpha0", matrix(alpha.clone(), p, 1)),
                     ];
                     if with_cov_offset { it.push(("offset", covariate_part(&pr.x, alpha, rn)?)); }

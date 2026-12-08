@@ -112,6 +112,12 @@ fn full_route_matches_the_records() {
             match fit_full(&o, &mut hook) {
                 Ok(run) => {
                     eprintln!("[{name}] tau {:?}, converged {}, {} inner results compared, {} differ, {:.1} s", run.fitted.tau, run.fitted.converged, hook.checked, hook.bad, t.elapsed().as_secs_f64());
+                    // the variance ratio file
+                    if let Some(lines) = &run.var_ratio {
+                        let ours = saige_fast::step1::varratio::file_text(lines);
+                        let theirs = std::fs::read_to_string(format!("{rec}/plain_{name}.varianceRatio.txt")).unwrap_or_default();
+                        if ours == theirs { eprintln!("[{name}] variance ratio file: the same bytes"); } else { eprintln!("[{name}] variance ratio file DIFFERS:\n{ours}SAIGE:\n{theirs}"); hook.bad += 1; }
+                    }
                     // the model file
                     let bytes = std::fs::read(format!("{rec}/plain_{name}.rda")).expect("the model file of SAIGE");
                     let (_, theirs) = read_rda(&bytes).expect("a file of save()");

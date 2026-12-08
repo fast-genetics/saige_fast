@@ -8,6 +8,7 @@ pub mod geno1;
 pub mod model;
 pub mod prep;
 pub mod solver;
+pub mod varratio;
 
 use crate::geno::Fileset;
 use fast_rlib::rng::Rng;
@@ -96,6 +97,10 @@ pub struct Run {
     /// Leave-one-chromosome-out was applied; then one entry per chromosome 1 to 22 (`None` for a
     /// chromosome without markers).
     pub loco: Option<Vec<Option<LocoFit>>>,
+    /// The score-test matrices of the fitted model.
+    pub score: model::ScoreNull,
+    /// The lines of the variance ratio file, when the ratios were estimated.
+    pub var_ratio: Option<Vec<varratio::VrLine>>,
     pub log: Vec<String>,
 }
 
@@ -197,6 +202,14 @@ pub fn fit_full(o: &Opts, hook: &mut dyn Hook) -> Result<Run, String> {
         s.loco = None;
         Some(v)
     } else { None };
+    let x_score = pr.xorig.as_ref().unwrap_or(&pr.x);
+    let score = model::score_null(&fitted.mu, &model::mu2_of(binary, &fitted.mu, fitted.tau), &pr.y, x_score)?;
+    let var_ratio = if !o.skip_variance_ratio {
+        log.push("Start estimating variance ratios".to_string());
+        let mut rng = fitted.rng.clone().ok_or("the fit made no trace estimate")?;
+        let vo = varratio::VrOpts { num_markers: o.num_markers_vr, ratio_cv_cutoff: o.ratio_cv_cutoff, cate: o.cate_vr, cate_min_mac: o.cate_min_mac.clone(), cate_max_mac: o.cate_max_mac.clone(), include_nonauto: o.include_nonauto_vr };
+        Some(varratio::variance_ratios(&mut s, &g.vr, pr.family, binary, &pr.y, x_score, &score.xv, &score.xxvx_inv, &fitted.eta, &fitted.mu, fitted.tau, &chr_all, &mut rng, &vo, hook, &mut log)?)
+    } else { None };
     drop(s);
-    Ok(Run { frame: fr, prep: pr, geno: Some(g), fitted, loco: loco_fits, log })
+    Ok(Run { frame: fr, prep: pr, geno: Some(g), fitted, loco: loco_fits, score, var_ratio, log })
 }

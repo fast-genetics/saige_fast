@@ -157,7 +157,7 @@ fn project(sigma_iv: &[f32], sigma_ix: &FMat, sigma_ixt: &FMat, cov: &FMat, v: &
 /// by Hutchinson's estimator with `nrun` vectors of random signs after `set.seed(200)`, ten
 /// more at a time while the coefficient of variation is above the cut-off.
 #[allow(clippy::too_many_arguments)]
-fn get_trace(s: &mut dyn Sigma, sigma_ix: &FMat, w: &[f32], tau: [f32; 2], cov: &FMat, nrun: usize, cutoff: f32, both: bool) -> (f32, f32) {
+fn get_trace(s: &mut dyn Sigma, sigma_ix: &FMat, w: &[f32], tau: [f32; 2], cov: &FMat, nrun: usize, cutoff: f32, both: bool, last: &mut Option<Rng>) -> (f32, f32) {
     let n = s.n();
     let mut rng = Rng::set_seed(200);
     let sigma_ixt = sigma_ix.t();
@@ -183,6 +183,8 @@ fn get_trace(s: &mut dyn Sigma, sigma_ix: &FMat, w: &[f32], tau: [f32; 2], cov: 
             break;
         }
     }
+    // what R's generator is left at: the variance ratios draw their markers from here
+    *last = Some(rng);
     (mean(&t1), if both { mean(&t0) } else { 0.0 })
 }
 
@@ -194,7 +196,7 @@ pub struct AiScore {
 
 /// `getAIScore` (binary traits).
 #[allow(clippy::too_many_arguments)]
-fn get_ai_score(s: &mut dyn Sigma, yw: &[f64], w: &[f64], tau: [f64; 2], c: &Coef, p: usize, o: &FitOpts, hook: &mut dyn Hook) -> AiScore {
+fn get_ai_score(s: &mut dyn Sigma, yw: &[f64], w: &[f64], tau: [f64; 2], c: &Coef, p: usize, o: &FitOpts, last: &mut Option<Rng>, hook: &mut dyn Hook) -> AiScore {
     let n = yw.len();
     let (yf, wf, tf) = (fvec(yw), fvec(w), [tau[0] as f32, tau[1] as f32]);
     let sigma_iy = fvec(&c.sigma_iy);
@@ -204,7 +206,7 @@ fn get_ai_score(s: &mut dyn Sigma, yw: &[f64], w: &[f64], tau: [f64; 2], c: &Coe
     let py1 = project(&sigma_iy, &sigma_ix, &sigma_ixt, &cov, &yf);
     let apy = s.kin(&py1);
     let ypapy = dot(&py1, &apy);
-    let (trace, _) = get_trace(s, &sigma_ix, &wf, tf, &cov, o.nrun, o.trace_cv_cutoff as f32, false);
+    let (trace, _) = get_trace(s, &sigma_ix, &wf, tf, &cov, o.nrun, o.trace_cv_cutoff as f32, false, last);
     let papy_1 = s.solve(&wf, tf, &apy);
     let papy = project(&papy_1, &sigma_ix, &sigma_ixt, &cov, &papy_1);
     let ai = dot(&apy, &papy);
@@ -215,9 +217,9 @@ fn get_ai_score(s: &mut dyn Sigma, yw: &[f64], w: &[f64], tau: [f64; 2], c: &Coe
 
 /// `fitglmmaiRPCG` (binary traits): one step of the variance component of the relationship matrix.
 #[allow(clippy::too_many_arguments)]
-fn fit_ai_binary(s: &mut dyn Sigma, yw: &[f64], w: &[f64], tau: [f64; 2], c: &Coef, p: usize, o: &FitOpts, hook: &mut dyn Hook) -> [f64; 2] {
+fn fit_ai_binary(s: &mut dyn Sigma, yw: &[f64], w: &[f64], tau: [f64; 2], c: &Coef, p: usize, o: &FitOpts, last: &mut Option<Rng>, hook: &mut dyn Hook) -> [f64; 2] {
     let mut silent = NoHook;
-    let re = get_ai_score(s, yw, w, tau, c, p, o, &mut silent);
+    let re = get_ai_score(s, yw, w, tau, c, p, o, last, &mut silent);
     let tol = o.tol as f32;
     let (ypapy, trace, ai) = (re.ypapy as f32, re.trace as f32, re.ai as f32);
     let score1 = ypapy - trace;
@@ -246,7 +248,7 @@ pub struct AiScoreQ {
 
 /// `getAIScore_q` (quantitative traits): both variance components.
 #[allow(clippy::too_many_arguments)]
-fn get_ai_score_q(s: &mut dyn Sigma, yw: &[f64], x: &FMat, w: &[f64], tau: [f64; 2], c: &Coef, o: &FitOpts, hook: &mut dyn Hook) -> Result<AiScoreQ, String> {
+fn get_ai_score_q(s: &mut dyn Sigma, yw: &[f64], x: &FMat, w: &[f64], tau: [f64; 2], c: &Coef, o: &FitOpts, last: &mut Option<Rng>, hook: &mut dyn Hook) -> Result<AiScoreQ, String> {
     let (n, p) = (x.r, x.c);
     let (yf, wf, tf) = (fvec(yw), fvec(w), [tau[0] as f32, tau[1] as f32]);
     let sigma_iy = fvec(&c.sigma_iy);
@@ -258,7 +260,7 @@ fn get_ai_score_q(s: &mut dyn Sigma, yw: &[f64], x: &FMat, w: &[f64], tau: [f64;
     let ypapy = dot(&py1, &apy);
     let a0py = py1.clone();
     let ypa0py = dot(&py1, &a0py);
-    let (tr1, tr0) = get_trace(s, &sigma_ix, &wf, tf, &cov1, o.nrun, o.trace_cv_cutoff as f32, true);
+    let (tr1, tr0) = get_trace(s, &sigma_ix, &wf, tf, &cov1, o.nrun, o.trace_cv_cutoff as f32, true, last);
     let pa0py_1 = s.solve(&wf, tf, &a0py);
     let pa0py = project(&pa0py_1, &sigma_ix, &sigma_ixt, &cov1, &pa0py_1);
     let ai00 = dot(&a0py, &pa0py);
@@ -296,12 +298,12 @@ fn solve2(ai: [f32; 4], b: [f32; 2]) -> Result<[f32; 2], String> {
 
 /// `fitglmmaiRPCG_q` (quantitative traits): one step of both variance components.
 #[allow(clippy::too_many_arguments)]
-fn fit_ai_quant(s: &mut dyn Sigma, yw: &[f64], x: &FMat, w: &[f64], tau: [f64; 2], c: &Coef, o: &FitOpts, hook: &mut dyn Hook) -> Result<[f64; 2], String> {
+fn fit_ai_quant(s: &mut dyn Sigma, yw: &[f64], x: &FMat, w: &[f64], tau: [f64; 2], c: &Coef, o: &FitOpts, last: &mut Option<Rng>, hook: &mut dyn Hook) -> Result<[f64; 2], String> {
     let tol = o.tol as f32;
     let tau0 = [tau[0] as f32, tau[1] as f32];
     let zero = [tau0[0] < tol, tau0[1] < tol];
     let mut silent = NoHook;
-    let re = get_ai_score_q(s, yw, x, w, tau, c, o, &mut silent)?;
+    let re = get_ai_score_q(s, yw, x, w, tau, c, o, last, &mut silent)?;
     let score = [re.ypa0py as f32 - re.trace[0] as f32, re.ypapy as f32 - re.trace[1] as f32];
     let dtau = solve2(re.ai, score)?;
     let mut t = [tau0[0] + dtau[0], tau0[1] + dtau[1]];
@@ -329,6 +331,8 @@ pub struct Fitted {
     /// p x p
     pub cov: Vec<f64>,
     pub converged: bool,
+    /// R's random number generator as the fit leaves it (after the last trace estimate).
+    pub rng: Option<Rng>,
 }
 
 fn rel_change(tau: [f64; 2], tau0: [f64; 2], tol: f64) -> f64 {
@@ -344,9 +348,10 @@ pub fn fit_binary(s: &mut dyn Sigma, family: Family, y: &[f64], x: &FMat, offset
     if o.tau_init[1] != 0.0 { tau[1] = o.tau_init[1]; }
     hook.note(format!("inital tau is  {} {} ", fast_rstats::text::as_character(tau[0]), fast_rstats::text::as_character(tau[1])));
     let tau0 = tau;
+    let mut last: Option<Rng> = None;
     let mut eta = eta_glm.to_vec();
     let mut rc = get_coef(s, family, y, x, tau, coef0, &eta, offset, o.maxiter, o.tol, hook)?;
-    let re = get_ai_score(s, &rc.y_work, &rc.w, tau, &rc.c, p, o, hook);
+    let re = get_ai_score(s, &rc.y_work, &rc.w, tau, &rc.c, p, o, &mut last, hook);
     tau[1] = (tau0[1] + tau0[1] * tau0[1] * (re.ypapy - re.trace) / n as f64).max(0.0);
     let mut alpha = rc.alpha.clone();
     let mut i_end = 0;
@@ -356,7 +361,7 @@ pub fn fit_binary(s: &mut dyn Sigma, family: Family, y: &[f64], x: &FMat, offset
         let tau_before = tau;
         let eta0 = eta.clone();
         rc = get_coef(s, family, y, x, tau, &alpha0, &eta0, offset, o.maxiter, o.tol, hook)?;
-        let t = fit_ai_binary(s, &rc.y_work, &rc.w, tau, &rc.c, p, o, hook);
+        let t = fit_ai_binary(s, &rc.y_work, &rc.w, tau, &rc.c, p, o, &mut last, hook);
         tau = t;
         alpha = rc.alpha.clone();
         eta = rc.eta.clone();
@@ -369,7 +374,7 @@ pub fn fit_binary(s: &mut dyn Sigma, family: Family, y: &[f64], x: &FMat, offset
         }
     }
     let rc = get_coef(s, family, y, x, tau, &alpha, &eta, offset, o.maxiter, o.tol, hook)?;
-    Ok(Fitted { tau, alpha: rc.alpha.clone(), eta: rc.eta.clone(), mu: rc.mu.clone(), y_work: rc.y_work.clone(), w: rc.w.clone(), cov: rc.c.cov.clone(), converged: i_end < o.maxiter })
+    Ok(Fitted { tau, alpha: rc.alpha.clone(), eta: rc.eta.clone(), mu: rc.mu.clone(), y_work: rc.y_work.clone(), w: rc.w.clone(), cov: rc.c.cov.clone(), converged: i_end < o.maxiter, rng: last.clone() })
 }
 
 /// `glmmkin.ai_PCG_Rcpp_Quantitative()` up to the final coefficients.
@@ -391,8 +396,9 @@ pub fn fit_quantitative(s: &mut dyn Sigma, family: Family, y: &[f64], x: &FMat, 
     let mut alpha = coef0.to_vec();
     let mut eta = eta_glm.to_vec();
     // Get_Coef is called without tol.coef here: its default, 0.1
+    let mut last: Option<Rng> = None;
     let mut rc = get_coef(s, family, y, x, tau, &alpha, &eta, offset, o.maxiter, 0.1, hook)?;
-    let re = get_ai_score_q(s, &rc.y_work, x, &rc.w, tau, &rc.c, o, hook)?;
+    let re = get_ai_score_q(s, &rc.y_work, x, &rc.w, tau, &rc.c, o, &mut last, hook)?;
     tau[1] = (tau0[1] + tau0[1] * tau0[1] * (re.ypapy - re.trace[1]) / n as f64).max(0.0);
     tau[0] = (tau0[0] + tau0[0] * tau0[0] * (re.ypa0py - re.trace[0]) / n as f64).max(0.0);
     let mut i_end = 0;
@@ -402,7 +408,7 @@ pub fn fit_quantitative(s: &mut dyn Sigma, family: Family, y: &[f64], x: &FMat, 
         let tau_before = tau;
         let eta0 = eta.clone();
         rc = get_coef(s, family, y, x, tau, &alpha0, &eta0, offset, o.maxiter, 0.1, hook)?;
-        let t = fit_ai_quant(s, &rc.y_work, x, &rc.w, tau, &rc.c, o, hook)?;
+        let t = fit_ai_quant(s, &rc.y_work, x, &rc.w, tau, &rc.c, o, &mut last, hook)?;
         if t[0] != 0.0 {
             tau = t;
             alpha = rc.alpha.clone();
@@ -419,5 +425,5 @@ pub fn fit_quantitative(s: &mut dyn Sigma, family: Family, y: &[f64], x: &FMat, 
         }
     }
     let rc = get_coef(s, family, y, x, tau, &alpha, &eta, offset, o.maxiter, 0.1, hook)?;
-    Ok(Fitted { tau, alpha: rc.alpha.clone(), eta: rc.eta.clone(), mu: rc.mu.clone(), y_work: rc.y_work.clone(), w: rc.w.clone(), cov: rc.c.cov.clone(), converged: i_end < o.maxiter })
+    Ok(Fitted { tau, alpha: rc.alpha.clone(), eta: rc.eta.clone(), mu: rc.mu.clone(), y_work: rc.y_work.clone(), w: rc.w.clone(), cov: rc.c.cov.clone(), converged: i_end < o.maxiter, rng: last.clone() })
 }
