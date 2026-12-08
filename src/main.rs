@@ -5,7 +5,7 @@ use fast_rstats::matrixmarket as mtx;
 use saige_fast::sparse::{self, Opts, Seed};
 use std::collections::HashMap;
 
-const HELP: &str = "saige_fast: the sparse genetic relationship matrix of SAIGE 1.5.1 (createSparseGRM.R), with SAIGE's numbers
+const HELP: &str = "saige_fast: three steps of SAIGE with SAIGE's files: the sparse relationship matrix (createSparseGRM.R, SAIGE 1.5.1),\nthe null model (step1_fitNULLGLMM.R) and the single-variant tests (step2_SPAtests.R, both SAIGE 1.5.3)
 
   saige_fast createSparseGRM --plinkFile=<prefix> --outputPrefix=<prefix> [options]
       --plinkFile=<prefix>                 the PLINK fileset <prefix>; or --bedFile, --bimFile, --famFile

@@ -25,26 +25,26 @@ dependencies = [
 
 [[package]]
 name = "fast_base"
-version = "0.11.0"
-source = "git+https://github.com/fast-genetics/fast_core?branch=saige-foundations#7874a890505197ab830e71b0c1266404e2cb3a30"
+version = "0.12.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.12.0#7f503a98d515a159eac9f684113e5b3f55a50248"
 
 [[package]]
 name = "fast_libm"
-version = "0.11.0"
-source = "git+https://github.com/fast-genetics/fast_core?branch=saige-foundations#7874a890505197ab830e71b0c1266404e2cb3a30"
+version = "0.12.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.12.0#7f503a98d515a159eac9f684113e5b3f55a50248"
 
 [[package]]
 name = "fast_openblas"
-version = "0.11.0"
-source = "git+https://github.com/fast-genetics/fast_core?branch=saige-foundations#7874a890505197ab830e71b0c1266404e2cb3a30"
+version = "0.12.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.12.0#7f503a98d515a159eac9f684113e5b3f55a50248"
 dependencies = [
  "fast_base",
 ]
 
 [[package]]
 name = "fast_r_openblas"
-version = "0.11.0"
-source = "git+https://github.com/fast-genetics/fast_core?branch=saige-foundations#7874a890505197ab830e71b0c1266404e2cb3a30"
+version = "0.12.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.12.0#7f503a98d515a159eac9f684113e5b3f55a50248"
 dependencies = [
  "fast_base",
  "fast_libm",
@@ -54,8 +54,8 @@ dependencies = [
 
 [[package]]
 name = "fast_rlib"
-version = "0.11.0"
-source = "git+https://github.com/fast-genetics/fast_core?branch=saige-foundations#7874a890505197ab830e71b0c1266404e2cb3a30"
+version = "0.12.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.12.0#7f503a98d515a159eac9f684113e5b3f55a50248"
 dependencies = [
  "fast_base",
  "fast_libm",
@@ -63,8 +63,8 @@ dependencies = [
 
 [[package]]
 name = "fast_rstats"
-version = "0.11.0"
-source = "git+https://github.com/fast-genetics/fast_core?branch=saige-foundations#7874a890505197ab830e71b0c1266404e2cb3a30"
+version = "0.12.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.12.0#7f503a98d515a159eac9f684113e5b3f55a50248"
 dependencies = [
  "fast_base",
  "fast_libm",
@@ -94,7 +94,7 @@ dependencies = [
 
 [[package]]
 name = "saige_fast"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "fast_base",
  "fast_libm",
