@@ -34,11 +34,13 @@ pub struct FullGrm<'a> {
     diag_kin_loco: Option<((usize, usize), Vec<f32>)>,
     iters: usize,
     scratch: Vec<f32>,
+    /// threads for the pass over the markers; the result does not depend on it
+    pub threads: usize,
 }
 
 impl<'a> FullGrm<'a> {
     pub fn new(g: &'a Geno1, diag_one: bool, max_iter: usize, tol: f32) -> FullGrm<'a> {
-        FullGrm { g, diag_one, max_iter, tol, loco: None, diag_kin: None, diag_kin_loco: None, iters: 0, scratch: vec![0.0; g.n] }
+        FullGrm { g, diag_one, max_iter, tol, loco: None, diag_kin: None, diag_kin_loco: None, iters: 0, scratch: vec![0.0; g.n], threads: 1 }
     }
 
     /// The sum over the markers `lo..hi` of (g . b) g, marker after marker (`CorssProd`).
@@ -47,6 +49,7 @@ impl<'a> FullGrm<'a> {
     /// sample's sum takes the markers' terms in their order, as SAIGE's loop does.
     fn pass(&mut self, lo: usize, hi: usize, b: &[f32]) -> Vec<f32> {
         let n = self.g.n;
+        if self.threads > 1 && hi - lo >= 4 * self.threads && n >= 64 { return self.pass_threads(lo, hi, b); }
         let mut out = vec![0.0f32; n];
         // rows of at most 256 kB
         let k_max = ((1usize << 16) / n.max(1)).clamp(1, 64);
@@ -70,6 +73,67 @@ impl<'a> FullGrm<'a> {
             }
             m += k;
         }
+        out
+    }
+
+    /// `pass` on several threads, with the same bits: first the dot product of every marker
+    /// with b (the markers shared out among the threads), then the sums (the samples shared
+    /// out), every sample's sum taking the markers' terms in the order of the markers. The
+    /// term of a sample is one of four numbers per marker (the dot product times the
+    /// standardised value of its genotype, or times zero when the genotype is missing), so
+    /// the second step reads the packed genotypes directly.
+    fn pass_threads(&mut self, lo: usize, hi: usize, b: &[f32]) -> Vec<f32> {
+        let n = self.g.n;
+        let t = self.threads;
+        let grm = &self.g.grm;
+        let mm = hi - lo;
+        let mut vals = vec![0.0f32; mm];
+        let per = mm.div_ceil(t);
+        std::thread::scope(|sc| {
+            for (c, chunk) in vals.chunks_mut(per).enumerate() {
+                sc.spawn(move || {
+                    let k_max = ((1usize << 16) / n.max(1)).clamp(1, 64);
+                    let mut rows = vec![0.0f32; k_max * n];
+                    let (m0, len) = (lo + c * per, chunk.len());
+                    let mut j = 0;
+                    while j < len {
+                        let k = k_max.min(len - j);
+                        for q in 0..k { grm.std_geno(m0 + j + q, n, &mut rows[q * n..(q + 1) * n]); }
+                        arma_dot_f32_haswell_rows(b, &rows[..k * n], &mut chunk[j..j + k]);
+                        j += k;
+                    }
+                });
+            }
+        });
+        let mut out = vec![0.0f32; n];
+        // whole bytes of four samples to each thread
+        let per_s = (n.div_ceil(t)).div_ceil(4) * 4;
+        let vals = &vals;
+        std::thread::scope(|sc| {
+            for (c, o) in out.chunks_mut(per_s).enumerate() {
+                sc.spawn(move || {
+                    let s0 = c * per_s;
+                    const BLOCK: usize = 2048;
+                    let mut i0 = 0;
+                    while i0 < o.len() {
+                        let i1 = (i0 + BLOCK).min(o.len());
+                        let (b0, full) = ((s0 + i0) / 4, (i1 - i0) / 4);
+                        for (j, &val) in vals.iter().enumerate() {
+                            let m = lo + j;
+                            let sv = grm.std_values(m);
+                            let lut = [val * sv[0], val * sv[1], val * sv[2], val * 0.0f32];
+                            let r = &grm.raw(m)[b0..];
+                            for (byte, q) in r[..full].iter().zip(o[i0..i1].chunks_exact_mut(4)) {
+                                let x = *byte as usize;
+                                q[0] += lut[x & 3]; q[1] += lut[(x >> 2) & 3]; q[2] += lut[(x >> 4) & 3]; q[3] += lut[(x >> 6) & 3];
+                            }
+                            for k in i0 + full * 4..i1 { let g = s0 + k; o[k] += lut[((grm.raw(m)[g / 4] >> (2 * (g % 4))) & 3) as usize]; }
+                        }
+                        i0 = i1;
+                    }
+                });
+            }
+        });
         out
     }
 

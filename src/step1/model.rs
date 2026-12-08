@@ -111,10 +111,11 @@ pub fn model_object(run: &Run, o: &Opts) -> Result<Robj, String> {
     let binary = o.trait_type == "binary";
     let n = pr.y.len();
     // How R happens to hold the row names when it saves: as text it has not written out yet
-    // (see `row_names_object`), except for a binary trait whose covariates are not an offset,
-    // where the text exists; the names of y are text for a binary trait and not yet written out
-    // for a quantitative one. A file that differs in this holds the same object for R.
-    let rn = &(if binary && !pr.is_covariate_offset { chr(&run.frame.row_names) } else { row_names_object(&run.frame.row_names) });
+    // (see `row_names_object`), except for a binary trait whose covariates were transformed and
+    // are not an offset, where the text exists; the names of y are text for a binary trait and
+    // not yet written out for a quantitative one (seen in 37 runs of SAIGE over its options).
+    // A file that differs in this holds the same object for R.
+    let rn = &(if binary && !pr.is_covariate_offset && pr.transform.is_some() { chr(&run.frame.row_names) } else { row_names_object(&run.frame.row_names) });
     let y_names = if binary { chr(&run.frame.row_names) } else { row_names_object(&run.frame.row_names) };
     let p = f.alpha.len();
     // the matrix of the score test: the transformed covariates when they are an offset

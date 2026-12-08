@@ -107,6 +107,7 @@ fn full_route_matches_the_records() {
             o.covars = ["x1", "x2", "a9", "a10"].iter().map(|s| s.to_string()).collect();
             o.qcovars = ["a9", "a10"].iter().map(|s| s.to_string()).collect();
             o.covariate_offset = off;
+            if let Ok(t) = std::env::var("STEP1_THREADS") { o.n_threads = t.parse().expect("STEP1_THREADS"); }
             let mut hook = RecordHook { calls: load(&format!("{rec}/rec_{name}.rds")), at: 0, checked: 0, bad: 0, name: name.clone() };
             let t = std::time::Instant::now();
             match fit_full(&o, &mut hook) {

@@ -2,6 +2,7 @@
 //! SAIGE's step 1: the null mixed model (`fitNULLGLMM()` of SAIGE 1.5.3) and the variance
 //! ratios, for a binary or a quantitative trait.
 pub mod arma;
+pub mod cli;
 pub mod fit;
 pub mod frame;
 pub mod geno1;
@@ -177,6 +178,7 @@ pub fn fit_full(o: &Opts, hook: &mut dyn Hook) -> Result<Run, String> {
         ranges = r.1;
     }
     let mut s = solver::FullGrm::new(&g, o.diag_one, o.maxiter_pcg, o.tol_pcg as f32);
+    s.threads = o.n_threads.max(1);
     let fitted = if binary {
         fit::fit_binary(&mut s, pr.family, &pr.y, &x, &offset, &pr.fit0.coefficients, &pr.fit0.linear_predictors, &fopts, hook)?
     } else {
