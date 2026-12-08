@@ -1,0 +1,75 @@
+# A measurement, not a test: SAIGE and saige_fast back to back on a GitHub runner (4 virtual
+# processors, 16 GB, an ordinary Linux kernel), on SAIGE's example and on simulated cohorts.
+# It exists because the large benchmarks of docs/BENCHMARKS.md ran in a sandbox in which
+# SAIGE's many threads cost far more than on an ordinary machine: this run says what they
+# cost on one. Started by hand, or by a push to a branch named bench/...:
+#   gh api -X POST repos/fast-genetics/saige_fast/actions/workflows/bench.yml/dispatches -f ref=BRANCH
+# The table is printed in the log and kept as an artifact. Linux x86-64 only.
+name: bench
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['bench/**']
+
+permissions:
+  contents: read
+
+env:
+  SAIGE_IMAGE: wzhou88/saige@sha256:3ddcae781a74ceac3406ff2058fdd1fa4ba3df91ae00545359ffbb401d7a7a01
+  CARGO_TERM_COLOR: never
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-musl
+      - name: Build (static, so that it runs inside SAIGE's image)
+        run: |
+          rustup target add x86_64-unknown-linux-musl
+          cargo build --release --locked --target x86_64-unknown-linux-musl
+          mkdir -p work && cp target/x86_64-unknown-linux-musl/release/saige_fast work/
+          work/saige_fast selftest
+      - name: The machine
+        run: |
+          grep -m1 "model name" /proc/cpuinfo; nproc; free -g | sed -n 2p
+          grep -m1 flags /proc/cpuinfo | tr ' ' '\n' | grep -E "^(avx2|fma|avx512f)$" | tr '\n' ' '
+      - name: Simulated cohorts (one population, a fifth of the people in families)
+        run: |
+          python3 -m pip install -q numpy==1.26.4
+          for n in 2000 5000 10000 20000; do
+            python3 validation/synthetic/simulate.py --n $n --m 100000 --k 1 --fst 0.001 --admixed 0 --spectrum common --missing 0.005 --related 0.2 --out work/h$n | tail -1
+          done
+          cp tests/key/saige_example/example.* work/
+      - name: SAIGE as documented (--nThreads=4), SAIGE held to one thread, saige_fast with 4 and with 1
+        run: |
+          docker pull -q $SAIGE_IMAGE
+          cat > work/run.sh <<'EOF'
+          set -u
+          command -v /usr/bin/time > /dev/null || (apt-get update -qq && apt-get install -y -qq time > /dev/null)
+          cd /repo
+          SETS="/work/example /work/h2000 /work/h5000 /work/h10000 /work/h20000"
+          bash validation/campaign.sh /work/saige_fast /work/out_t4 4 $SETS
+          SAIGE_ENV=RCPP_PARALLEL_NUM_THREADS=1 SAIGE_LABEL="SAIGE, one thread" bash validation/campaign.sh /work/saige_fast /work/out_t1 1 $SETS
+          # the same file twice? SAIGE with its threads, five times on the same people
+          for k in 1 2 3 4 5; do
+            (cd /app && pixi run createSparseGRM.R --plinkFile=/work/h5000 --outputPrefix=/work/rep$k --nThreads=4 > /dev/null 2>&1)
+            echo "repeat $k: $(md5sum < /work/rep${k}_relatednessCutoff_0.125_2000_randomMarkersUsed.sparseGRM.mtx | cut -c1-12)  one thread: $(md5sum < /work/out_t1/h5000_saige.mtx | cut -c1-12)"
+          done
+          EOF
+          docker run --rm --entrypoint bash -v "$PWD":/repo -v "$PWD/work":/work $SAIGE_IMAGE /work/run.sh
+      - name: The tables
+        if: always()
+        run: |
+          for t in t4 t1; do echo "== $t"; cut -f1-12 work/out_$t/results.tsv | column -t -s "$(printf '\t')"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench
+          path: |
+            work/out_t4/results.tsv
+            work/out_t1/results.tsv
