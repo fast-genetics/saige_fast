@@ -9,3 +9,5 @@ sb_catevr	sb_catevr	@BIG --chrom=5 --minMAF=0 --minMAC=0.5 --AlleleOrder=ref-fir
 sq_default	sq_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5
 sq_covfit	sq_covfit	@BIG --chrom=7 --minMAC=5 --maxMissing=0.01
 sq_noloco	sq_raw_noloco	@BIG --LOCO=FALSE --minMAF=0 --minMAC=0.5
+ssb_default	ssb_default	@BIG --LOCO=FALSE --minMAF=0 --minMAC=0.5
+ssq_default	ssq_default	@BIG --chrom=4 --LOCO=FALSE --minMAF=0 --minMAC=0.5

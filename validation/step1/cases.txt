@@ -31,3 +31,16 @@ q_catevr	@Q @COV --invNormalize=TRUE --isCateVarianceRatio=TRUE
 q_missing	@Q @COV --invNormalize=TRUE --phenoFile=$D/pheno_missing.txt
 q_factor	@Q --invNormalize=TRUE --phenoFile=$D/pheno_factor.txt --covarColList=x1,x2,grp --qCovarColList=x2,grp --isCovariateOffset=FALSE
 q_include	@Q @COV --invNormalize=TRUE --SampleIDIncludeFile=$D/include.txt
+# with a sparse relationship matrix (@SPARSE: SAIGE's matrix of its example fileset for the matrix)
+bs_default	@B @COV @SPARSE
+bs_covfit	@B @COV @SPARSE --isCovariateOffset=FALSE
+bs_cutoff	@B @COV @SPARSE --relatednessCutoff=0.3
+bs_catevr	@B @COV @SPARSE --isCateVarianceRatio=TRUE
+bs_missing	@B @COV @SPARSE --phenoFile=$D/pheno_missing.txt
+bs_include	@B @COV @SPARSE --SampleIDIncludeFile=$D/include.txt
+bs_nocov	@B @SPARSE
+qs_default	@Q @COV @SPARSE --invNormalize=TRUE
+qs_covfit	@Q @COV @SPARSE --invNormalize=TRUE --isCovariateOffset=FALSE
+qs_raw	@Q @COV @SPARSE
+qs_notransform	@Q @COV @SPARSE --invNormalize=TRUE --isCovariateTransform=FALSE
+qs_shuffled	@Q @COV @SPARSE --invNormalize=TRUE --phenoFile=$D/pheno_shuffled.txt

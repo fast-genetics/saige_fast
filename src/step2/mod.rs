@@ -79,9 +79,6 @@ impl Model {
         let m = &objs.first().ok_or_else(|| format!("{path} holds no object"))?.1;
         let trait_type = field(m, "traitType")?.as_strs().and_then(|s| s[0].as_str().map(|s| s.to_string())).ok_or("traitType of the model file is not text")?;
         let binary = match trait_type.as_str() { "binary" => true, "quantitative" => false, t => return Err(format!("a model of trait type {t} is not ported: binary and quantitative are")) };
-        if m.get("useSparseGRMtoFitNULL").and_then(|v| v.as_lgl()).map(|v| v[0] == 1).unwrap_or(false) {
-            return Err("the model was fitted with a sparse relationship matrix: step 2 for such a model is not ported yet".to_string());
-        }
         let theta = nums(m, "theta")?;
         let y = nums(m, "y")?;
         let n = y.len();

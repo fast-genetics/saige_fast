@@ -15,6 +15,10 @@ fn cases(file: &str) -> Vec<Vec<String>> {
 }
 
 fn options(words: &[String]) -> HashMap<String, String> {
+    // @SPARSE: the sparse matrix SAIGE made of the bundled fileset
+    let g = format!("{KEY}/sparse_relatednessCutoff_0.125_1000_randomMarkersUsed.sparseGRM.mtx");
+    let sparse = [format!("--useSparseGRMtoFitNULL=TRUE"), format!("--sparseGRMFile={g}"), format!("--sparseGRMSampleIDFile={g}.sampleIDs.txt")];
+    let words: Vec<String> = words.iter().flat_map(|w| if w == "@SPARSE" { sparse.to_vec() } else { vec![w.clone()] }).collect();
     words.iter().map(|w| { let (k, v) = w.trim_start_matches("--").split_once('=').unwrap_or_else(|| panic!("an option without a value: {w}")); (k.to_string(), v.to_string()) }).collect()
 }
 
@@ -52,7 +56,8 @@ fn step1_gives_the_files_of_saige() {
         let want = fast_rstats::serialize::gunzip(&bytes_of(&format!("{KEY}/s1/{name}.rda"))).unwrap();
         let want_vr = String::from_utf8(bytes_of(&format!("{KEY}/s1/{name}.varianceRatio.txt"))).unwrap();
         if stream != want { bad.push(format!("{name}: the model")); }
-        // the same on several threads
+        // the same on several threads (the sparse route runs on one)
+        if c.iter().any(|w| w == "@SPARSE") { continue; }
         let mut threaded = c[1..].to_vec();
         threaded.push("--nThreads=3".to_string());
         if step1(&threaded, &format!("{dir}/{name}_t3")).0 != want { bad.push(format!("{name}: the model on three threads")); }

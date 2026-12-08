@@ -7,3 +7,6 @@ sb_catevr	--phenoCol=y_binary --traitType=binary --covarColList=x1,x2 --isCateVa
 sq_default	--phenoCol=y_quantitative --traitType=quantitative --invNormalize=TRUE --covarColList=x1,x2 --qCovarColList=x2
 sq_covfit	--phenoCol=y_quantitative --traitType=quantitative --invNormalize=TRUE --covarColList=x1,x2 --isCovariateOffset=FALSE
 sq_raw_noloco	--phenoCol=y_quantitative --traitType=quantitative --covarColList=x1 --LOCO=FALSE
+ssb_default	--phenoCol=y_binary --traitType=binary --covarColList=x1,x2 --qCovarColList=x2 @SPARSE
+ssb_covfit	--phenoCol=y_binary --traitType=binary --covarColList=x1,x2 --isCovariateOffset=FALSE @SPARSE --relatednessCutoff=0.2
+ssq_default	--phenoCol=y_quantitative --traitType=quantitative --invNormalize=TRUE --covarColList=x1,x2 @SPARSE
