@@ -52,6 +52,10 @@ fn step1_gives_the_files_of_saige() {
         let want = fast_rstats::serialize::gunzip(&bytes_of(&format!("{KEY}/s1/{name}.rda"))).unwrap();
         let want_vr = String::from_utf8(bytes_of(&format!("{KEY}/s1/{name}.varianceRatio.txt"))).unwrap();
         if stream != want { bad.push(format!("{name}: the model")); }
+        // the same on several threads
+        let mut threaded = c[1..].to_vec();
+        threaded.push("--nThreads=3".to_string());
+        if step1(&threaded, &format!("{dir}/{name}_t3")).0 != want { bad.push(format!("{name}: the model on three threads")); }
         if vr != want_vr { bad.push(format!("{name}: the variance ratios")); }
     }
     let _ = std::fs::remove_dir_all(&dir);

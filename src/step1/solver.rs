@@ -36,11 +36,13 @@ pub struct FullGrm<'a> {
     scratch: Vec<f32>,
     /// threads for the pass over the markers; the result does not depend on it
     pub threads: usize,
+    /// for several threads: the packed genotypes again, cut into pieces of samples
+    pieces: Vec<Vec<u8>>,
 }
 
 impl<'a> FullGrm<'a> {
     pub fn new(g: &'a Geno1, diag_one: bool, max_iter: usize, tol: f32) -> FullGrm<'a> {
-        FullGrm { g, diag_one, max_iter, tol, loco: None, diag_kin: None, diag_kin_loco: None, iters: 0, scratch: vec![0.0; g.n], threads: 1 }
+        FullGrm { g, diag_one, max_iter, tol, loco: None, diag_kin: None, diag_kin_loco: None, iters: 0, scratch: vec![0.0; g.n], threads: 1, pieces: Vec::new() }
     }
 
     /// The sum over the markers `lo..hi` of (g . b) g, marker after marker (`CorssProd`).
@@ -105,35 +107,62 @@ impl<'a> FullGrm<'a> {
                 });
             }
         });
+        // The second step reads the packed genotypes cut into pieces of samples, each piece
+        // holding its bytes of every marker one after the other, so that a thread reads its
+        // pieces from start to end (a second copy of the packed genotypes, made once).
+        let piece = (n.div_ceil(t)).div_ceil(4).clamp(1, 2048) * 4;
+        let npieces = n.div_ceil(piece);
+        if self.pieces.len() != npieces {
+            let mm_all = grm.len();
+            let mut pieces: Vec<Vec<u8>> = (0..npieces).map(|c| { let w = (piece.min(n - c * piece)).div_ceil(4); Vec::with_capacity(w * mm_all) }).collect();
+            for m in 0..mm_all {
+                let r = grm.raw(m);
+                for (c, p) in pieces.iter_mut().enumerate() {
+                    let w = (piece.min(n - c * piece)).div_ceil(4);
+                    p.extend_from_slice(&r[c * piece / 4..c * piece / 4 + w]);
+                }
+            }
+            self.pieces = pieces;
+        }
+        let pieces = &self.pieces;
         let mut out = vec![0.0f32; n];
-        // whole bytes of four samples to each thread
-        let per_s = (n.div_ceil(t)).div_ceil(4) * 4;
         let vals = &vals;
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        let next = &next;
+        // the pieces of the result, handed out one at a time
+        let slots: Vec<std::sync::Mutex<&mut [f32]>> = out.chunks_mut(piece).map(std::sync::Mutex::new).collect();
+        let slots = &slots;
         std::thread::scope(|sc| {
-            for (c, o) in out.chunks_mut(per_s).enumerate() {
+            for _ in 0..t.min(npieces) {
                 sc.spawn(move || {
-                    let s0 = c * per_s;
-                    const BLOCK: usize = 2048;
-                    let mut i0 = 0;
-                    while i0 < o.len() {
-                        let i1 = (i0 + BLOCK).min(o.len());
-                        let (b0, full) = ((s0 + i0) / 4, (i1 - i0) / 4);
+                    loop {
+                        let c = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        if c >= npieces { break; }
+                        let mut guard = slots[c].lock().unwrap();
+                        let o: &mut [f32] = &mut **guard;
+                        let w = o.len().div_ceil(4);
+                        let full = o.len() / 4;
+                        let data = &pieces[c];
                         for (j, &val) in vals.iter().enumerate() {
                             let m = lo + j;
                             let sv = grm.std_values(m);
                             let lut = [val * sv[0], val * sv[1], val * sv[2], val * 0.0f32];
-                            let r = &grm.raw(m)[b0..];
-                            for (byte, q) in r[..full].iter().zip(o[i0..i1].chunks_exact_mut(4)) {
+                            let r = &data[m * w..(m + 1) * w];
+                            // the terms of two samples at a time, by the four bits that hold their genotypes
+                            let mut pair = [[0.0f32; 2]; 16];
+                            for (v, p) in pair.iter_mut().enumerate() { *p = [lut[v & 3], lut[v >> 2]]; }
+                            for (byte, q) in r[..full].iter().zip(o.chunks_exact_mut(4)) {
                                 let x = *byte as usize;
-                                q[0] += lut[x & 3]; q[1] += lut[(x >> 2) & 3]; q[2] += lut[(x >> 4) & 3]; q[3] += lut[(x >> 6) & 3];
+                                let (l, h) = (pair[x & 15], pair[x >> 4]);
+                                q[0] += l[0]; q[1] += l[1]; q[2] += h[0]; q[3] += h[1];
                             }
-                            for k in i0 + full * 4..i1 { let g = s0 + k; o[k] += lut[((grm.raw(m)[g / 4] >> (2 * (g % 4))) & 3) as usize]; }
+                            for k in full * 4..o.len() { o[k] += lut[((r[k / 4] >> (2 * (k % 4))) & 3) as usize]; }
                         }
-                        i0 = i1;
                     }
                 });
             }
         });
+        drop(slots);
         out
     }
 
