@@ -6,6 +6,7 @@ pub mod cli;
 pub mod fit;
 pub mod frame;
 pub mod geno1;
+pub mod kernel;
 pub mod model;
 pub mod prep;
 pub mod solver;

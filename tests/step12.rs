@@ -62,6 +62,43 @@ fn step1_gives_the_files_of_saige() {
     assert!(bad.is_empty(), "different from SAIGE 1.5.3: {bad:?}");
 }
 
+/// The pass over the markers with and without the vector forms of its inner loops, on one
+/// thread and on several: the same bits (the solver behind every number of step 1).
+#[test]
+fn the_vector_forms_give_the_bits_of_the_plain_path() {
+    use saige_fast::step1::solver::{FullGrm, Sigma};
+    let c = &cases("step1/cases_small.txt")[0];
+    let mut a = options(&c[1..]);
+    a.insert("plinkFile".into(), format!("{KEY}/small"));
+    a.insert("phenoFile".into(), format!("{KEY}/pheno.txt"));
+    a.insert("sampleIDColinphenoFile".into(), "IID".into());
+    a.insert("outputPrefix".into(), "unused".into());
+    let o = saige_fast::step1::cli::parse(a).unwrap();
+    let run = saige_fast::step1::fit_full(&o, &mut saige_fast::step1::fit::NoHook).unwrap();
+    let g = run.geno.as_ref().unwrap();
+    let n = g.n;
+    let b: Vec<f32> = (0..n).map(|i| ((i * 7919 % 1009) as f32 - 504.0) / 311.0).collect();
+    let w = vec![0.21f32; n];
+    let mut results = Vec::new();
+    for (simd, threads) in [(false, 1), (true, 1), (false, 3), (true, 3)] {
+        let mut s = FullGrm::new(g, false, 500, 1e-5);
+        s.simd = simd && s.simd;
+        s.threads = threads;
+        let k = s.kin(&b);
+        s.loco = Some((100, 219));
+        let kl = s.kin(&b);
+        s.loco = None;
+        let x = s.solve(&w, [0.5, 0.4], &b);
+        results.push((k, kl, x));
+    }
+    let bits = |v: &[f32]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+    for r in &results[1..] {
+        assert_eq!(bits(&r.0), bits(&results[0].0), "K b");
+        assert_eq!(bits(&r.1), bits(&results[0].1), "K b without a chromosome");
+        assert_eq!(bits(&r.2), bits(&results[0].2), "the solution");
+    }
+}
+
 #[test]
 fn step2_gives_the_file_of_saige() {
     let dir = scratch("s2");

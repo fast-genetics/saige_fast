@@ -234,8 +234,8 @@ pub fn build(o: &FrameOpts, log: &mut Vec<String>) -> Result<Frame, String> {
         }
     }
     // merge() returns the rows sorted by the ID as text (in R's collation, see `r_collate`) and numbers them; order(IndexGeno) keeps these numbers as row names
-    if let Some(bad) = matched.iter().map(|m| &ids[m.0]).find(|s| !s.is_ascii()) {
-        return Err(format!("the sample ID {bad} has characters outside ASCII: the order R gives such IDs is not reproduced"));
+    if let Some(bad) = matched.iter().map(|m| &ids[m.0]).find(|s| !fast_rstats::text::collatable(s)) {
+        return Err(format!("the sample ID {bad} has characters outside printable ASCII: the order R gives such IDs is not reproduced"));
     }
     let mut by_id: Vec<usize> = (0..matched.len()).collect();
     by_id.sort_by(|&a, &b| r_collate(&ids[matched[a].0], &ids[matched[b].0]).unwrap());
@@ -262,22 +262,11 @@ pub fn build(o: &FrameOpts, log: &mut Vec<String>) -> Result<Frame, String> {
 /// character vectors): the root collation of ICU, which R uses when it was built with ICU and
 /// the locale is not "C" (the pinned image runs in C.UTF-8). For text in ASCII: blank and
 /// punctuation come before the digits, the digits before the letters, and upper and lower
-/// case only break ties (lower first, at the first place that differs). `None` for text
-/// outside ASCII, whose order is not reproduced.
+/// case only break ties (lower first, at the first place that differs): `fast_rstats::text`.
+/// `None` for text outside printable ASCII, whose order is not reproduced.
 pub fn r_collate(a: &str, b: &str) -> Option<std::cmp::Ordering> {
-    const ORDER: &[u8] = b" _-,;:!?.'\"()[]{}@*/\\&#%`^+<=>|~$0123456789";
-    if !a.is_ascii() || !b.is_ascii() { return None; }
-    // (primary weight, case) of every character that counts; control characters are ignored
-    let keys = |t: &str| -> Vec<(u16, u8)> {
-        t.bytes().filter_map(|c| {
-            if c.is_ascii_alphabetic() { Some((200 + (c.to_ascii_lowercase() - b'a') as u16, c.is_ascii_uppercase() as u8)) }
-            else if (9..=13).contains(&c) { Some((c as u16 - 9, 0)) }
-            else { ORDER.iter().position(|&o| o == c).map(|k| (10 + k as u16, 0)) }
-        }).collect()
-    };
-    let (ka, kb) = (keys(a), keys(b));
-    let primary = ka.iter().map(|k| k.0).cmp(kb.iter().map(|k| k.0));
-    Some(primary.then_with(|| ka.iter().map(|k| k.1).cmp(kb.iter().map(|k| k.1))))
+    use fast_rstats::text::{collatable, collate};
+    if collatable(a) && collatable(b) { Some(collate(a, b)) } else { None }
 }
 
 /// `rank(x)` with ties averaged.

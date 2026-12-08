@@ -38,11 +38,13 @@ pub struct FullGrm<'a> {
     pub threads: usize,
     /// for several threads: the packed genotypes again, cut into pieces of samples
     pieces: Vec<Vec<u8>>,
+    /// the vector forms of the inner loops can run (AVX2 and FMA); the bits are the same without
+    pub simd: bool,
 }
 
 impl<'a> FullGrm<'a> {
     pub fn new(g: &'a Geno1, diag_one: bool, max_iter: usize, tol: f32) -> FullGrm<'a> {
-        FullGrm { g, diag_one, max_iter, tol, loco: None, diag_kin: None, diag_kin_loco: None, iters: 0, scratch: vec![0.0; g.n], threads: 1, pieces: Vec::new() }
+        FullGrm { g, diag_one, max_iter, tol, loco: None, diag_kin: None, diag_kin_loco: None, iters: 0, scratch: vec![0.0; g.n], threads: 1, pieces: Vec::new(), simd: super::kernel::available() }
     }
 
     /// The sum over the markers `lo..hi` of (g . b) g, marker after marker (`CorssProd`).
@@ -52,6 +54,28 @@ impl<'a> FullGrm<'a> {
     fn pass(&mut self, lo: usize, hi: usize, b: &[f32]) -> Vec<f32> {
         let n = self.g.n;
         if self.threads > 1 && hi - lo >= 4 * self.threads && n >= 64 { return self.pass_threads(lo, hi, b); }
+        #[cfg(target_arch = "x86_64")]
+        if self.simd && n > 32 {
+            // the dot product of every marker, then the sums a piece of the samples at a time
+            let grm = &self.g.grm;
+            let mut vals = vec![0.0f32; hi - lo];
+            // SAFETY: `simd` says that the processor has AVX2 and FMA; b has n > 32 elements
+            unsafe { super::kernel::dots(grm, lo, n, b, &mut vals) };
+            let mut out = vec![0.0f32; n];
+            const PIECE: usize = 8192;
+            let mut p0 = 0;
+            while p0 < n {
+                let p1 = (p0 + PIECE).min(n);
+                for (j, &val) in vals.iter().enumerate() {
+                    let sv = grm.std_values(lo + j);
+                    let lut = [val * sv[0], val * sv[1], val * sv[2], val * 0.0f32];
+                    // SAFETY: as above; the bytes from p0 / 4 on hold the samples p0..p1
+                    unsafe { super::kernel::add_terms(&grm.raw(lo + j)[p0 / 4..], lut, &mut out[p0..p1]) };
+                }
+                p0 = p1;
+            }
+            return out;
+        }
         let mut out = vec![0.0f32; n];
         // rows of at most 256 kB
         let k_max = ((1usize << 16) / n.max(1)).clamp(1, 64);
@@ -89,11 +113,18 @@ impl<'a> FullGrm<'a> {
         let t = self.threads;
         let grm = &self.g.grm;
         let mm = hi - lo;
+        let simd = self.simd;
         let mut vals = vec![0.0f32; mm];
         let per = mm.div_ceil(t);
         std::thread::scope(|sc| {
             for (c, chunk) in vals.chunks_mut(per).enumerate() {
                 sc.spawn(move || {
+                    #[cfg(target_arch = "x86_64")]
+                    if simd && n > 32 {
+                        // SAFETY: `simd` says that the processor has AVX2 and FMA; b has n > 32 elements
+                        unsafe { super::kernel::dots(grm, lo + c * per, n, b, chunk) };
+                        return;
+                    }
                     let k_max = ((1usize << 16) / n.max(1)).clamp(1, 64);
                     let mut rows = vec![0.0f32; k_max * n];
                     let (m0, len) = (lo + c * per, chunk.len());
@@ -148,6 +179,12 @@ impl<'a> FullGrm<'a> {
                             let sv = grm.std_values(m);
                             let lut = [val * sv[0], val * sv[1], val * sv[2], val * 0.0f32];
                             let r = &data[m * w..(m + 1) * w];
+                            #[cfg(target_arch = "x86_64")]
+                            if simd {
+                                // SAFETY: the processor has AVX2; r holds the samples of this piece
+                                unsafe { super::kernel::add_terms(r, lut, o) };
+                                continue;
+                            }
                             // the terms of two samples at a time, by the four bits that hold their genotypes
                             let mut pair = [[0.0f32; 2]; 16];
                             for (v, p) in pair.iter_mut().enumerate() { *p = [lut[v & 3], lut[v >> 2]]; }
@@ -162,7 +199,7 @@ impl<'a> FullGrm<'a> {
                 });
             }
         });
-        drop(slots);
+        let _ = slots;
         out
     }
 
