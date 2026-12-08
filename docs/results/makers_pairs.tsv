@@ -1,0 +1,23 @@
+data	program	copies (1)	first degree (0.5)	second degree (0.25)	first cousins (0.125)	reported pairs outside the pedigree
+h10000	in the pedigree	10	2250	1500	250	0
+h10000	saige_fast, cut-off 0.125	10	2250	1500	38	0
+h10000	saige_fast, cut-off 0.05	10	2250	1500	250	0
+h10000	GCTA, sparse 0.05	10	2250	1500	250	0
+h10000	KING --kinship, third degree and closer	10	2250	1500	250	0
+h10000	PLINK 2 --make-king-table, 0.0442	10	2250	1500	250	0
+h20000	in the pedigree	20	4500	3000	500	0
+h20000	saige_fast, cut-off 0.125	20	4500	3000	105	0
+h20000	saige_fast, cut-off 0.05	20	4500	3000	499	0
+h20000	GCTA, sparse 0.05	20	4500	3000	500	0
+h20000	KING --kinship, third degree and closer	20	4500	3000	500	0
+h20000	PLINK 2 --make-king-table, 0.0442	20	4500	3000	500	0
+h50000	in the pedigree	50	11250	7500	1250	0
+h50000	saige_fast, cut-off 0.125	50	11250	7500	254	0
+h50000	saige_fast, cut-off 0.05	50	11250	7500	1250	0
+h50000	KING --kinship, third degree and closer	50	11250	7500	1250	0
+h50000	PLINK 2 --make-king-table, 0.0442	50	11250	7500	1250	0
+h100000	in the pedigree	100	22500	15000	2500	0
+h100000	saige_fast, cut-off 0.125	100	22500	15000	484	0
+h100000	saige_fast, cut-off 0.05	100	22500	15000	2498	0
+h100000	KING --kinship, third degree and closer	100	22500	15000	2500	0
+h100000	PLINK 2 --make-king-table, 0.0442	100	22500	15000	2500	0

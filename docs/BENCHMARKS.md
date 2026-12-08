@@ -38,7 +38,28 @@ One thread each, the cloud machine (Zen 3). The filesets: 200,000 pruned markers
 3,202 people and for each continental group, and chromosome 22 unpruned (189,728 markers).
 The files of all runs are identical to SAIGE's (VALIDATION.md).
 
-PUBLIC_TABLE
+| fileset | people | markers | entries of the matrix | SAIGE, CPU s | saige_fast, CPU s | ratio | SAIGE, memory | saige_fast, memory |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `kg_EUR` | 633 | 200,000 | 852 | 17.6 | 0.20 | 88 | 368 MB | 24 MB |
+| `kg_AFR` | 893 | 200,000 | 1,318 | 14.5 | 0.26 | 56 | 383 MB | 29 MB |
+| `kg_EAS` | 585 | 200,000 | 757 | 13.2 | 0.16 | 82 | 363 MB | 26 MB |
+| `kg_SAS` | 601 | 200,000 | 785 | 14.4 | 0.17 | 85 | 364 MB | 23 MB |
+| `kg_AMR` | 490 | 200,000 | 782 | 13.8 | 0.20 | 69 | 361 MB | 18 MB |
+| `kg_EUR_cut005` | 633 | 200,000 | 858 | 18.4 | 0.30 | 62 | 368 MB | 24 MB |
+| `kg_EUR_cut02` | 633 | 200,000 | 849 | 13.6 | 0.19 | 72 | 368 MB | 24 MB |
+| `kg_EUR_k1000` | 633 | 200,000 | 852 | 13.9 | 0.20 | 70 | 365 MB | 24 MB |
+| `kg_EUR_k5000` | 633 | 200,000 | 852 | 13.8 | 0.27 | 51 | 375 MB | 24 MB |
+| `kg_EUR_maf005` | 633 | 200,000 | 852 | 13.7 | 0.17 | 80 | 364 MB | 36 MB |
+| `kg_EUR_diag1` | 633 | 200,000 | 852 | 14.0 | 0.17 | 82 | 368 MB | 24 MB |
+| `kg_AFR_cut005` | 893 | 200,000 | 1,421 | 24.3 | 0.53 | 46 | 383 MB | 29 MB |
+| `kg_EAS_k500_maf01` | 585 | 200,000 | 761 | 13.3 | 0.11 | 121 | 356 MB | 32 MB |
+| `kg_chr22` | 3,202 | 189,728 | 474,397 | 885 | 18.8 | 47 | 541 MB | 76 MB |
+| `kg_chr22_cut005` | 3,202 | 189,728 | 1,045,410 | 1,940 | 40.6 | 48 | 583 MB | 97 MB |
+| `kg_all` | 3,202 | 200,000 | 218,026 | 491 | 11.0 | 45 | 549 MB | 72 MB |
+| `kg_all_cut005` | 3,202 | 200,000 | 727,736 | 1,235 | 19.6 | 63 | 564 MB | 89 MB |
+| **all 17 runs** | | | | **4,750** | **93** | **51** | | |
+
+The suffix of a name is the setting that differs from the defaults (`validation/public/runs.tsv`): the cut-off, the number of random markers, the frequency limit, the diagonal of ones. Wall time is close to CPU time in every run (one thread, local disk); it is in `docs/results/public.tsv`.
 
 In these filesets most of the time of both programs is the second stage, because the sample
 has few people and, where it spans several ancestries, very many pairs above the cut-off
@@ -160,12 +181,46 @@ threads (wall time in brackets). GCTA makes the full matrix of all pairs first
 (`--make-grm`), then thins it (`--make-bK-sparse 0.05`); KING is `--kinship --degree 3`;
 PLINK 2 is `--make-king-table --king-table-filter 0.0442`.
 
-MAKERS_TABLE
+| people | saige_fast, cut-off 0.125 | saige_fast, cut-off 0.05 | GCTA | KING | PLINK 2 |
+|---:|---:|---:|---:|---:|---:|
+| 10,000 | 5.9 s (0.7 s) | 24 s (2 s) | 569 s (78 s) | 296 s (20 s) | 208 s (14 s) |
+| 20,000 | 20 s (2 s) | 73 s (6 s) | 1,608 s (282 s) | 1,162 s (76 s) | 827 s (57 s) |
+| 50,000 | 120 s (9 s) | 370 s (29 s) | not run | 2.0 h (8 min) | 1.4 h (6 min) |
+| 100,000 | 462 s (32 s) | 1,352 s (103 s) | not run | 7.9 h (31 min) | 5.6 h (24 min) |
+
+GCTA's full matrix was not made beyond 20,000 people (its memory and time grow with the square of the people times the markers). Peak memory at 100,000 people: saige_fast 0.8 GB (2.2 GB with the cut-off of 0.05, which lets many more candidates through the first stage), KING 2.7 GB, PLINK 2 98 GB.
+
+Pairs found, of those the simulated pedigree holds:
+
+| people | program | duplicates | first degree | second degree | first cousins | pairs outside the pedigree |
+|---:|---|---:|---:|---:|---:|---:|
+| 10,000 | in the pedigree | 10 | 2,250 | 1,500 | 250 | 0 |
+| 10,000 | saige_fast, cut-off 0.125 | 10 | 2,250 | 1,500 | 38 | 0 |
+| 10,000 | saige_fast, cut-off 0.05 | 10 | 2,250 | 1,500 | 250 | 0 |
+| 10,000 | GCTA, sparse 0.05 | 10 | 2,250 | 1,500 | 250 | 0 |
+| 10,000 | KING --kinship, third degree and closer | 10 | 2,250 | 1,500 | 250 | 0 |
+| 10,000 | PLINK 2 --make-king-table, 0.0442 | 10 | 2,250 | 1,500 | 250 | 0 |
+| 20,000 | in the pedigree | 20 | 4,500 | 3,000 | 500 | 0 |
+| 20,000 | saige_fast, cut-off 0.125 | 20 | 4,500 | 3,000 | 105 | 0 |
+| 20,000 | saige_fast, cut-off 0.05 | 20 | 4,500 | 3,000 | 499 | 0 |
+| 20,000 | GCTA, sparse 0.05 | 20 | 4,500 | 3,000 | 500 | 0 |
+| 20,000 | KING --kinship, third degree and closer | 20 | 4,500 | 3,000 | 500 | 0 |
+| 20,000 | PLINK 2 --make-king-table, 0.0442 | 20 | 4,500 | 3,000 | 500 | 0 |
+| 50,000 | in the pedigree | 50 | 11,250 | 7,500 | 1,250 | 0 |
+| 50,000 | saige_fast, cut-off 0.125 | 50 | 11,250 | 7,500 | 254 | 0 |
+| 50,000 | saige_fast, cut-off 0.05 | 50 | 11,250 | 7,500 | 1,250 | 0 |
+| 50,000 | KING --kinship, third degree and closer | 50 | 11,250 | 7,500 | 1,250 | 0 |
+| 50,000 | PLINK 2 --make-king-table, 0.0442 | 50 | 11,250 | 7,500 | 1,250 | 0 |
+| 100,000 | in the pedigree | 100 | 22,500 | 15,000 | 2,500 | 0 |
+| 100,000 | saige_fast, cut-off 0.125 | 100 | 22,500 | 15,000 | 484 | 0 |
+| 100,000 | saige_fast, cut-off 0.05 | 100 | 22,500 | 15,000 | 2,498 | 0 |
+| 100,000 | KING --kinship, third degree and closer | 100 | 22,500 | 15,000 | 2,500 | 0 |
+| 100,000 | PLINK 2 --make-king-table, 0.0442 | 100 | 22,500 | 15,000 | 2,500 | 0 |
 
 All five ways find every duplicate, every pair of the first and second degree, and no pair
 outside the pedigree, at every size. First cousins have an expected value of 0.125, which is
 SAIGE's default cut-off: with it saige_fast (like SAIGE) keeps about a fifth of them; with
-0.05, the cut-off of GCTA and GRAB, all of them (all but one of 500 at 20,000 people).
+0.05, the cut-off of GCTA and GRAB, all but one or two of them.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="img/makers-dark.svg">
@@ -181,9 +236,44 @@ every marker. That is SAIGE's idea, not this port's.
 The cloud machine (Zen 3), 16 threads. `kg_all`: all 3,202 people (26 populations), 200,000
 pruned markers; `kg_EUR`: the 633 Europeans. KING's IBD segments and FastSparseGRM (which
 runs KING's segments, estimates ancestry, and adjusts for it) got markers as dense as an
-array's for the segments, as FastSparseGRM's documentation asks.
+array's for the segments, as FastSparseGRM's documentation asks. On the Europeans alone
+FastSparseGRM stopped in its principal components, as its documentation says it does when a
+marker does not vary among the unrelated people (the markers were chosen for the whole
+panel); it is reported for the whole panel.
 
-PUBLIC_MAKERS_TABLE
+| data | program | what | CPU, s | wall, s | memory |
+|---|---|---|---:|---:|---:|
+| `kg_EUR` | saige_fast | cut-off 0.125 | 0.6 | 0.1 | 24 MB |
+| `kg_EUR` | saige_fast | cut-off 0.05 | 1.0 | 0.2 | 27 MB |
+| `kg_EUR` | GCTA | full matrix (--make-grm) | 28.0 | 2.1 | 219 MB |
+| `kg_EUR` | GCTA | sparse from full (--make-bK-sparse 0.05) | 0.0 | 0.0 | 126 MB |
+| `kg_EUR` | KING | --kinship --degree 3 | 7.8 | 0.8 | 56 MB |
+| `kg_EUR` | KING | --ibdseg --degree 4, dense markers | 31.1 | 3.6 | 387 MB |
+| `kg_EUR` | PLINK 2 | --make-king-table, filter 0.0442 | 3.2 | 0.3 | 113 MB |
+| `kg_all` | saige_fast | cut-off 0.125 | 11.4 | 1.6 | 76 MB |
+| `kg_all` | saige_fast | cut-off 0.05 | 27.8 | 3.3 | 94 MB |
+| `kg_all` | GCTA | full matrix (--make-grm) | 197.9 | 13.0 | 331 MB |
+| `kg_all` | GCTA | sparse from full (--make-bK-sparse 0.05) | 3.6 | 3.6 | 175 MB |
+| `kg_all` | KING | --kinship --degree 3 | 121.3 | 12.5 | 420 MB |
+| `kg_all` | KING | --ibdseg --degree 4, dense markers | 403.6 | 34.4 | 844 MB |
+| `kg_all` | PLINK 2 | --make-king-table, filter 0.0442 | 36.6 | 2.5 | 289 MB |
+| `kg_all` | FastSparseGRM | whole pipeline (runPipeline_wrapper.R) | 1,050.6 | 101.4 | 2546 MB |
+
+| data | program | pairs reported | parent and child pairs of the sample table found | pairs of one population | pairs of two populations |
+|---|---|---:|---:|---:|---:|
+| `kg_EUR` | saige_fast (SAIGE's matrix), cut-off 0.125 | 219 | 214 of 214 | 219 | 0 |
+| `kg_EUR` | saige_fast (SAIGE's matrix), cut-off 0.05 | 225 | 214 of 214 | 225 | 0 |
+| `kg_EUR` | GCTA, sparse 0.05 | 224 | 214 of 214 | 224 | 0 |
+| `kg_EUR` | KING --kinship, third degree and closer | 222 | 214 of 214 | 222 | 0 |
+| `kg_EUR` | KING --ibdseg, fourth degree and closer | 265 | 214 of 214 | 265 | 0 |
+| `kg_EUR` | PLINK 2 --make-king-table, 0.0442 | 221 | 214 of 214 | 221 | 0 |
+| `kg_all` | saige_fast (SAIGE's matrix), cut-off 0.125 | 214,825 | 1,206 of 1,206 | 47,691 | 167,134 |
+| `kg_all` | saige_fast (SAIGE's matrix), cut-off 0.05 | 724,535 | 1,206 of 1,206 | 141,607 | 582,928 |
+| `kg_all` | GCTA, sparse 0.05 | 842,411 | 1,206 of 1,206 | 165,242 | 677,169 |
+| `kg_all` | KING --kinship, third degree and closer | 1,336 | 1,206 of 1,206 | 1,332 | 4 |
+| `kg_all` | KING --ibdseg, fourth degree and closer | 5,794 | 1,206 of 1,206 | 5,121 | 673 |
+| `kg_all` | PLINK 2 --make-king-table, 0.0442 | 1,328 | 1,206 of 1,206 | 1,326 | 2 |
+| `kg_all` | FastSparseGRM (adjusted for ancestry) | 7,937 | 1,206 of 1,206 | 7,935 | 2 |
 
 **Where the others are better.** In one continental group all programs agree to within a
 few pairs. In the whole panel SAIGE's matrix (and GCTA's) holds 200,000 to 800,000 pairs,

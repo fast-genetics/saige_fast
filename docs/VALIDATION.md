@@ -69,7 +69,7 @@ the simulated cohorts.
 
 | What is compared with SAIGE 1.5.1 | How much | Different |
 |---|---:|---:|
-| The matrix and the sample IDs, 17 runs on 7 filesets (490 to 3,202 people; 757 to 1,045,410 entries) | 34 files | **PUBLIC_DIFFERENT** |
+| The matrix and the sample IDs, 17 runs on 7 filesets (490 to 3,202 people; 757 to 1,045,410 entries) | 34 files | **0** |
 
 ## 3. Simulated cohorts
 

@@ -1,6 +1,6 @@
 <h1 align="center">saige_fast</h1>
 
-<p align="center"><b>The sparse genetic relationship matrix of SAIGE, from a PLINK fileset.<br>SAIGE's file, byte for byte, at 7 to PUB_RATIO× less CPU time: 400,000 people in under five minutes.</b></p>
+<p align="center"><b>The sparse genetic relationship matrix of SAIGE, from a PLINK fileset.<br>SAIGE's file, byte for byte, at 7 to 51× less CPU time: 400,000 people in under five minutes.</b></p>
 
 <p align="center">
   <a href="https://github.com/fast-genetics/saige_fast/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/fast-genetics/saige_fast?color=2a78d6"></a>
@@ -9,7 +9,7 @@
   <a href="docs/VALIDATION.md"><img alt="validated" src="https://img.shields.io/badge/validated-281%20runs%20identical-1baf7a"></a>
 </p>
 
-| PUB_RATIO× | 0 of 281 | 1 file |
+| 51× | 0 of 281 | 1 file |
 |:---:|:---:|:---:|
 | less CPU time than SAIGE over the 1000 Genomes campaign; 7× for a cohort of 50,000 and more | runs differ from SAIGE 1.5.1 held to one thread | no dependencies, Linux, macOS, Windows |
 

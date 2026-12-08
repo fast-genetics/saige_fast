@@ -1,0 +1,16 @@
+data	program	what	wall_s	cpu_s	peak_rss_mb
+kg_EUR	saige_fast	cut-off 0.125	0.1	0.6	24
+kg_EUR	saige_fast	cut-off 0.05	0.2	1.0	27
+kg_EUR	GCTA	full matrix (--make-grm)	2.1	28.0	219
+kg_EUR	GCTA	sparse from full (--make-bK-sparse 0.05)	0.0	0.0	126
+kg_EUR	KING	--kinship --degree 3	0.8	7.8	56
+kg_EUR	KING	--ibdseg --degree 4, dense markers	3.6	31.1	387
+kg_EUR	PLINK 2	--make-king-table, filter 0.0442	0.3	3.2	113
+kg_all	saige_fast	cut-off 0.125	1.6	11.4	76
+kg_all	saige_fast	cut-off 0.05	3.3	27.8	94
+kg_all	GCTA	full matrix (--make-grm)	13.0	197.9	331
+kg_all	GCTA	sparse from full (--make-bK-sparse 0.05)	3.6	3.6	175
+kg_all	KING	--kinship --degree 3	12.5	121.3	420
+kg_all	KING	--ibdseg --degree 4, dense markers	34.4	403.6	844
+kg_all	PLINK 2	--make-king-table, filter 0.0442	2.5	36.6	289
+kg_all	FastSparseGRM	whole pipeline (runPipeline_wrapper.R)	101.4	1050.6	2546

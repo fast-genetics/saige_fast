@@ -1,0 +1,35 @@
+data	program	threads	samples	markers	wall_s	user_s	sys_s	cpu_s	peak_rss_mb	entries	same_as_saige	cpu
+kg_EUR	SAIGE, one thread	1	633	200000	17.90	7.67	9.95	17.62	368	852	-	family 23 model 49
+kg_EUR	saige_fast	1	633	200000	0.17	0.16	0.04	0.2	24	852	yes	family 23 model 49
+kg_AFR	SAIGE, one thread	1	893	200000	14.36	8.39	6.11	14.5	383	1318	-	family 23 model 49
+kg_AFR	saige_fast	1	893	200000	0.23	0.26	0.00	0.26	29	1318	yes	family 23 model 49
+kg_EAS	SAIGE, one thread	1	585	200000	13.19	6.95	6.21	13.16	363	757	-	family 23 model 49
+kg_EAS	saige_fast	1	585	200000	0.14	0.10	0.06	0.16	26	757	yes	family 23 model 49
+kg_SAS	SAIGE, one thread	1	601	200000	14.22	7.88	6.51	14.39	364	785	-	family 23 model 49
+kg_SAS	saige_fast	1	601	200000	0.15	0.16	0.01	0.17	23	785	yes	family 23 model 49
+kg_AMR	SAIGE, one thread	1	490	200000	13.59	8.11	5.73	13.84	361	782	-	family 23 model 49
+kg_AMR	saige_fast	1	490	200000	0.18	0.20	0.00	0.2	18	782	yes	family 23 model 49
+kg_EUR_cut005	SAIGE, one thread	1	633	200000	17.42	11.78	6.67	18.45	368	858	-	family 23 model 49
+kg_EUR_cut005	saige_fast	1	633	200000	0.28	0.29	0.01	0.3	24	858	yes	family 23 model 49
+kg_EUR_cut02	SAIGE, one thread	1	633	200000	13.62	7.70	5.92	13.62	368	849	-	family 23 model 49
+kg_EUR_cut02	saige_fast	1	633	200000	0.17	0.15	0.04	0.19	24	849	yes	family 23 model 49
+kg_EUR_k1000	SAIGE, one thread	1	633	200000	13.32	7.69	6.22	13.91	365	852	-	family 23 model 49
+kg_EUR_k1000	saige_fast	1	633	200000	0.18	0.17	0.03	0.2	24	852	yes	family 23 model 49
+kg_EUR_k5000	SAIGE, one thread	1	633	200000	13.49	7.72	6.03	13.75	375	852	-	family 23 model 49
+kg_EUR_k5000	saige_fast	1	633	200000	0.25	0.24	0.03	0.27	24	852	yes	family 23 model 49
+kg_EUR_maf005	SAIGE, one thread	1	633	200000	13.43	6.90	6.78	13.68	364	852	-	family 23 model 49
+kg_EUR_maf005	saige_fast	1	633	200000	0.15	0.14	0.03	0.17	36	852	yes	family 23 model 49
+kg_EUR_diag1	SAIGE, one thread	1	633	200000	13.43	8.02	5.98	14	368	852	-	family 23 model 49
+kg_EUR_diag1	saige_fast	1	633	200000	0.17	0.14	0.03	0.17	24	852	yes	family 23 model 49
+kg_AFR_cut005	SAIGE, one thread	1	893	200000	24.50	18.01	6.33	24.34	383	1421	-	family 23 model 49
+kg_AFR_cut005	saige_fast	1	893	200000	0.51	0.47	0.06	0.53	29	1421	yes	family 23 model 49
+kg_EAS_k500_maf01	SAIGE, one thread	1	585	200000	12.93	7.14	6.19	13.33	356	761	-	family 23 model 49
+kg_EAS_k500_maf01	saige_fast	1	585	200000	0.10	0.09	0.02	0.11	32	761	yes	family 23 model 49
+kg_chr22	SAIGE, one thread	1	3202	189728	902.35	878.76	6.62	885.38	541	474397	-	family 23 model 49
+kg_chr22	saige_fast	1	3202	189728	19.10	18.43	0.41	18.84	76	474397	yes	family 23 model 49
+kg_chr22_cut005	SAIGE, one thread	1	3202	189728	1981.24	1935.27	5.04	1940.31	583	1045410	-	family 23 model 49
+kg_chr22_cut005	saige_fast	1	3202	189728	41.35	40.35	0.26	40.61	97	1045410	yes	family 23 model 49
+kg_all	SAIGE, one thread	1	3202	200000	500.94	486.84	4.21	491.05	549	218026	-	family 23 model 49
+kg_all	saige_fast	1	3202	200000	11.07	10.85	0.13	10.98	72	218026	yes	family 23 model 49
+kg_all_cut005	SAIGE, one thread	1	3202	200000	1252.51	1231.32	3.48	1234.8	564	727736	-	family 25 model 1
+kg_all_cut005	saige_fast	1	3202	200000	19.88	19.54	0.11	19.65	89	727736	yes	family 25 model 1
