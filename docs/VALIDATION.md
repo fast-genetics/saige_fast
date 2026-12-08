@@ -73,7 +73,7 @@ the simulated cohorts.
 
 ## 3. Simulated cohorts
 
-`validation/synthetic/simulate.py` (from popkin_fast): one population, a fifth of the people
+`validation/synthetic/simulate.py` (the reference script of the `port-tool` skill): one population, a fifth of the people
 in families of eight over three generations, 0.1% duplicates, 100,000 common markers, 0.5%
 missing genotypes, from a seed. Synthetic data support claims about time and memory; the
 comparisons below are a by-product, and are reported because they cover sizes the public

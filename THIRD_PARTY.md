@@ -100,5 +100,7 @@ have them, and the files were checked by running the programs
 
 `validation/` runs, and does not contain, SAIGE, GCTA 1.95.4, KING 2.3.2, PLINK 2, and the R
 packages GMMAT, STAAR, GRAB, GENESIS and FastSparseGRM (recipes in `container/original/`).
-`validation/synthetic/simulate.py` and `validation/public/merge_chr.py` come from
+`validation/synthetic/simulate.py` is the reference script of the organisation's
+[`port-tool` skill](https://github.com/fast-genetics/skills/blob/main/plugins/fast-genetics/skills/port-tool/references/simulate.py)
+(first written for popkin_fast), and `validation/public/merge_chr.py` comes from
 [popkin_fast](https://github.com/fast-genetics/popkin_fast) of this organisation.
