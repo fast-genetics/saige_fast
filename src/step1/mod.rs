@@ -63,6 +63,8 @@ pub struct Opts {
     pub include_nonauto_vr: bool,
     pub include_file: String,
     pub covariate_offset: bool,
+    /// `.Random.seed` of the R session that calls (r/saige_fast.R); without it `set.seed(1)`, as SAIGE's script does
+    pub seed_state: Option<Vec<i32>>,
 }
 
 impl Default for Opts {
@@ -76,7 +78,7 @@ impl Default for Opts {
             sparse_grm_file: String::new(), sparse_grm_ids: String::new(), cate_vr: false, relatedness_cutoff: 0.0,
             cate_min_mac: vec![10.0, 20.5], cate_max_mac: vec![20.5], covariate_transform: true, diag_one: false,
             use_sparse_grm_null: false, use_pcg_sparse: false, use_sparse_grm_vr: false, min_maf_grm: 0.01, max_missing_grm: 0.15,
-            min_covariate_count: -1.0, include_nonauto_vr: false, include_file: String::new(), covariate_offset: true,
+            min_covariate_count: -1.0, include_nonauto_vr: false, include_file: String::new(), covariate_offset: true, seed_state: None,
         }
     }
 }
@@ -103,6 +105,8 @@ pub struct Run {
     pub score: model::ScoreNull,
     /// The lines of the variance ratio file, when the ratios were estimated.
     pub var_ratio: Option<Vec<varratio::VrLine>>,
+    /// R's random number generator as the whole step leaves it.
+    pub rng_final: Rng,
     pub log: Vec<String>,
 }
 
@@ -159,7 +163,7 @@ pub fn fit_full(o: &Opts, hook: &mut dyn Hook) -> Result<Run, String> {
     let po = prep::PrepOpts { binary, inv_normalize: o.inv_normalize, covariate_transform: o.covariate_transform, covariate_offset: o.covariate_offset, min_covariate_count: o.min_covariate_count };
     let pr = prep::prepare(&mut fr, &po, &o.pheno_col, &mut log)?;
     // step1_fitNULLGLMM.R: set.seed(1)
-    let mut rng = Rng::set_seed(1);
+    let mut rng = match &o.seed_state { Some(v) => Rng::from_random_seed(v)?, None => Rng::set_seed(1) };
     let (min_mac_vr, max_mac_vr) = if o.cate_vr {
         (o.cate_min_mac.iter().cloned().fold(f64::INFINITY, f64::min) as f32, o.cate_max_mac.iter().cloned().fold(f64::NEG_INFINITY, f64::max) as f32)
     } else { (20.0, -1.0) };
@@ -207,12 +211,13 @@ pub fn fit_full(o: &Opts, hook: &mut dyn Hook) -> Result<Run, String> {
     } else { None };
     let x_score = pr.xorig.as_ref().unwrap_or(&pr.x);
     let score = model::score_null(&fitted.mu, &model::mu2_of(binary, &fitted.mu, fitted.tau), &pr.y, x_score)?;
+    // the generator after the fit: where the last trace estimate left it, or untouched since the markers were drawn
+    let mut rng = fitted.rng.clone().unwrap_or(rng);
     let var_ratio = if !o.skip_variance_ratio {
         log.push("Start estimating variance ratios".to_string());
-        let mut rng = fitted.rng.clone().ok_or("the fit made no trace estimate")?;
         let vo = varratio::VrOpts { num_markers: o.num_markers_vr, ratio_cv_cutoff: o.ratio_cv_cutoff, cate: o.cate_vr, cate_min_mac: o.cate_min_mac.clone(), cate_max_mac: o.cate_max_mac.clone(), include_nonauto: o.include_nonauto_vr };
         Some(varratio::variance_ratios(&mut s, &g.vr, pr.family, binary, &pr.y, x_score, &score.xv, &score.xxvx_inv, &fitted.eta, &fitted.mu, fitted.tau, &chr_all, &mut rng, &vo, hook, &mut log)?)
     } else { None };
     drop(s);
-    Ok(Run { frame: fr, prep: pr, geno: Some(g), fitted, loco: loco_fits, score, var_ratio, log })
+    Ok(Run { frame: fr, prep: pr, geno: Some(g), fitted, loco: loco_fits, score, var_ratio, rng_final: rng, log })
 }

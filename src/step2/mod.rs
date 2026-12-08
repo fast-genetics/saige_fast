@@ -221,7 +221,7 @@ pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
         ids_file: take("idstoIncludeFile").unwrap_or_default(),
         ranges_file: take("rangestoIncludeFile").unwrap_or_default(),
         threads: num(take("nThreads"), "nThreads", 1.0)?.max(1.0) as usize,
-        cate_min: list(take("cateVarRatioMinMACVecExclude"), "cateVarRatioMinMACVecExclude", vec![10.0, 20.5])?,
+        cate_min: list(take("cateVarRatioMinMACVecExclude"), "cateVarRatioMinMACVecExclude", vec![10.5, 20.5])?,
         cate_max: list(take("cateVarRatioMaxMACVecInclude"), "cateVarRatioMaxMACVecInclude", vec![20.5])?,
     };
     if let Some(k) = a.keys().next() { return Err(format!("unknown option: --{k}")); }

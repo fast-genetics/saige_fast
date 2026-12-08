@@ -84,6 +84,11 @@ pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
     o.include_nonauto_vr = flag(take("includeNonautoMarkersforVarRatio"), "includeNonautoMarkersforVarRatio", false)?;
     o.covariate_offset = flag(take("isCovariateOffset"), "isCovariateOffset", true)?;
     if let Some(v) = take("SampleIDIncludeFile") { o.include_file = v; }
+    // `.Random.seed` of an R session, one number per line: what r/saige_fast.R passes
+    if let Some(f) = take("randomSeedFile") {
+        let text = std::fs::read_to_string(&f).map_err(|e| format!("cannot read {f}: {e}"))?;
+        o.seed_state = Some(text.split_whitespace().map(|t| t.parse::<i32>().map_err(|_| format!("{f}: not a whole number: {t}"))).collect::<Result<_, _>>()?);
+    }
     // accepted and without effect on the result
     for k in ["memoryChunk", "SPAcutoff"] { let _ = take(k); }
     // not ported: refused when they ask for something else than the default
@@ -101,7 +106,9 @@ pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
 }
 
 /// Step 1: fits the model and writes SAIGE's two files.
-pub fn run(a: HashMap<String, String>) -> Result<(), String> {
+pub fn run(mut a: HashMap<String, String>) -> Result<(), String> {
+    // where to leave the state of R's generator for the R session that calls
+    let seed_out = a.remove("randomSeedOut");
     let o = parse(a)?;
     let model_out = format!("{}.rda", o.output_prefix);
     let vr_prefix = if o.output_prefix_vr.is_empty() { o.output_prefix.clone() } else { o.output_prefix_vr.clone() };
@@ -117,6 +124,10 @@ pub fn run(a: HashMap<String, String>) -> Result<(), String> {
     eprintln!("saige_fast {}: {} samples, variance components {} {}, {}converged, {:.1} s", env!("CARGO_PKG_VERSION"), run.prep.y.len(),
               run.fitted.tau[0], run.fitted.tau[1], if run.fitted.converged { "" } else { "NOT " }, t.elapsed().as_secs_f64());
     eprintln!("Wrote {model_out}");
+    if let Some(f) = seed_out {
+        let text: String = run.rng_final.random_seed().iter().map(|v| format!("{v}\n")).collect();
+        std::fs::write(&f, text).map_err(|e| format!("cannot write {f}: {e}"))?;
+    }
     if let Some(lines) = &run.var_ratio {
         std::fs::write(&vr_out, varratio::file_text(lines)).map_err(|e| format!("cannot write {vr_out}: {e}"))?;
         eprintln!("Wrote {vr_out}");
