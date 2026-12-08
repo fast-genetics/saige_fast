@@ -1,0 +1,6 @@
+saige_fast: 6319cddd3129
+h5000: 30 of 30 runs of SAIGE gave the file of saige_fast, 0 another one
+saige_fast: d6e865a7546c
+h20000: 10 of 10 runs of SAIGE gave the file of saige_fast, 0 another one
+saige_fast: 937a59b45bda
+h2000: 30 of 30 runs of SAIGE gave the file of saige_fast, 0 another one

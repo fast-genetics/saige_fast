@@ -1,0 +1,28 @@
+program	check	value
+saige_fast	sparse matrix, cut-off 0.05	22.1 s CPU, 3.5 s wall, 102 MB
+saige_fast	entries of the matrix	14010
+GCTA	its full matrix (--make-grm)	608.5 s CPU, 123.3 s wall, 1193 MB
+GCTA	its sparse matrix (--make-bK-sparse 0.05)	0.2 s CPU, 0.2 s wall, 317 MB
+GCTA	entries of its sparse matrix	14010
+GCTA fastGWA	runs with the matrix of saige_fast (quant)	6.1 s CPU, 6.0 s wall, 264 MB
+GCTA fastGWA	runs with GCTA's own matrix (quant)	5.1 s CPU, 5.0 s wall, 264 MB
+R	read_sparse_grm(): class and size	dsCMatrix 10000 samples, 14010 stored values	
+R	same numbers as Matrix::readMM() of the file	FALSE	
+export gcta	the files hold the matrix exactly	TRUE	
+export grab	the file holds the matrix exactly	TRUE	
+GCTA	related pairs: in both / only saige_fast / only GCTA	4010 / 0 / 0	
+GCTA	pairs in both: largest difference, correlation	0.00909223, 0.999999	
+GCTA	pairs in one only: range of their values	none	
+GCTA	diagonal: largest difference, correlation	0.00302458, 0.999385	
+GCTA fastGWA	markers tested; correlation of BETA and of -log10 P between the two matrices	20000, 1, 1	
+GCTA fastGWA	largest difference of -log10 P	0.00837057	
+GMMAT glmmkin	fits with the matrix of saige_fast (quantitative)	5.9 s CPU, 1.0 s wall	
+GMMAT glmmkin	variance components (residual, genetic): saige_fast | GCTA matrix	0.486899, 0.512909 | 0.490099, 0.508488	
+GMMAT glmmkin	binary trait, genetic variance: saige_fast | GCTA matrix	0.215521 | 0.215878 ( 17.4 s CPU, 2.3 s wall )	
+GMMAT glmm.score	markers; correlation of -log10 P between the two matrices; largest difference	20000, 1, 0.00051951	
+GMMAT vs fastGWA	correlation of -log10 P (both with the matrix of saige_fast)	0.99999	
+STAAR fit_null_glmmkin	fits with the matrix of saige_fast (sparse)	8.0 s CPU, 2.9 s wall	
+STAAR fit_null_glmmkin	variance components equal GMMAT's	TRUE	
+STAAR	the set test runs on the null model	a set of 40 markers: STAAR-O p = 0.170542	
+GRAB POLMM	null model fits with the file of saige_fast	48.0 s CPU, 6.2 s wall	
+GRAB POLMM	markers; correlation of -log10 P between the two matrices; largest difference	20000, 0.999998, 0.0117503	

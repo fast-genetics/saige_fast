@@ -1,0 +1,18 @@
+# fileset	suffix	options of createSparseGRM (both programs)
+kg_EUR		
+kg_AFR		
+kg_EAS		
+kg_SAS		
+kg_AMR		
+kg_EUR	_cut005	--relatednessCutoff=0.05
+kg_EUR	_cut02	--relatednessCutoff=0.2
+kg_EUR	_k1000	--numRandomMarkerforSparseKin=1000
+kg_EUR	_k5000	--numRandomMarkerforSparseKin=5000
+kg_EUR	_maf005	--minMAFforGRM=0.05
+kg_EUR	_diag1	--isDiagofKinSetAsOne=TRUE
+kg_AFR	_cut005	--relatednessCutoff=0.05
+kg_EAS	_k500_maf01	--numRandomMarkerforSparseKin=500 --minMAFforGRM=0.1
+kg_chr22		
+kg_chr22	_cut005	--relatednessCutoff=0.05
+kg_all		
+kg_all	_cut005	--relatednessCutoff=0.05

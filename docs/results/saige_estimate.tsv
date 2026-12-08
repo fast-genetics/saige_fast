@@ -1,0 +1,2 @@
+samples	cpu_s	basis
+400000	32000	0.40 microseconds per pair (SAIGE with one thread at 100,000 people, two jobs) times 8.0e10 pairs

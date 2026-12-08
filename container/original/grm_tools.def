@@ -1,0 +1,63 @@
+# Apptainer / Singularity image of the other programs saige_fast is checked and measured
+# against: the ones that read a sparse genetic relationship matrix (GCTA fastGWA, GRAB,
+# GMMAT, STAAR) and the ones that make one (GCTA, KING, PLINK 2, FastSparseGRM).
+# SAIGE itself is in saige_original.def.
+#   apptainer build grm_tools.sif container/original/grm_tools.def     (from the repository root, no root needed)
+# Every program is a fixed version: R 4.4.3 with the CRAN packages of 30 November 2026 and
+# Bioconductor 3.20, GCTA 1.95.4, KING 2.3.2, PLINK 2.0.0a.7.8, STAAR and FastSparseGRM at
+# fixed commits.
+Bootstrap: docker
+From: rocker/r-ver@sha256:aa952afb35853aaf5c67bd224aa969caf6ad49395d69cf19a586f1554ed3bd05
+
+%environment
+    export LC_ALL=C.UTF-8
+    export R_LIBS_USER=/nonexistent
+    export PATH=/opt/tools/bin:$PATH
+
+%post
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update && apt-get install -y --no-install-recommends ca-certificates curl unzip bzip2 git cmake \
+        libcurl4-openssl-dev libssl-dev libxml2-dev zlib1g-dev libbz2-dev liblzma-dev libzstd-dev libpng-dev \
+        libhdf5-dev libnetcdf-dev libgsl-dev libfontconfig1-dev libfreetype6-dev libglpk-dev libgmp-dev libgomp1 time \
+        && apt-get clean && rm -rf /var/lib/apt/lists/*
+    # GCTA 1.95.4: the released executable, an AppImage, unpacked once
+    cd /tmp
+    curl -sSL -o gcta.zip https://yanglab.westlake.edu.cn/software/gcta/bin/gcta-1.95.4-linux-x86_64.zip
+    echo "336f7cf98a3b588d52ba6ae670a54341e7005645242f0531e97a3deff02eec33  gcta.zip" | sha256sum -c -
+    unzip -q gcta.zip
+    chmod +x gcta-1.95.4-linux-x86_64/gcta64
+    ./gcta-1.95.4-linux-x86_64/gcta64 --appimage-extract > /dev/null
+    mv squashfs-root /opt/gcta
+    chmod -R a+rX /opt/gcta
+    ln -s /opt/gcta/usr/bin/gcta64 /usr/local/bin/gcta64
+    rm -rf /tmp/gcta.zip /tmp/gcta-1.95.4-linux-x86_64 /tmp/__MACOSX
+    # KING 2.3.2 and PLINK 2.0.0a.7.8 from bioconda, by exact build
+    curl -sSL https://micro.mamba.pm/api/micromamba/linux-64/2.0.5 | tar -xj -C /usr/local bin/micromamba
+    micromamba create -y -q -p /opt/tools -c conda-forge -c bioconda "king=2.3.2=h3be2455_0" "plink2=2.0.0a.7.8=hea6131b_0"
+    micromamba clean -a -y -q
+    # R packages: CRAN as of 30 November 2026 (binaries for Ubuntu 24.04), Bioconductor 3.20
+    cat > /tmp/install.R <<'EOF'
+options(repos = c(CRAN = "https://packagemanager.posit.co/cran/__linux__/noble/2026-11-30"), Ncpus = 8, warn = 2,
+        HTTPUserAgent = sprintf("R/%s R (%s)", getRversion(), paste(getRversion(), R.version["platform"], R.version["arch"], R.version["os"])))
+install.packages(c("remotes", "BiocManager", "Matrix", "data.table", "Rcpp", "RcppArmadillo", "RcppParallel", "optparse", "GMMAT", "SKAT", "GRAB", "bigmemory", "RSpectra", "igraph", "doMC", "foreach"))
+BiocManager::install(version = "3.20", ask = FALSE, update = FALSE)
+BiocManager::install(c("gdsfmt", "SeqArray", "SeqVarTools", "GENESIS", "SNPRelate"), ask = FALSE, update = FALSE)
+remotes::install_github("li-lab-genetics/STAAR@38845b5cdf2ab2619d2669c53724879d9ecba66a", upgrade = "never")
+remotes::install_github("rounakdey/FastSparseGRM@ad3ead1e15dd4e196944ac6414df49b9fbe326d6", upgrade = "never")
+for (p in c("GMMAT", "SKAT", "GRAB", "STAAR", "FastSparseGRM", "GENESIS", "Matrix")) cat(p, as.character(packageVersion(p)), "\n")
+EOF
+    Rscript /tmp/install.R
+    git clone -q https://github.com/rounakdey/FastSparseGRM /opt/FastSparseGRM
+    git -C /opt/FastSparseGRM checkout -q ad3ead1e15dd4e196944ac6414df49b9fbe326d6
+    rm -rf /tmp/install.R /tmp/downloaded_packages
+
+%test
+    gcta64 | grep -q "version v1.95.4 Linux"
+    /opt/tools/bin/king | grep -q "KING 2.3.2"
+    /opt/tools/bin/plink2 --version | grep -q "v2.0.0-a.7.8"
+    Rscript -e 'for (p in c("GMMAT", "SKAT", "GRAB", "STAAR", "FastSparseGRM", "GENESIS")) library(p, character.only = TRUE)'
+
+%help
+    The programs that read or make a sparse genetic relationship matrix, for the checks and
+    measurements of saige_fast: GCTA 1.95.4, KING 2.3.2, PLINK 2.0.0a.7.8, and R 4.4.3 with
+    GRAB, GMMAT, SKAT, STAAR, GENESIS and FastSparseGRM.

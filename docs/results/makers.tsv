@@ -1,0 +1,21 @@
+data	program	what	wall_s	cpu_s	peak_rss_mb	samples
+h10000	saige_fast	cut-off 0.125	0.7	5.9	91	10000
+h10000	saige_fast	cut-off 0.05	2.1	24.1	106	10000
+h10000	GCTA	full matrix (--make-grm)	78.0	568.6	1208	10000
+h10000	GCTA	sparse from full (--make-bK-sparse 0.05)	0.2	0.2	317	10000
+h10000	KING	--kinship --degree 3	19.8	296.4	277	10000
+h10000	PLINK 2	--make-king-table, filter 0.0442	14.4	208.4	1278	10000
+h20000	saige_fast	cut-off 0.125	1.7	19.7	178	20000
+h20000	saige_fast	cut-off 0.05	6.1	73.4	201	20000
+h20000	GCTA	full matrix (--make-grm)	281.8	1607.1	4108	20000
+h20000	GCTA	sparse from full (--make-bK-sparse 0.05)	0.5	0.5	318	20000
+h20000	KING	--kinship --degree 3	76.2	1162.1	543	20000
+h20000	PLINK 2	--make-king-table, filter 0.0442	57.1	827.1	4387	20000
+h50000	saige_fast	cut-off 0.125	8.8	120.1	422	50000
+h50000	saige_fast	cut-off 0.05	28.7	370.2	640	50000
+h50000	KING	--kinship --degree 3	464.3	7211.1	1341	50000
+h50000	PLINK 2	--make-king-table, filter 0.0442	356.2	5155.7	25161	50000
+h100000	saige_fast	cut-off 0.125	31.6	461.6	808	100000
+h100000	saige_fast	cut-off 0.05	102.6	1351.7	2180	100000
+h100000	KING	--kinship --degree 3	1836.8	28456.4	2670	100000
+h100000	PLINK 2	--make-king-table, filter 0.0442	1423.6	20297.6	97935	100000

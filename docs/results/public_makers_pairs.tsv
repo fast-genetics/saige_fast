@@ -1,0 +1,14 @@
+data	program	pairs reported	parent and child pairs found	of	pairs of one population	pairs of two populations
+kg_EUR	saige_fast (SAIGE's matrix), cut-off 0.125	219	214	214	219	0
+kg_EUR	saige_fast (SAIGE's matrix), cut-off 0.05	225	214	214	225	0
+kg_EUR	GCTA, sparse 0.05	224	214	214	224	0
+kg_EUR	KING --kinship, third degree and closer, king.kin	222	214	214	222	0
+kg_EUR	KING --ibdseg, fourth degree and closer	265	214	214	265	0
+kg_EUR	PLINK 2 --make-king-table, 0.0442	221	214	214	221	0
+kg_all	saige_fast (SAIGE's matrix), cut-off 0.125	214825	1206	1206	47691	167134
+kg_all	saige_fast (SAIGE's matrix), cut-off 0.05	724535	1206	1206	141607	582928
+kg_all	GCTA, sparse 0.05	842411	1206	1206	165242	677169
+kg_all	KING --kinship, third degree and closer, king.kin	1336	1206	1206	1332	4
+kg_all	KING --ibdseg, fourth degree and closer	5794	1206	1206	5121	673
+kg_all	PLINK 2 --make-king-table, 0.0442	1328	1206	1206	1326	2
+kg_all	FastSparseGRM (adjusted for ancestry)	7937	1206	1206	7935	2

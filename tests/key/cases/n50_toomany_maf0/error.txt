@@ -1,0 +1,3 @@
+Error in createSparseGRM(bedFile = bedFile, bimFile = bimFile, famFile = famFile,  : 
+  ERROR! not enough genetic markers with MAF > 0 to detect which samples are related
+Try include at least 5000 genetic markers with MAF > 0 in the plink file

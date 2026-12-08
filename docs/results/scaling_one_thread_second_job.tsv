@@ -1,0 +1,9 @@
+data	program	threads	samples	markers	wall_s	user_s	sys_s	cpu_s	peak_rss_mb	entries	same_as_saige	cpu
+h10000	SAIGE, one thread	1	10000	100000	51.80	47.24	3.77	51.01	676	13798	-	family 25 model 1
+h10000	saige_fast	1	10000	100000	4.81	4.65	0.18	4.83	90	13798	yes	family 25 model 1
+h20000	SAIGE, one thread	1	20000	100000	118.85	113.24	3.74	116.98	990	27625	-	family 25 model 1
+h20000	saige_fast	1	20000	100000	18.22	17.84	0.27	18.11	177	27625	yes	family 25 model 1
+h50000	SAIGE, one thread	1	50000	100000	577.12	561.92	5.45	567.37	1936	69054	-	family 25 model 1
+h50000	saige_fast	1	50000	100000	107.81	105.45	1.12	106.57	421	69054	yes	family 25 model 1
+h100000	SAIGE, one thread	1	100000	100000	2079.06	2035.43	6.53	2041.96	3512	138084	-	family 25 model 1
+h100000	saige_fast	1	100000	100000	424.12	415.10	2.95	418.05	807	138084	yes	family 25 model 1

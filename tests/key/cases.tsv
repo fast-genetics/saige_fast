@@ -1,0 +1,67 @@
+# case	set	threads	options of createSparseGRM.R (besides the files, the output prefix and the threads)
+n2_default	n2	1	--numRandomMarkerforSparseKin=100
+n3_default	n3	1	--numRandomMarkerforSparseKin=100
+n4_default	n4	1	--numRandomMarkerforSparseKin=100
+n5_default	n5	2	--numRandomMarkerforSparseKin=100
+n8_default	n8	2	--numRandomMarkerforSparseKin=100
+n9_default	n9	2	--numRandomMarkerforSparseKin=100
+n8_allpairs	n8	1	--numRandomMarkerforSparseKin=64 --relatednessCutoff=-10
+n9_allpairs	n9	1	--numRandomMarkerforSparseKin=64 --relatednessCutoff=-10
+n33_k1	n33	1	--numRandomMarkerforSparseKin=1
+n33_k2	n33	1	--numRandomMarkerforSparseKin=2
+n33_k31	n33	1	--numRandomMarkerforSparseKin=31
+n33_k32	n33	1	--numRandomMarkerforSparseKin=32
+n33_k33	n33	1	--numRandomMarkerforSparseKin=33
+n33_k63	n33	2	--numRandomMarkerforSparseKin=63
+n33_k64	n33	2	--numRandomMarkerforSparseKin=64
+n33_k65	n33	2	--numRandomMarkerforSparseKin=65
+n33_k200	n33	4	--numRandomMarkerforSparseKin=200
+n50_default	n50	2	--numRandomMarkerforSparseKin=500
+n50_maf0	n50	2	--numRandomMarkerforSparseKin=500 --minMAFforGRM=0
+n50_maf005	n50	2	--numRandomMarkerforSparseKin=500 --minMAFforGRM=0.05
+n50_maf02	n50	2	--numRandomMarkerforSparseKin=300 --minMAFforGRM=0.2
+n50_maf04	n50	2	--numRandomMarkerforSparseKin=100 --minMAFforGRM=0.4
+n50_diag1	n50	2	--numRandomMarkerforSparseKin=500 --isDiagofKinSetAsOne=TRUE
+n50_pattern	n50	1	--numRandomMarkerforSparseKin=500 --isDiagofKinSetAsOne=TRUE --relatednessCutoff=5
+n50_onlydiag	n50	1	--numRandomMarkerforSparseKin=500 --relatednessCutoff=5
+n50_toomany	n50	1	--numRandomMarkerforSparseKin=5000
+n50_toomany_maf0	n50	1	--numRandomMarkerforSparseKin=5000 --minMAFforGRM=0
+n100_default	n100	4	--numRandomMarkerforSparseKin=2000
+n100_t1	n100	1	--numRandomMarkerforSparseKin=2000
+n100_t3	n100	3	--numRandomMarkerforSparseKin=2000
+n100_k1000	n100	4	--numRandomMarkerforSparseKin=1000
+n100_cut005	n100	4	--numRandomMarkerforSparseKin=1000 --relatednessCutoff=0.05
+n100_cut02	n100	4	--numRandomMarkerforSparseKin=1000 --relatednessCutoff=0.2
+n100_cut0	n100	4	--numRandomMarkerforSparseKin=1000 --relatednessCutoff=0
+n100_cut04	n100	4	--numRandomMarkerforSparseKin=1000 --relatednessCutoff=0.4
+n100_cutsmall	n100	4	--numRandomMarkerforSparseKin=1000 --relatednessCutoff=0.00001
+n100_cut1e5	n100	4	--numRandomMarkerforSparseKin=1000 --relatednessCutoff=100000
+n100_miss0	n100	4	--numRandomMarkerforSparseKin=50 --maxMissingRateforGRM=0
+n100_miss001	n100	4	--numRandomMarkerforSparseKin=500 --maxMissingRateforGRM=0.01
+n100_miss002	n100	4	--numRandomMarkerforSparseKin=500 --maxMissingRateforGRM=0.02
+n100_miss1	n100	4	--numRandomMarkerforSparseKin=1000 --maxMissingRateforGRM=1
+n100_memchunk	n100	4	--numRandomMarkerforSparseKin=1000 --memoryChunk=1
+n101_default	n101	4	--numRandomMarkerforSparseKin=1000
+n101_allpairs	n101	4	--numRandomMarkerforSparseKin=1000 --relatednessCutoff=-10
+n101_diag1	n101	4	--numRandomMarkerforSparseKin=1000 --isDiagofKinSetAsOne=TRUE
+n200_default	n200	4	--numRandomMarkerforSparseKin=1000
+n200_miss005	n200	4	--numRandomMarkerforSparseKin=100 --maxMissingRateforGRM=0.05
+n200_miss01	n200	4	--numRandomMarkerforSparseKin=500 --maxMissingRateforGRM=0.1
+n200_miss1_maf0	n200	4	--numRandomMarkerforSparseKin=1000 --maxMissingRateforGRM=1 --minMAFforGRM=0
+n257_default	n257	4	--numRandomMarkerforSparseKin=2000
+n257_k100	n257	4	--numRandomMarkerforSparseKin=100
+n257_cut025	n257	4	--numRandomMarkerforSparseKin=1000 --relatednessCutoff=0.25
+n257_cut0177	n257	4	--numRandomMarkerforSparseKin=1000 --relatednessCutoff=0.177
+n257_cut0088	n257	4	--numRandomMarkerforSparseKin=1000 --relatednessCutoff=0.0884
+n600_default	n600	4	--numRandomMarkerforSparseKin=2000
+n600_t8	n600	8	--numRandomMarkerforSparseKin=2000
+n600_k3000	n600	4	--numRandomMarkerforSparseKin=3000
+n600_cut005	n600	4	--numRandomMarkerforSparseKin=2000 --relatednessCutoff=0.05
+n600_allpairs	n600	4	--numRandomMarkerforSparseKin=500 --relatednessCutoff=-10
+n64nonl_default	n64nonl	2	--numRandomMarkerforSparseKin=200
+n150unrel_default	n150unrel	2	--numRandomMarkerforSparseKin=1000
+n150unrel_cut005	n150unrel	2	--numRandomMarkerforSparseKin=1000 --relatednessCutoff=0.05
+example_k1000	example	4	--numRandomMarkerforSparseKin=1000
+example_cut005	example	4	--relatednessCutoff=0.05
+example_maf005	example	4	--minMAFforGRM=0.05
+example_diag1	example	4	--isDiagofKinSetAsOne=TRUE
