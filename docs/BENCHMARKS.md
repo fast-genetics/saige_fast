@@ -78,7 +78,7 @@ The cloud machine (Zen 3), 100,000 markers.
 | 10,000 | 45.0 | 4.66 | 9.7 | 676 MB | 90 MB |
 | 20,000 | 117 | 17.9 | 6.5 | 990 MB | 177 MB |
 | 50,000 | 785 | 106 | 7.4 | 1.9 GB | 421 MB |
-| 100,000 | SAIGE_100K | 411 | SAIGE_100K_RATIO | SAIGE_100K_MEM | 807 MB |
+| 100,000 | 1,994 | 448 | 4.5 | 3.5 GB | 807 MB |
 
 The same on the GitHub runner (Intel, an ordinary kernel):
 

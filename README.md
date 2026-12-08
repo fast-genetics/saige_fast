@@ -79,7 +79,7 @@ results exactly, errors included, for reproducing an existing analysis.
 |---|---:|---:|
 | The bundled answer key: 66 cases from SAIGE (2 to 1,000 people; missing genotypes; markers on the edges of the filters; every option; the stops), each with three numbers of threads and without vector instructions | 264 runs | **0** |
 | 1000 Genomes: all 3,202 people, each continental group, an unpruned chromosome; several settings | 17 runs | **0** |
-| Simulated cohorts of 2,000 to SIM_ONE_MAX people, SAIGE held to one thread | SIM_ONE_RUNS runs | **0** |
+| Simulated cohorts of 2,000 to 100,000 people, SAIGE held to one thread | 6 runs | **0** |
 | The same data again and again: does SAIGE itself write the same file? Processors without AVX-512 | 70 runs | **0** |
 | Called from R: value, files, messages and the state of the random generator against `SAIGE::createSparseGRM()` | 12 cases | **0** |
 | SAIGE's next step (`step1_fitNULLGLMM.R`) on the matrix of saige_fast and on SAIGE's: null model and variance ratios | 2 traits | **0** |

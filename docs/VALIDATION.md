@@ -81,7 +81,7 @@ data cannot.
 
 | What is compared with SAIGE 1.5.1 | How much | Different |
 |---|---:|---:|
-| SAIGE held to one thread, processors with AVX2 (AMD Zen 3): 2,000 to SIM_ONE_MAX people | SIM_ONE_RUNS runs | **0** |
+| SAIGE held to one thread, processors with AVX2 (AMD Zen 3): 2,000 to 100,000 people | 6 runs | **0** |
 | The same, each fileset many times (`validation/repeat_saige.sh`): 2,000, 5,000 and 20,000 people | 70 runs | **0** |
 | SAIGE on 5,000 people, 4 times with 16 threads and twice with one (the processor of this job was not recorded) | 6 runs | **0** |
 | SAIGE on a GitHub runner (Intel Xeon with AVX-512), one thread and four: SAIGE's example and 2,000 to 20,000 people, and 5,000 people five more times | 15 runs | 1 (see section 4) |
