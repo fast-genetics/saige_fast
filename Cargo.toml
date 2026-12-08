@@ -7,9 +7,11 @@ description = "The sparse genetic relationship matrix of SAIGE (createSparseGRM)
 repository = "https://github.com/fast-genetics/saige_fast"
 
 [dependencies]
-fast_rlib = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.11.0" }
-fast_rstats = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.11.0" }
-fast_openblas = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.11.0" }
+fast_base = { git = "https://github.com/fast-genetics/fast_core", branch = "saige-foundations" }
+fast_rlib = { git = "https://github.com/fast-genetics/fast_core", branch = "saige-foundations" }
+fast_rstats = { git = "https://github.com/fast-genetics/fast_core", branch = "saige-foundations" }
+fast_openblas = { git = "https://github.com/fast-genetics/fast_core", branch = "saige-foundations" }
+fast_r_openblas = { git = "https://github.com/fast-genetics/fast_core", branch = "saige-foundations" }
 
 [profile.release]
 opt-level = 3
