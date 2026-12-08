@@ -21,6 +21,8 @@ and GRAB and reads it into R for GMMAT and STAAR. The rest of SAIGE is not here.
 thousand people SAIGE itself is fine, if it is held to one thread
 ([when SAIGE is fine](docs/BENCHMARKS.md#3-when-saige-itself-is-fine)).
 
+It covers SAIGE's first command, `createSparseGRM`, not the null model or the association tests: [what is here and what is not](AGENTS.md#what-of-the-original-is-here-and-what-is-not).
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/headline-dark.svg">
   <img alt="CPU time of SAIGE and saige_fast for the sparse relationship matrix of 10,000, 100,000 and 400,000 people" src="docs/img/headline-light.svg" width="760">

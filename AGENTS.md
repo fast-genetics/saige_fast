@@ -8,6 +8,26 @@ repository.
 
 # Part 1: using the tool
 
+## What of the original is here, and what is not
+
+saige_fast is a small part of SAIGE 1.5.1: its first command. The null model and the
+association tests are not here; run SAIGE for them, on the matrix this tool writes.
+
+| Here | As |
+|---|---|
+| `createSparseGRM.R`, with its options, and `SAIGE::createSparseGRM()` | `createSparseGRM`, `createSparseGRM_fast()` in R |
+| The matrix in the formats of GCTA fastGWA and GRAB, and read into R for GMMAT, STAAR and GENESIS | `--export`, `exportSparseGRM`, `read_sparse_grm()` |
+
+| Not here | Why |
+|---|---|
+| The null model (`step1_fitNULLGLMM.R`) | not ported; proposed in fast-genetics/skills, issue 56 |
+| The association tests (`step2_SPAtests.R`), SAIGE-GENE+ and SAIGE-QTL | not ported; the same proposal |
+
+To have a part added, look first whether it is listed here, then propose it in an issue of
+[fast-genetics/skills](https://github.com/fast-genetics/skills/issues) that names this tool: a part
+of SAIGE is added to this tool, not made as a new one. The method is the
+[`extend-tool` skill](https://github.com/fast-genetics/skills/blob/main/plugins/fast-genetics/skills/extend-tool/SKILL.md).
+
 ## When to use it, and when SAIGE is fine
 
 * **Before SAIGE, SAIGE-GENE+ or SAIGE-QTL with a sparse matrix** (`--sparseGRMFile`,
