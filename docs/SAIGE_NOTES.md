@@ -242,7 +242,7 @@ Two points on what "the same" means:
   computes the chi-square tail in the processor's extended precision, whose last bits are not
   specified across processors; saige_fast computes the value itself to 28 digits and rounds.
   The two can only differ when the exact value sits within about 1e-16 of the boundary
-  between two printed numbers. No such case occurred in 1.2 million tested markers.
+  between two printed numbers. No such case occurred in the 690,000 tests that were compared.
 
 ## 9. What was found in SAIGE on the way
 
