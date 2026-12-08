@@ -1,0 +1,11 @@
+# Step 2 cases on the small simulated fileset of the bundled answer key: a name, the step 1
+# case whose model is used, then the options.
+sb_default	sb_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_output_moreDetails=TRUE
+sb_chr22	sb_default	@BIG --chrom=22 --minMAF=0 --minMAC=0.5
+sb_covfit	sb_covfit	@BIG --chrom=3 --minMAF=0 --minMAC=0.5 --SPAcutoff=1
+sb_noloco	sb_noloco_nocov	@BIG --LOCO=FALSE --minMAF=0 --minMAC=0.5 --is_output_moreDetails=TRUE
+sb_noadj	sb_default	@BIG --chrom=2 --minMAF=0 --minMAC=0.5 --is_noadjCov=TRUE --max_MAC_for_ER=0
+sb_catevr	sb_catevr	@BIG --chrom=5 --minMAF=0 --minMAC=0.5 --AlleleOrder=ref-first
+sq_default	sq_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5
+sq_covfit	sq_covfit	@BIG --chrom=7 --minMAC=5 --maxMissing=0.01
+sq_noloco	sq_raw_noloco	@BIG --LOCO=FALSE --minMAF=0 --minMAC=0.5

@@ -9,18 +9,22 @@
 set -u
 MODE=$1; IN=$2; OUT=$3; JOBS=${4:-1}; ONLY=${5:-}
 HERE=$(cd "$(dirname "$0")" && pwd)
-D=${TMPDIR:-/tmp}/step1_inputs; [ -d "$D" ] || bash "$HERE/make_inputs.sh" "$IN" "$D" > /dev/null
+# another data set: FILESET (prefix), PHENO (table) and CASES (file of cases) in the environment
+FILESET=${FILESET:-$IN/nfam_100_nindep_0_step1_includeMoreRareVariants_poly_22chr}
+PHENO=${PHENO:-$IN/pheno_1000samples.txt_withdosages_withBothTraitTypes.txt}
+CASES=${CASES:-$HERE/cases.txt}
+D=${TMPDIR:-/tmp}/step1_inputs; [ -d "$D" ] || { [ -f "$IN/pheno_1000samples.txt_withdosages_withBothTraitTypes.txt" ] && bash "$HERE/make_inputs.sh" "$IN" "$D" > /dev/null; }
 mkdir -p "$OUT"
 W=${TMPDIR:-/tmp}/step1_$MODE; mkdir -p "$W"
 export RCPP_PARALLEL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 OPENBLAS_CORETYPE=Haswell
-COMMON="--plinkFile=$IN/nfam_100_nindep_0_step1_includeMoreRareVariants_poly_22chr --sampleIDColinphenoFile=IID"
+COMMON="--plinkFile=$FILESET --sampleIDColinphenoFile=IID"
 one() {
   name=$1; shift; opts="$*"
   opts=${opts//@B/--phenoCol=y_binary --traitType=binary}
   opts=${opts//@Q/--phenoCol=y_quantitative --traitType=quantitative}
   opts=${opts//@COV/--covarColList=x1,x2,a9,a10 --qCovarColList=a9,a10}
   opts=${opts//\$D/$D}
-  case "$opts" in *--phenoFile=*) ;; *) opts="$opts --phenoFile=$IN/pheno_1000samples.txt_withdosages_withBothTraitTypes.txt" ;; esac
+  case "$opts" in *--phenoFile=*) ;; *) opts="$opts --phenoFile=$PHENO" ;; esac
   t0=$(date +%s)
   if [ "$MODE" = original ]; then
     ( cd /app && pixi run step1_fitNULLGLMM.R $COMMON $opts --nThreads=1 --outputPrefix=$W/$name ) > $W/$name.log 2>&1
@@ -44,5 +48,5 @@ one() {
     echo "$name: $r, $(( $(date +%s) - t0 )) s"
   fi
 }
-export -f one; export MODE IN OUT D W COMMON
-grep -v "^#" "$HERE/cases.txt" | grep -v "^$" | { [ -n "$ONLY" ] && grep -E "$ONLY" || cat; } | tr '\t' ' ' | xargs -P "$JOBS" -I{} bash -c 'one {}'
+export -f one; export MODE IN OUT D W COMMON PHENO
+grep -v "^#" "$CASES" | grep -v "^$" | { [ -n "$ONLY" ] && grep -E "$ONLY" || cat; } | tr '\t' ' ' | xargs -P "$JOBS" -I{} bash -c 'one {}'

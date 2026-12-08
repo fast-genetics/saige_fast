@@ -111,8 +111,8 @@ pub fn make_name(s: &str) -> String {
 /// A name R takes as it is in a formula.
 pub fn is_syntactic(s: &str) -> bool { make_name(s) == s }
 
-/// The levels of `as.factor(x)`: the sorted distinct values (numbers by value, text by its
-/// bytes, which is the order of the C locale SAIGE's image runs in), and each row's level.
+/// The levels of `as.factor(x)`: the sorted distinct values (numbers by value, text in
+/// the order of `r_collate`), and each row's level.
 pub fn factor(col: &Col) -> (Vec<String>, Vec<usize>) {
     match col {
         Col::Num { v, .. } => {
@@ -124,7 +124,7 @@ pub fn factor(col: &Col) -> (Vec<String>, Vec<usize>) {
         }
         Col::Str(v) => {
             let mut u: Vec<&String> = v.iter().flatten().collect();
-            u.sort_by(|a, b| a.as_bytes().cmp(b.as_bytes()));
+            u.sort_by(|a, b| r_collate(a, b).unwrap_or_else(|| a.as_bytes().cmp(b.as_bytes())));
             u.dedup();
             let codes = v.iter().map(|x| u.iter().position(|y| Some(*y) == x.as_ref()).unwrap()).collect();
             (u.into_iter().cloned().collect(), codes)
@@ -233,9 +233,12 @@ pub fn build(o: &FrameOpts, log: &mut Vec<String>) -> Result<Frame, String> {
             matched.push((i, g));
         }
     }
-    // merge() returns the rows sorted by the ID as text (bytes, in the C locale) and numbers them; order(IndexGeno) keeps these numbers as row names
+    // merge() returns the rows sorted by the ID as text (in R's collation, see `r_collate`) and numbers them; order(IndexGeno) keeps these numbers as row names
+    if let Some(bad) = matched.iter().map(|m| &ids[m.0]).find(|s| !s.is_ascii()) {
+        return Err(format!("the sample ID {bad} has characters outside ASCII: the order R gives such IDs is not reproduced"));
+    }
     let mut by_id: Vec<usize> = (0..matched.len()).collect();
-    by_id.sort_by(|&a, &b| ids[matched[a].0].as_bytes().cmp(ids[matched[b].0].as_bytes()));
+    by_id.sort_by(|&a, &b| r_collate(&ids[matched[a].0], &ids[matched[b].0]).unwrap());
     let mut rank_of = vec![0usize; matched.len()];
     for (r, &k) in by_id.iter().enumerate() { rank_of[k] = r + 1; }
     let mut order: Vec<usize> = (0..matched.len()).collect();
@@ -253,6 +256,28 @@ pub fn build(o: &FrameOpts, log: &mut Vec<String>) -> Result<Frame, String> {
     if frame.ids.len() < o.geno_ids.len() { log.push(format!("{}  samples in geno file do not have phenotypes", o.geno_ids.len() - frame.ids.len())); }
     log.push(format!("{}  samples will be used for analysis", frame.ids.len()));
     Ok(frame)
+}
+
+/// How R orders text in the session SAIGE runs in (`sort()`, `merge()` and `as.factor()` of
+/// character vectors): the root collation of ICU, which R uses when it was built with ICU and
+/// the locale is not "C" (the pinned image runs in C.UTF-8). For text in ASCII: blank and
+/// punctuation come before the digits, the digits before the letters, and upper and lower
+/// case only break ties (lower first, at the first place that differs). `None` for text
+/// outside ASCII, whose order is not reproduced.
+pub fn r_collate(a: &str, b: &str) -> Option<std::cmp::Ordering> {
+    const ORDER: &[u8] = b" _-,;:!?.'\"()[]{}@*/\\&#%`^+<=>|~$0123456789";
+    if !a.is_ascii() || !b.is_ascii() { return None; }
+    // (primary weight, case) of every character that counts; control characters are ignored
+    let keys = |t: &str| -> Vec<(u16, u8)> {
+        t.bytes().filter_map(|c| {
+            if c.is_ascii_alphabetic() { Some((200 + (c.to_ascii_lowercase() - b'a') as u16, c.is_ascii_uppercase() as u8)) }
+            else if (9..=13).contains(&c) { Some((c as u16 - 9, 0)) }
+            else { ORDER.iter().position(|&o| o == c).map(|k| (10 + k as u16, 0)) }
+        }).collect()
+    };
+    let (ka, kb) = (keys(a), keys(b));
+    let primary = ka.iter().map(|k| k.0).cmp(kb.iter().map(|k| k.0));
+    Some(primary.then_with(|| ka.iter().map(|k| k.1).cmp(kb.iter().map(|k| k.1))))
 }
 
 /// `rank(x)` with ties averaged.

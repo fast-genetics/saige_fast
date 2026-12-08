@@ -6,6 +6,7 @@
 #   run_cases.sh fast <SAIGE extdata/input> <step 1 results of SAIGE> <directory of the original's results> [jobs] [only]
 #       needs saige_fast on the PATH; compares its result file with SAIGE's for every case
 set -u
+FILESET=${FILESET:-}
 MODE=$1; IN=$2; S1=$3; OUT=$4; JOBS=${5:-1}; ONLY=${6:-}
 HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$OUT"
@@ -13,7 +14,8 @@ W=${TMPDIR:-/tmp}/step2_$MODE; mkdir -p "$W"
 export RCPP_PARALLEL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 OPENBLAS_CORETYPE=Haswell
 one() {
   name=$1; model=$2; shift 2; opts="$*"
-  big=$IN/nfam_100_nindep_0_step1_includeMoreRareVariants_poly_22chr; small=$IN/genotype_100markers
+  big=$FILESET; [ -z "$big" ] && big=$IN/nfam_100_nindep_0_step1_includeMoreRareVariants_poly_22chr
+  small=$IN/genotype_100markers
   opts=${opts//@BIG/--bedFile=$big.bed --bimFile=$big.bim --famFile=$big.fam}
   opts=${opts//@SMALL/--bedFile=$small.bed --bimFile=$small.bim --famFile=$small.fam}
   opts=${opts//\$IN/$IN}
@@ -41,5 +43,5 @@ one() {
     echo "$name: $r, $(( $(date +%s) - t0 )) s"
   fi
 }
-export -f one; export MODE IN S1 OUT W
-grep -v "^#" "$HERE/cases.txt" | grep -v "^$" | { [ -n "$ONLY" ] && grep -E "$ONLY" || cat; } | tr '\t' ' ' | xargs -P "$JOBS" -I{} bash -c 'one {}'
+export -f one; export MODE IN S1 OUT W FILESET
+grep -v "^#" "${CASES:-$HERE/cases.txt}" | grep -v "^$" | { [ -n "$ONLY" ] && grep -E "$ONLY" || cat; } | tr '\t' ' ' | xargs -P "$JOBS" -I{} bash -c 'one {}'

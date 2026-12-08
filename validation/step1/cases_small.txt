@@ -1,0 +1,9 @@
+# Step 1 cases on the small simulated fileset of the bundled answer key (tests/key/step12):
+# a name, then the options added to the common ones.
+sb_default	--phenoCol=y_binary --traitType=binary --covarColList=x1,x2 --qCovarColList=x2
+sb_covfit	--phenoCol=y_binary --traitType=binary --covarColList=x1,x2 --qCovarColList=x2 --isCovariateOffset=FALSE
+sb_noloco_nocov	--phenoCol=y_binary --traitType=binary --LOCO=FALSE
+sb_catevr	--phenoCol=y_binary --traitType=binary --covarColList=x1,x2 --isCateVarianceRatio=TRUE --isCovariateTransform=FALSE
+sq_default	--phenoCol=y_quantitative --traitType=quantitative --invNormalize=TRUE --covarColList=x1,x2 --qCovarColList=x2
+sq_covfit	--phenoCol=y_quantitative --traitType=quantitative --invNormalize=TRUE --covarColList=x1,x2 --isCovariateOffset=FALSE
+sq_raw_noloco	--phenoCol=y_quantitative --traitType=quantitative --covarColList=x1 --LOCO=FALSE
