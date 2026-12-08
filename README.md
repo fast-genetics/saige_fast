@@ -316,8 +316,7 @@ SAIGE is the work of Wei Zhou and colleagues. Please cite their papers:
   cohorts](https://doi.org/10.1038/s41588-020-0621-6). *Nature Genetics* 52:634-639. For the
   sparse relationship matrix.
 
-In your methods, also say that you used saige_fast and which version. A sentence to copy;
-change the version to the one you ran (`saige_fast --version`).
+A sentence to copy if you have used saige_fast:
 
 **The null model and the single-variant tests** (one mode):
 
