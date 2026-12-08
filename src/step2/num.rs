@@ -86,9 +86,15 @@ pub fn dot_loop(a: &[f64], b: &[f64]) -> f64 {
 
 /// `y = A x` (or `A' x`) of Armadillo for a matrix stored by columns with `r` rows and `c` columns.
 pub fn gemv(trans: bool, r: usize, c: usize, a: &[f64], x: &[f64]) -> Vec<f64> {
-    let len = if trans { c } else { r };
-    let mut y = vec![0.0f64; len];
-    if r == 0 || c == 0 { return y; }
+    let mut y = vec![0.0f64; if trans { c } else { r }];
+    gemv_into(trans, r, c, a, x, &mut y);
+    y
+}
+
+/// `gemv` into a vector of the caller (which is set to zero first).
+pub fn gemv_into(trans: bool, r: usize, c: usize, a: &[f64], x: &[f64], y: &mut [f64]) {
+    for v in y.iter_mut() { *v = 0.0; }
+    if r == 0 || c == 0 { return; }
     if r <= 4 && r == c {
         for i in 0..r {
             let mut acc = 0.0f64;
@@ -99,9 +105,23 @@ pub fn gemv(trans: bool, r: usize, c: usize, a: &[f64], x: &[f64]) -> Vec<f64> {
             y[i] = acc;
         }
     } else {
-        ob::dgemv(if trans { b'T' } else { b'N' }, r, c, 1.0, a, r, x, 0.0, &mut y);
+        ob::dgemv(if trans { b'T' } else { b'N' }, r, c, 1.0, a, r, x, 0.0, y);
     }
-    y
+}
+
+/// `dot_loop` of two sequences given by a function of the place.
+pub fn dot_loop_by(n: usize, f: impl Fn(usize) -> (f64, f64)) -> f64 {
+    let (mut v1, mut v2) = (0.0f64, 0.0f64);
+    let mut i = 0;
+    while i + 1 < n {
+        let (a0, b0) = f(i);
+        let (a1, b1) = f(i + 1);
+        v1 += a0 * b0;
+        v2 += a1 * b1;
+        i += 2;
+    }
+    if i < n { let (a0, b0) = f(i); v1 += a0 * b0; }
+    v1 + v2
 }
 
 // ---------------------------------------------------------------- double-double

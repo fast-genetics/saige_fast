@@ -11,7 +11,7 @@ use fast_base::fread::{parse_double_regular, Version};
 use fast_rlib::nmath::pchisq;
 use fast_rlib::nmath::qnorm;
 use fast_rstats::serialize::{read_rda, Robj};
-use num::{accu, chisq1_sf, dot, dot_loop, fmt_e6, fmt_g, fmt_logp, gemv, mean};
+use num::{accu, chisq1_sf, dot, dot_loop, dot_loop_by, fmt_e6, fmt_g, fmt_logp, gemv, gemv_into, mean};
 use std::collections::HashMap;
 use std::io::{Read, Seek, SeekFrom, Write};
 
@@ -280,6 +280,14 @@ fn marker_order(bim: &[BimLine], o: &Opts) -> Result<Vec<(String, Vec<usize>)>, 
 /// What the tests of one marker write.
 struct Line { text: String }
 
+/// Vectors of the score test, kept between markers.
+#[derive(Default)]
+struct Work { x1: Vec<f64>, a1: Vec<f64>, res1: Vec<f64>, b: Vec<f64>, gt: Vec<f64> }
+
+/// What a thread keeps between markers.
+#[derive(Default)]
+struct Scratch { codes: Vec<u8>, nonzero: Vec<usize>, g1: Vec<f64>, work: Work }
+
 struct Ctx<'a> {
     m: &'a Model,
     o: &'a Opts,
@@ -335,31 +343,36 @@ impl Ctx<'_> {
     }
 
     /// `scoreTestFast`
-    fn score_fast(&self, g1: &[f64], idx: &[usize], ratio: f64) -> Score {
+    fn score_fast(&self, g1: &[f64], idx: &[usize], ratio: f64, w: &mut Work) -> Score {
         let (m, k, p, n) = (self.m, idx.len(), self.m.p, self.m.n);
-        let mut x1 = vec![0.0f64; k * p];
-        let mut a1 = vec![0.0f64; k * p];
-        for j in 0..p { for (r, &i) in idx.iter().enumerate() { x1[r + j * k] = m.x[i + j * n]; a1[r + j * k] = m.xvx_inv_xv[i + j * n]; } }
-        let res1: Vec<f64> = idx.iter().map(|&i| m.res[i]).collect();
-        let z = gemv(true, k, p, &a1, &g1);
-        let b = gemv(false, k, p, &x1, &z);
-        let g1_tilde: Vec<f64> = (0..k).map(|r| g1[r] - b[r]).collect();
+        let Work { x1, a1, res1, b, gt } = w;
+        x1.resize(k * p, 0.0);
+        a1.resize(k * p, 0.0);
+        res1.resize(k, 0.0);
+        b.resize(k, 0.0);
+        gt.resize(k, 0.0);
+        for j in 0..p {
+            let (xc, ac) = (&m.x[j * n..(j + 1) * n], &m.xvx_inv_xv[j * n..(j + 1) * n]);
+            let (xo, ao) = (&mut x1[j * k..(j + 1) * k], &mut a1[j * k..(j + 1) * k]);
+            for (r, &i) in idx.iter().enumerate() { xo[r] = xc[i]; ao[r] = ac[i]; }
+        }
+        for (r, &i) in idx.iter().enumerate() { res1[r] = m.res[i]; }
+        let z = gemv(true, k, p, a1, g1);
+        gemv_into(false, k, p, x1, &z, b);
+        for r in 0..k { gt[r] = g1[r] - b[r]; }
         // Z' XVX Z: (Z' XVX) first, then times Z
         let tmp = gemv(true, p, p, &m.xvx, &z);
         let ztxvxz = gemv(true, p, 1, &z, &tmp)[0];
         let var2 = if m.binary {
-            let mu21: Vec<f64> = idx.iter().map(|&i| m.mu2[i]).collect();
-            let sq: Vec<f64> = g1_tilde.iter().map(|&v| v * v).collect();
-            let g1tildemu2 = dot_loop(&sq, &mu21);
-            let sqb: Vec<f64> = b.iter().map(|&v| v * v).collect();
-            let bmu2 = dot_loop(&sqb, &mu21);
+            let g1tildemu2 = dot_loop_by(k, |r| (gt[r] * gt[r], m.mu2[idx[r]]));
+            let bmu2 = dot_loop_by(k, |r| (b[r] * b[r], m.mu2[idx[r]]));
             ztxvxz - bmu2 + g1tildemu2
         } else {
-            let bmu2 = dot(&g1, &b);
-            ztxvxz * m.tau[0] + dot(&g1, &g1) - 2.0 * bmu2
+            let bmu2 = dot(g1, b);
+            ztxvxz * m.tau[0] + dot(g1, g1) - 2.0 * bmu2
         };
-        let s1 = dot(&res1, &g1_tilde);
-        let res1x1 = gemv(true, k, p, &x1, &res1);
+        let s1 = dot(res1, gt);
+        let res1x1 = gemv(true, k, p, x1, res1);
         let s_a2: Vec<f64> = (0..p).map(|j| m.s_a[j] - res1x1[j]).collect();
         let s2 = -dot(&s_a2, &z);
         let s = (s1 + s2) / m.tau[0];
@@ -400,7 +413,8 @@ impl Ctx<'_> {
     /// numbers, exact in any order, and come from the counts of the four codes among the
     /// cases and the controls. With `impute_method=mean` and missing genotypes the value of a
     /// missing genotype is a fraction, and the sums are then taken in SAIGE's order.
-    fn marker(&self, raw: &[u8], b: &BimLine, codes: &mut Vec<u8>) -> Result<Option<Line>, String> {
+    fn marker(&self, raw: &[u8], b: &BimLine, scratch: &mut Scratch) -> Result<Option<Line>, String> {
+        let Scratch { codes, nonzero, g1, work } = scratch;
         let (m, o, n) = (self.m, self.o, self.m.n);
         let map: [f64; 4] = if o.alt_first { [2.0, -1.0, 1.0, 0.0] } else { [0.0, -1.0, 1.0, 2.0] };
         let (t_ref, t_alt) = if o.alt_first { (&b.a6, &b.a5) } else { (&b.a5, &b.a6) };
@@ -454,15 +468,21 @@ impl Ctx<'_> {
         if maf < o.min_maf || mac < o.min_mac { return Ok(None); }
         // the carriers and their genotypes
         let n_nonzero: usize = (0..4).filter(|&c| val[c] != 0.0).map(|c| counts[c]).sum();
-        let mut nonzero: Vec<usize> = Vec::with_capacity(n_nonzero);
-        let mut g1: Vec<f64> = Vec::with_capacity(n_nonzero);
+        nonzero.clear();
+        g1.clear();
+        nonzero.reserve(n_nonzero);
+        g1.reserve(n_nonzero);
+        let (nonzero, g1): (&[usize], &[f64]) = {
+            let is_carrier: [bool; 4] = std::array::from_fn(|c| val[c] != 0.0);
+            for (i, &c) in codes.iter().enumerate() { if is_carrier[c as usize] { nonzero.push(i); g1.push(val[c as usize]); } }
+            (&nonzero[..], &g1[..])
+        };
         let is_carrier: [bool; 4] = std::array::from_fn(|c| val[c] != 0.0);
-        for (i, &c) in codes.iter().enumerate() { if is_carrier[c as usize] { nonzero.push(i); g1.push(val[c as usize]); } }
         let n_zero = n - nonzero.len();
         let ratio = self.var_ratio(mac);
         let er_allowed = mac <= o.max_mac_er && m.binary;
         // getMarkerPval
-        let mut sc = if o.noadj { self.score_noadj(&g1, &nonzero, ratio) } else { self.score_fast(&g1, &nonzero, ratio) };
+        let mut sc = if o.noadj { self.score_noadj(g1, nonzero, ratio) } else { self.score_fast(g1, nonzero, ratio, work) };
         let pval_nospa = sc.pval_str.clone();
         let std_stat = sc.tstat.abs() / sc.var1.sqrt();
         let mut converged = false;
@@ -470,7 +490,7 @@ impl Ctx<'_> {
         let is_er = (std_stat > o.spa_cutoff || std_stat.is_nan()) && m.binary && er_allowed;
         if !is_er {
             if !std_stat.is_nan() && std_stat > o.spa_cutoff && m.binary {
-                let gt = self.adj_g(&g1, &nonzero);
+                let gt = self.adj_g(g1, nonzero);
                 let p_comp = n_zero as f64 / n as f64;
                 let m1 = dot(&m.mu, &gt);
                 let q = sc.tstat / (sc.var1 / sc.var2).sqrt() + m1;
@@ -500,7 +520,7 @@ impl Ctx<'_> {
             // everyone who is not a carrier, in order
             let mut zero: Vec<usize> = Vec::with_capacity(n_zero);
             for (i, &c) in codes.iter().enumerate() { if !is_carrier[c as usize] { zero.push(i); } }
-            let p_er = er::exact_pvalue(&g1, &m.res, &m.mu, m.case_idx.len(), &nonzero, &zero)?;
+            let p_er = er::exact_pvalue(g1, &m.res, &m.mu, m.case_idx.len(), nonzero, &zero)?;
             pval_text = fmt_e6(p_er);
             if p_er / 2.0 > 0.0 {
                 let q = num::boost_qnorm(p_er / 2.0).abs();
@@ -630,16 +650,16 @@ pub fn run(a: HashMap<String, String>) -> Result<(), String> {
                             let (ctx, raws, bim) = (&ctx, &raws, &bim);
                             sc.spawn(move || {
                                 let (lo, hi) = ((t * per).min(batch.len()), ((t + 1) * per).min(batch.len()));
-                                let mut codes = Vec::new();
-                                (lo..hi).map(|k| ctx.marker(&raws[k * bpm..(k + 1) * bpm], &bim[batch[k]], &mut codes)).collect::<Vec<_>>()
+                                let mut scratch = Scratch::default();
+                                (lo..hi).map(|k| ctx.marker(&raws[k * bpm..(k + 1) * bpm], &bim[batch[k]], &mut scratch)).collect::<Vec<_>>()
                             })
                         }).collect();
                         for h in handles { parts.push(h.join().expect("a worker thread")); }
                     });
                     parts.into_iter().flatten().collect()
                 } else {
-                    let mut codes = Vec::new();
-                    (0..batch.len()).map(|k| ctx.marker(&raws[k * bpm..(k + 1) * bpm], &bim[batch[k]], &mut codes)).collect()
+                    let mut scratch = Scratch::default();
+                    (0..batch.len()).map(|k| ctx.marker(&raws[k * bpm..(k + 1) * bpm], &bim[batch[k]], &mut scratch)).collect()
                 };
                 for l in lines {
                     tested += 1;
