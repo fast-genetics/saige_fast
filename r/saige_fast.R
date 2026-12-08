@@ -112,3 +112,93 @@ export_sparse_grm <- function(sparseGRMFile, format = c("gcta", "grab"), outputP
     .saige_fast_run(program, args)
     invisible(outputPrefix)
 }
+
+# ---------------------------------------------------------------------------------------
+# Steps 1 and 2: the arguments of SAIGE::fitNULLGLMM() and SAIGE::SPAGMMATtest() (SAIGE 1.5.3).
+#
+#   fitNULLGLMM_fast(plinkFile = "d", phenoFile = "pheno.txt", phenoCol = "y", traitType = "binary",
+#                    covarColList = c("age", "sex"), sampleIDColinphenoFile = "IID", outputPrefix = "out")
+#   SPAGMMATtest_fast(bedFile = "g.bed", bimFile = "g.bim", famFile = "g.fam", chrom = "1",
+#                     GMMATmodelFile = "out.rda", varianceRatioFile = "out.varianceRatio.txt",
+#                     SAIGEOutputFile = "chr1.txt")
+#
+# Both write the files SAIGE's functions write and return nothing, as SAIGE's do. The defaults
+# are those of SAIGE's R functions, which differ from the defaults of its scripts in places
+# (isCovariateOffset is FALSE here and TRUE in step1_fitNULLGLMM.R). Like SAIGE's function,
+# fitNULLGLMM_fast() draws its markers from the state of the session's random generator and
+# leaves the generator where SAIGE leaves it (step1_fitNULLGLMM.R calls set.seed(1) first; do
+# the same for its result). What is not ported stops with a message (see the README).
+
+.saige_fast_args <- function(command, values) {
+    num <- function(x) format(x, digits = 17, scientific = FALSE, trim = TRUE)
+    one <- function(v) if (is.logical(v)) (if (isTRUE(v)) "TRUE" else "FALSE") else if (is.numeric(v)) paste(num(v), collapse = ",") else paste(as.character(v), collapse = ",")
+    values <- values[!vapply(values, is.null, logical(1))]
+    c(command, paste0("--", names(values), "=", vapply(values, one, character(1))))
+}
+
+fitNULLGLMM_fast <- function(plinkFile = "", bedFile = "", bimFile = "", famFile = "", phenoFile = "", phenoCol = "",
+                             eventTimeCol = "", traitType = "binary", invNormalize = FALSE, covarColList = NULL, qCovarCol = NULL,
+                             sampleIDColinphenoFile = "", tol = 0.02, maxiter = 20, tolPCG = 1e-5, maxiterPCG = 500, nThreads = 1,
+                             SPAcutoff = 2, numMarkersForVarRatio = 30, skipModelFitting = FALSE, memoryChunk = 2, tauInit = c(0, 0),
+                             LOCO = TRUE, isLowMemLOCO = FALSE, traceCVcutoff = 0.0025, ratioCVcutoff = 0.001, outputPrefix = "",
+                             outputPrefix_varRatio = "", IsOverwriteVarianceRatioFile = FALSE, sparseGRMFile = "", sparseGRMSampleIDFile = "",
+                             isCateVarianceRatio = FALSE, cateVarRatioMinMACVecExclude = c(10, 20.5), cateVarRatioMaxMACVecInclude = c(20.5),
+                             isCovariateTransform = TRUE, isDiagofKinSetAsOne = FALSE, minCovariateCount = -1, minMAFforGRM = 0.01,
+                             maxMissingRateforGRM = 0.15, useSparseGRMtoFitNULL = FALSE, usePCGwithSparseGRM = FALSE,
+                             useSparseGRMforVarRatio = FALSE, includeNonautoMarkersforVarRatio = FALSE, sexCol = "", FemaleOnly = FALSE,
+                             MaleOnly = FALSE, SampleIDIncludeFile = "", isCovariateOffset = FALSE, skipVarianceRatioEstimation = FALSE,
+                             nrun = 30, program = getOption("saige_fast.program", "saige_fast")) {
+    program <- .saige_fast_program(program)
+    tmp <- tempfile("saige_fast_")
+    on.exit(unlink(Sys.glob(paste0(tmp, "*"))), add = TRUE)
+    if (!exists(".Random.seed", envir = globalenv(), inherits = FALSE)) stats::runif(1)
+    writeLines(as.character(get(".Random.seed", envir = globalenv(), inherits = FALSE)), paste0(tmp, ".seed"))
+    files <- if (nzchar(plinkFile)) list(plinkFile = path.expand(plinkFile)) else list(bedFile = path.expand(bedFile), bimFile = path.expand(bimFile), famFile = path.expand(famFile))
+    values <- c(files, list(phenoFile = path.expand(phenoFile), phenoCol = phenoCol, eventTimeCol = eventTimeCol, traitType = traitType,
+        invNormalize = invNormalize, covarColList = if (length(covarColList)) covarColList, qCovarColList = if (length(qCovarCol)) qCovarCol,
+        sampleIDColinphenoFile = sampleIDColinphenoFile, tol = tol, maxiter = maxiter, tolPCG = tolPCG, maxiterPCG = maxiterPCG,
+        nThreads = as.integer(nThreads), numRandomMarkerforVarianceRatio = numMarkersForVarRatio, skipModelFitting = skipModelFitting,
+        tauInit = tauInit, LOCO = LOCO, isLowMemLOCO = isLowMemLOCO, traceCVcutoff = traceCVcutoff, ratioCVcutoff = ratioCVcutoff,
+        outputPrefix = path.expand(outputPrefix), outputPrefix_varRatio = if (nzchar(outputPrefix_varRatio)) path.expand(outputPrefix_varRatio),
+        IsOverwriteVarianceRatioFile = IsOverwriteVarianceRatioFile, sparseGRMFile = sparseGRMFile, sparseGRMSampleIDFile = sparseGRMSampleIDFile,
+        isCateVarianceRatio = isCateVarianceRatio, cateVarRatioMinMACVecExclude = cateVarRatioMinMACVecExclude,
+        cateVarRatioMaxMACVecInclude = cateVarRatioMaxMACVecInclude, isCovariateTransform = isCovariateTransform,
+        isDiagofKinSetAsOne = isDiagofKinSetAsOne, minCovariateCount = minCovariateCount, minMAFforGRM = minMAFforGRM,
+        maxMissingRateforGRM = maxMissingRateforGRM, useSparseGRMtoFitNULL = useSparseGRMtoFitNULL, usePCGwithSparseGRM = usePCGwithSparseGRM,
+        useSparseGRMforVarRatio = useSparseGRMforVarRatio, includeNonautoMarkersforVarRatio = includeNonautoMarkersforVarRatio,
+        sexCol = sexCol, FemaleOnly = FemaleOnly, MaleOnly = MaleOnly, SampleIDIncludeFile = if (nzchar(SampleIDIncludeFile)) path.expand(SampleIDIncludeFile),
+        isCovariateOffset = isCovariateOffset, skipVarianceRatioEstimation = skipVarianceRatioEstimation, nrun = nrun,
+        randomSeedFile = paste0(tmp, ".seed"), randomSeedOut = paste0(tmp, ".seedout")))
+    .saige_fast_run(program, .saige_fast_args("fitNULLGLMM", values))
+    # leave the generator where SAIGE's function leaves it
+    assign(".Random.seed", as.integer(readLines(paste0(tmp, ".seedout"))), envir = globalenv())
+    invisible(NULL)
+}
+
+SPAGMMATtest_fast <- function(bgenFile = "", bgenFileIndex = "", sampleFile = "", vcfFile = "", vcfFileIndex = "", savFile = "", savFileIndex = "",
+                              bedFile = "", bimFile = "", famFile = "", pgenPrefix = "", AlleleOrder = "alt-first", idstoIncludeFile = "",
+                              rangestoIncludeFile = "", chrom = "", max_missing = 0.15, impute_method = "best_guess", min_MAC = 0.5, min_MAF = 0,
+                              min_Info = 0, is_imputed_data = FALSE, GMMATmodelFile = "", LOCO = TRUE, varianceRatioFile = "",
+                              cateVarRatioMinMACVecExclude = c(10.5, 20.5), cateVarRatioMaxMACVecInclude = c(20.5), SPAcutoff = 2,
+                              SAIGEOutputFile = "", markers_per_chunk = 10000, condition = "", sparseGRMFile = "", sparseGRMSampleIDFile = "",
+                              groupFile = "", dosage_zerod_cutoff = 0.2, dosage_zerod_MAC_cutoff = 10, is_output_moreDetails = FALSE,
+                              is_rewrite_XnonPAR_forMales = FALSE, is_Firth_beta = FALSE, is_overwrite_output = TRUE, is_fastTest = FALSE,
+                              max_MAC_use_ER = 4, subSampleFile = "", is_noadjCov = FALSE, nThreads = 1,
+                              program = getOption("saige_fast.program", "saige_fast")) {
+    program <- .saige_fast_program(program)
+    ex <- function(f) if (nzchar(f)) path.expand(f) else f
+    values <- list(bgenFile = bgenFile, bgenFileIndex = bgenFileIndex, sampleFile = sampleFile, vcfFile = vcfFile, vcfFileIndex = vcfFileIndex,
+        savFile = savFile, savFileIndex = savFileIndex, bedFile = ex(bedFile), bimFile = ex(bimFile), famFile = ex(famFile), pgenPrefix = pgenPrefix,
+        AlleleOrder = AlleleOrder, idstoIncludeFile = ex(idstoIncludeFile), rangestoIncludeFile = ex(rangestoIncludeFile), chrom = as.character(chrom),
+        maxMissing = max_missing, impute_method = impute_method, minMAC = min_MAC, minMAF = min_MAF, minInfo = min_Info, is_imputed_data = is_imputed_data,
+        GMMATmodelFile = ex(GMMATmodelFile), LOCO = LOCO, varianceRatioFile = ex(varianceRatioFile),
+        cateVarRatioMinMACVecExclude = cateVarRatioMinMACVecExclude, cateVarRatioMaxMACVecInclude = cateVarRatioMaxMACVecInclude, SPAcutoff = SPAcutoff,
+        SAIGEOutputFile = ex(SAIGEOutputFile), markers_per_chunk = markers_per_chunk, condition = condition, sparseGRMFile = sparseGRMFile,
+        sparseGRMSampleIDFile = sparseGRMSampleIDFile, groupFile = groupFile, dosage_zerod_cutoff = dosage_zerod_cutoff,
+        dosage_zerod_MAC_cutoff = dosage_zerod_MAC_cutoff, is_output_moreDetails = is_output_moreDetails,
+        is_rewrite_XnonPAR_forMales = is_rewrite_XnonPAR_forMales, is_Firth_beta = is_Firth_beta, is_overwrite_output = is_overwrite_output,
+        is_fastTest = is_fastTest, max_MAC_for_ER = max_MAC_use_ER, subSampleFile = subSampleFile, is_noadjCov = is_noadjCov, nThreads = as.integer(nThreads))
+    values <- values[!vapply(values, function(v) is.character(v) && length(v) == 1L && !nzchar(v), logical(1))]
+    .saige_fast_run(program, .saige_fast_args("SPAtests", values))
+    invisible(NULL)
+}

@@ -1,0 +1,23 @@
+# Apptainer / Singularity image of the original for the null model and the tests: SAIGE 1.5.3.
+# Its authors publish no image under the tag 1.5.3. They publish the image their repository
+# built on the day of the release, docker.io/wzhou88/saige:1.5.3-test-noadjCov, from the commit
+# 480370a9, whose R/, src/, extdata/ and DESCRIPTION are those of the tag v1.5.3 (the two
+# differ in NEWS.md and in the workflow that builds the image). It is pinned here by its
+# digest, and holds the libraries the numbers rest on: R with OpenBLAS, SuperLU,
+# RcppArmadillo and RcppParallel (TBB) from conda-forge (tests/key/versions.txt lists them).
+#   apptainer build saige_1.5.3.sif container/original/saige_1.5.3.def     (no root needed)
+#   apptainer exec saige_1.5.3.sif step1_fitNULLGLMM.R --help
+Bootstrap: docker
+From: wzhou88/saige@sha256:0354ffa5953e3869663a7c07ecff77184ed49edc8d992192946c9ac4fe255528
+
+%environment
+    export LC_ALL=C.UTF-8
+    export R_LIBS_USER=/nonexistent
+
+%test
+    cd /app && pixi run Rscript -e 'stopifnot(as.character(packageVersion("SAIGE")) == "1.5.3")'
+    cd /app && pixi run step1_fitNULLGLMM.R --help > /dev/null
+
+%help
+    SAIGE 1.5.3 (Wei Zhou and the SAIGE authors), the image its authors' repository built from
+    the code of the release: the original whose null model and tests saige_fast reproduces.

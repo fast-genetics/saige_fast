@@ -160,3 +160,121 @@ group (the 633 Europeans) the two agree (219 and 222 pairs). For a cohort of sev
 ancestries a "sparse" matrix of SAIGE is dense within each ancestry, which costs time in
 every later step, and a matrix from KING's IBD segments or from FastSparseGRM is the better
 input (`docs/BENCHMARKS.md`, "Other programs").
+
+# Notes on SAIGE's steps 1 and 2 (SAIGE 1.5.3)
+
+## 6. Step 1, the null model, step by step
+
+`step1_fitNULLGLMM.R` with the full relationship matrix (its default), for a binary or a
+quantitative trait.
+
+1. **The table.** The phenotype table is read with data.table's `fread`, rows with a missing
+   value in a column that is used are dropped, the samples are matched to the fileset and put
+   in its order. A covariate named in `--qCovarColList` becomes a factor with one column per
+   level but the first. For a binary trait covariates that separate the cases perfectly are
+   dropped. The covariates are replaced by an orthonormal basis (QR, `--isCovariateTransform`),
+   a logistic or linear model without the relationship matrix is fitted with `glm`, and by
+   default (`--isCovariateOffset=TRUE`) its linear predictor enters the mixed model as a fixed
+   offset, so that the mixed model estimates the intercept only.
+2. **The genotypes.** Every marker is read into two bits per sample, missing genotypes filled
+   with the most likely genotype. Markers with a minor allele frequency of at least
+   `--minMAFforGRM` and a missing rate of at most `--maxMissingRateforGRM` form the
+   relationship matrix; 1,000 markers drawn at random (R's generator, `set.seed(1)` in the
+   script) are set aside for the variance ratios when their minor allele count is at least 20.
+3. **The fit.** Penalised quasi-likelihood with the average-information algorithm: the
+   coefficients given the variance components, then the variance components from the score
+   and the average information. Every product with the inverse covariance matrix is a
+   conjugate-gradient solve in single precision whose every step is a pass over all markers
+   and samples (the matrix is never formed). The trace in the score is estimated with 30
+   random vectors (`set.seed(200)`, more when their coefficient of variation is above
+   `--traceCVcutoff`). This is where the time goes.
+4. **Leaving one chromosome out.** For every chromosome 1 to 22 the coefficients are fitted
+   again with the matrix of the other chromosomes, each starting from the fit before it.
+5. **The variance ratios.** For 30 of the markers set aside, in a random order, the variance
+   of the score with the relationship matrix is divided by the variance without it; their
+   mean is the ratio step 2 multiplies its variances with (10 more markers while the
+   coefficient of variation is above `--ratioCVcutoff`). A second ratio is written for the
+   test without covariate adjustment (`null_noXadj`).
+6. **The files.** `<prefix>.rda`, an R list with the fit, the fits without each chromosome and
+   the matrices of the score test, and `<prefix>.varianceRatio.txt`.
+
+## 7. Step 2, the single-variant tests, step by step
+
+1. The model for the chromosome named by `--chrom` (with `--LOCO=TRUE`) and the variance
+   ratios are read. The markers of the fileset are put in order of chromosome, position and
+   marker ID.
+2. For every marker: allele frequency and missing rate over the samples of the model, the
+   filters, the flip to the minor allele, missing genotypes filled (`--impute_method`).
+3. The score test: the genotypes of the carriers are adjusted for the covariates and the
+   score and its variance computed from the carriers alone; the variance is multiplied by the
+   variance ratio (by the ratio of the marker's count category when step 1 wrote several).
+   The p-value is the upper tail of a chi-square with one degree of freedom.
+4. Binary traits: when the statistic is more than `--SPAcutoff` standard deviations from zero
+   the p-value comes from a saddlepoint approximation of the null distribution of the score
+   (the non-carriers by their mean and variance when at least half of the samples are
+   non-carriers), and for markers with a minor allele count of at most `--max_MAC_for_ER`
+   from an exact test that enumerates which carriers are cases.
+5. One line per marker that passes the filters.
+
+## 8. What the bytes rest on
+
+| Piece | In the original | Here |
+|---|---|---|
+| The table | data.table 1.18.6 `fread`, R's `merge` and `order` | `fast_base::fread`, `fast_rstats::text` |
+| The order of sample IDs (it numbers the rows of the model) | R's `sort` in the session's locale: the root collation of ICU in the image (C.UTF-8) | the same order for printable ASCII; other IDs stop |
+| `glm`, `lm`, `qr`, `solve`, `%*%` | R 4.5.2 over OpenBLAS 0.3.34 | `fast_r_openblas` |
+| Vectors and small matrices of the C++ code | Armadillo 15.6 over OpenBLAS (`sdot`, `sgemv`, `dgemv`, small inverses) | `src/step1/arma.rs`, `src/step2/num.rs`, `fast_openblas` |
+| The pass over the markers | one dot product and one update per marker, in `float` | the same sums in the same order, read from the packed genotypes |
+| Random draws | R's generator with the seeds above | `fast_rlib::rng` |
+| The model file | `save()` | `fast_rstats::serialize`; the stream inside the compressed file is R's, byte for byte |
+| `exp`, `log`, `pow` | glibc | `fast_libm` |
+| Normal and chi-square tails, `lchoose` | R's `pnorm`, `qnorm`, `pchisq`; Boost 1.90 for the chi-square tail and the normal quantile of the exact test | `fast_rlib`; Boost's two functions are computed to 28 digits and rounded |
+| Numbers in the result file | C++ streams (six significant digits), `%.6E` for p-values | the same formatting |
+
+Two points on what "the same" means:
+
+* **The model file** is compared by the stream inside the compressed file. R stores in it,
+  beside the numbers, whether it had already turned the row names into text at the moment of
+  saving. That depends on which options were used; saige_fast writes what R wrote in each of
+  the 36 option sets that were run, so the stream is the same bytes there, and in any case R
+  loads an object that is `identical()`.
+* **The result file of step 2** holds numbers with six or seven significant digits. Boost
+  computes the chi-square tail in the processor's extended precision, whose last bits are not
+  specified across processors; saige_fast computes the value itself to 28 digits and rounds.
+  The two can only differ when the exact value sits within about 1e-16 of the boundary
+  between two printed numbers. No such case occurred in the 690,000 tests that were compared.
+
+## 9. What was found in SAIGE on the way
+
+None of these is reported upstream; they are written down so that users know.
+
+* **The results of step 1 depend on the number of threads.** With several threads SAIGE adds
+  the markers' contributions per thread and then the partial sums, so the sums round
+  differently: the variance components and everything after them change from about the
+  seventh digit. `--nThreads=1` does not hold SAIGE to one thread either (the environment
+  variable `RCPP_PARALLEL_NUM_THREADS=1` does). saige_fast gives the result of one thread
+  with any number of threads.
+* **The few samples whose genotypes varied between runs** on processors with AVX-512 in
+  SAIGE 1.5.1 (section 3.3) came from a buffer that step 1 read before writing it. 1.5.3
+  initialises it; this is why 1.5.3 is the pinned version for steps 1 and 2.
+* **The numbering of the rows in the model file follows the locale of the R session**, because
+  R sorts the sample IDs with the session's collation. The numbers are labels only; no result
+  depends on them.
+* **Step 2 with `--nThreads` above 1** ended without a result file and without an error in our
+  run on 50,000 samples. All comparisons use one thread.
+* **`--rangestoIncludeFile` with a PLINK fileset** leaves no markers and stops with "No markers
+  on chrom ... are found" (ranges are applied to VCF input only). Reproduced.
+* **A marker that is not on an autosome among those drawn for the variance ratios** makes the
+  loop skip the marker after it as well. Reproduced.
+* **The marker stored first in the fileset** is read from wherever the file happens to stand
+  when it is not the first marker to be tested (the code seeks only to markers after the
+  first). With markers in the order of the file, the usual case, nothing goes wrong;
+  saige_fast follows the file position as SAIGE does and stops where SAIGE would read past
+  the file.
+* **The exact test counts its configurations with factorials in `int`**, which overflow from
+  13 carriers on. SAIGE's default (`--max_MAC_for_ER=4`) stays far below; saige_fast refuses
+  values above 12.
+* **The defaults of the R functions differ from those of the scripts** (`isCovariateOffset`
+  is FALSE in `fitNULLGLMM()` and TRUE in `step1_fitNULLGLMM.R`; the count categories of the
+  variance ratios start at 10 in step 1 and at 10.5 in `SPAGMMATtest()`). The commands follow
+  the scripts and the R functions of `r/saige_fast.R` follow SAIGE's R functions.

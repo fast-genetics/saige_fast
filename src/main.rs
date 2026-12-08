@@ -5,7 +5,7 @@ use fast_rstats::matrixmarket as mtx;
 use saige_fast::sparse::{self, Opts, Seed};
 use std::collections::HashMap;
 
-const HELP: &str = "saige_fast: the sparse genetic relationship matrix of SAIGE 1.5.1 (createSparseGRM.R), with SAIGE's numbers
+const HELP: &str = "saige_fast: three steps of SAIGE with SAIGE's files: the sparse relationship matrix (createSparseGRM.R, SAIGE 1.5.1),\nthe null model (step1_fitNULLGLMM.R) and the single-variant tests (step2_SPAtests.R, both SAIGE 1.5.3)
 
   saige_fast createSparseGRM --plinkFile=<prefix> --outputPrefix=<prefix> [options]
       --plinkFile=<prefix>                 the PLINK fileset <prefix>; or --bedFile, --bimFile, --famFile
@@ -170,11 +170,13 @@ fn selftest() -> Result<(), String> {
 
 fn main() {
     let argv: Vec<String> = std::env::args().skip(1).collect();
-    if argv.is_empty() || argv.iter().any(|a| a == "-h" || a == "--help") { println!("{HELP}"); return; }
+    if argv.is_empty() || argv.iter().any(|a| a == "-h" || a == "--help") { println!("{HELP}\n\n{}\n\n{}", saige_fast::step1::cli::HELP, saige_fast::step2::HELP); return; }
     if argv[0] == "--version" || argv[0] == "-V" { println!("saige_fast {}", env!("CARGO_PKG_VERSION")); return; }
     let r = match argv[0].as_str() {
         "createSparseGRM" => create(&argv[1..]),
         "exportSparseGRM" => export(&argv[1..]),
+        "fitNULLGLMM" | "step1" => options(&argv[1..]).and_then(saige_fast::step1::cli::run),
+        "SPAtests" | "step2" => options(&argv[1..]).and_then(saige_fast::step2::run),
         "selftest" => selftest(),
         c => Err(format!("unknown command: {c} (see saige_fast --help)")),
     };

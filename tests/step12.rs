@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Steps 1 and 2 against SAIGE 1.5.3 on the small simulated data set of tests/key/step12
+//! (examples/sim_fileset.rs and examples/sim_pheno.rs made it; SAIGE's files came from
+//! validation/step1/run_cases.sh and validation/step2/run_cases.sh in the image of
+//! container/original/saige_1.5.3.def). The cases are those of the two cases_small.txt files.
+//! Step 1: the stream inside the model file and the variance ratio file, byte for byte.
+//! Step 2: the result file, byte for byte, with SAIGE's model and with the model of this build.
+use std::collections::HashMap;
+
+const KEY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/key/step12");
+
+fn cases(file: &str) -> Vec<Vec<String>> {
+    let text = std::fs::read_to_string(format!("{}/validation/{file}", env!("CARGO_MANIFEST_DIR"))).unwrap();
+    text.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty()).map(|l| l.split_whitespace().map(|s| s.to_string()).collect()).collect()
+}
+
+fn options(words: &[String]) -> HashMap<String, String> {
+    words.iter().map(|w| { let (k, v) = w.trim_start_matches("--").split_once('=').unwrap_or_else(|| panic!("an option without a value: {w}")); (k.to_string(), v.to_string()) }).collect()
+}
+
+fn scratch(name: &str) -> String {
+    let d = std::env::temp_dir().join(format!("saige_fast_step12_{}_{name}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    d.to_string_lossy().to_string()
+}
+
+fn bytes_of(path: &str) -> Vec<u8> { std::fs::read(path).unwrap_or_else(|e| panic!("{path}: {e}")) }
+
+/// Step 1 of one case: (the stream of the model file, the text of the variance ratio file).
+fn step1(words: &[String], prefix: &str) -> (Vec<u8>, String) {
+    let mut a = options(words);
+    a.insert("plinkFile".into(), format!("{KEY}/small"));
+    a.insert("phenoFile".into(), format!("{KEY}/pheno.txt"));
+    a.insert("sampleIDColinphenoFile".into(), "IID".into());
+    a.insert("outputPrefix".into(), prefix.to_string());
+    let o = saige_fast::step1::cli::parse(a).unwrap();
+    let run = saige_fast::step1::fit_full(&o, &mut saige_fast::step1::fit::NoHook).unwrap();
+    let obj = saige_fast::step1::model::model_object(&run, &o).unwrap();
+    std::fs::write(format!("{prefix}.rda"), saige_fast::step1::model::model_file(&obj)).unwrap();
+    let vr = saige_fast::step1::varratio::file_text(run.var_ratio.as_ref().unwrap());
+    std::fs::write(format!("{prefix}.varianceRatio.txt"), &vr).unwrap();
+    (saige_fast::step1::model::model_stream(&obj), vr)
+}
+
+#[test]
+fn step1_gives_the_files_of_saige() {
+    let dir = scratch("s1");
+    let mut bad = Vec::new();
+    for c in cases("step1/cases_small.txt") {
+        let name = &c[0];
+        let (stream, vr) = step1(&c[1..], &format!("{dir}/{name}"));
+        let want = fast_rstats::serialize::gunzip(&bytes_of(&format!("{KEY}/s1/{name}.rda"))).unwrap();
+        let want_vr = String::from_utf8(bytes_of(&format!("{KEY}/s1/{name}.varianceRatio.txt"))).unwrap();
+        if stream != want { bad.push(format!("{name}: the model")); }
+        // the same on several threads
+        let mut threaded = c[1..].to_vec();
+        threaded.push("--nThreads=3".to_string());
+        if step1(&threaded, &format!("{dir}/{name}_t3")).0 != want { bad.push(format!("{name}: the model on three threads")); }
+        if vr != want_vr { bad.push(format!("{name}: the variance ratios")); }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(bad.is_empty(), "different from SAIGE 1.5.3: {bad:?}");
+}
+
+/// The pass over the markers with and without the vector forms of its inner loops, on one
+/// thread and on several: the same bits (the solver behind every number of step 1).
+#[test]
+fn the_vector_forms_give_the_bits_of_the_plain_path() {
+    use saige_fast::step1::solver::{FullGrm, Sigma};
+    let c = &cases("step1/cases_small.txt")[0];
+    let mut a = options(&c[1..]);
+    a.insert("plinkFile".into(), format!("{KEY}/small"));
+    a.insert("phenoFile".into(), format!("{KEY}/pheno.txt"));
+    a.insert("sampleIDColinphenoFile".into(), "IID".into());
+    a.insert("outputPrefix".into(), "unused".into());
+    let o = saige_fast::step1::cli::parse(a).unwrap();
+    let run = saige_fast::step1::fit_full(&o, &mut saige_fast::step1::fit::NoHook).unwrap();
+    let g = run.geno.as_ref().unwrap();
+    let n = g.n;
+    let b: Vec<f32> = (0..n).map(|i| ((i * 7919 % 1009) as f32 - 504.0) / 311.0).collect();
+    let w = vec![0.21f32; n];
+    let mut results = Vec::new();
+    for (simd, threads) in [(false, 1), (true, 1), (false, 3), (true, 3)] {
+        let mut s = FullGrm::new(g, false, 500, 1e-5);
+        s.simd = simd && s.simd;
+        s.threads = threads;
+        let k = s.kin(&b);
+        s.loco = Some((100, 219));
+        let kl = s.kin(&b);
+        s.loco = None;
+        let x = s.solve(&w, [0.5, 0.4], &b);
+        results.push((k, kl, x));
+    }
+    let bits = |v: &[f32]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+    for r in &results[1..] {
+        assert_eq!(bits(&r.0), bits(&results[0].0), "K b");
+        assert_eq!(bits(&r.1), bits(&results[0].1), "K b without a chromosome");
+        assert_eq!(bits(&r.2), bits(&results[0].2), "the solution");
+    }
+}
+
+#[test]
+fn step2_gives_the_file_of_saige() {
+    let dir = scratch("s2");
+    // the models of this build, for the second round
+    for c in cases("step1/cases_small.txt") { step1(&c[1..], &format!("{dir}/{}", c[0])); }
+    let mut bad = Vec::new();
+    for c in cases("step2/cases_small.txt") {
+        let (name, model) = (&c[0], &c[1]);
+        assert_eq!(c[2], "@BIG");
+        let want = bytes_of(&format!("{KEY}/s2/{name}.txt"));
+        for (round, models) in [("the model of SAIGE", format!("{KEY}/s1")), ("the model of this build", dir.clone())] {
+            for threads in [1, 3] {
+                let mut a = options(&c[3..]);
+                a.insert("bedFile".into(), format!("{KEY}/small.bed"));
+                a.entry("AlleleOrder".into()).or_insert("alt-first".into());
+                a.entry("LOCO".into()).or_insert("TRUE".into());
+                a.insert("GMMATmodelFile".into(), format!("{models}/{model}.rda"));
+                a.insert("varianceRatioFile".into(), format!("{models}/{model}.varianceRatio.txt"));
+                a.insert("nThreads".into(), threads.to_string());
+                let out = format!("{dir}/{name}.txt");
+                a.insert("SAIGEOutputFile".into(), out.clone());
+                saige_fast::step2::run(a).unwrap();
+                if bytes_of(&out) != want { bad.push(format!("{name} with {round}, {threads} thread(s)")); }
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(bad.is_empty(), "different from SAIGE 1.5.3: {bad:?}");
+}

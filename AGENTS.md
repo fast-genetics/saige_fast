@@ -1,10 +1,13 @@
 # saige_fast (notes for people, scripts and AI agents)
 
-saige_fast makes the sparse genetic relationship matrix that SAIGE's first command,
-`createSparseGRM.R`, makes from a PLINK fileset (SAIGE 1.5.1), and writes the same file. It
-also writes that matrix in the formats of other programs. The rest of SAIGE (the null model,
-the association tests) is not here. Part 1 is how to use it, part 2 how to work on this
-repository.
+saige_fast does three steps of SAIGE and writes SAIGE's files: the sparse genetic
+relationship matrix of `createSparseGRM.R` (SAIGE 1.5.1), the null model and the variance
+ratios of `step1_fitNULLGLMM.R` with the full relationship matrix, and the single-variant
+tests of `step2_SPAtests.R` for a PLINK fileset (both SAIGE 1.5.3), for binary and
+quantitative traits. It also writes the sparse matrix in the formats of other programs. Not
+here: the sparse-matrix route of step 1, survival traits, set-based tests (SAIGE-GENE+),
+VCF, BGEN and PGEN input, conditioning, Firth estimates. Part 1 is how to use it, part 2 how
+to work on this repository.
 
 # Part 1: using the tool
 
@@ -102,6 +105,50 @@ saige_fast createSparseGRM --plinkFile=mydata --outputPrefix=out --nThreads=16
   candidate pairs and the pairs kept. Memory: the fileset is not held in memory; about
   8 kB per sample for the first stage (3.3 GB at 400,000 samples).
 
+## `fitNULLGLMM` (step 1)
+
+```bash
+saige_fast fitNULLGLMM --plinkFile=grm_markers --phenoFile=pheno.txt --phenoCol=y --traitType=binary \
+    --covarColList=age,sex,pc1,pc2 --qCovarColList=sex --sampleIDColinphenoFile=IID --outputPrefix=out --nThreads=16
+# writes out.rda (the null model) and out.varianceRatio.txt, the two files step 2 takes
+```
+
+The options are those of `step1_fitNULLGLMM.R` under the same names and with the same
+defaults (`saige_fast --help` lists them). The result is SAIGE 1.5.3's on one thread, with
+any `--nThreads`: SAIGE's own result changes with its threads from about the seventh digit.
+Time is spent in the passes over all markers and samples; it grows with their product and
+with the number of iterations, which is larger for a binary trait. With several threads a
+second copy of the packed genotypes is held (samples x markers / 4 bytes each).
+
+Refused with a message: `--traitType=survival` and the other trait types,
+`--useSparseGRMtoFitNULL=TRUE` and `--sparseGRMFile` (the sparse route),
+`--useSparseGRMforVarRatio=TRUE`, `--isLowMemLOCO=TRUE`, `--skipModelFitting=TRUE`, the
+sex-specific options, more than 32 covariates fitted in the mixed model
+(`--isCovariateOffset=FALSE`), sample IDs outside printable ASCII.
+
+## `SPAtests` (step 2)
+
+```bash
+saige_fast SPAtests --bedFile=chr1.bed --bimFile=chr1.bim --famFile=chr1.fam --chrom=1 --LOCO=TRUE \
+    --GMMATmodelFile=out.rda --varianceRatioFile=out.varianceRatio.txt --SAIGEOutputFile=chr1.txt --nThreads=16
+# writes chr1.txt: CHR POS MarkerID Allele1 Allele2 AC_Allele2 AF_Allele2 MissingRate BETA SE Tstat var p.value ...
+```
+
+The options are those of `step2_SPAtests.R`. The model may come from SAIGE or from
+saige_fast, and SAIGE's step 2 reads a model of saige_fast. The result file is SAIGE's byte
+for byte, with any number of threads. For a binary trait the columns `p.value.NA`, `Is.SPA`,
+`AF_case`, `AF_ctrl`, `N_case`, `N_ctrl` follow, with `--is_output_moreDetails=TRUE` the four
+genotype counts; for a quantitative trait `N`. `AlleleOrder` is `alt-first` by default, as in
+SAIGE: the first allele of the marker table is the one tested (`Allele2` of the output).
+
+Per CPU second step 2 costs what SAIGE's costs: both spend it on the same sums over the
+carriers of each marker. What is gained is threads, memory and the start-up of R.
+
+Refused with a message: VCF, BGEN, SAV and PGEN input, `--groupFile` (set-based tests), a
+sparse matrix, `--condition`, `--is_Firth_beta=TRUE`, `--is_fastTest=TRUE`,
+`--subSampleFile`, the X chromosome rewrite for males, `--is_overwrite_output=FALSE` (no
+restart; SAIGE's `.index` file is not written), `--max_MAC_for_ER` above 12.
+
 ## For other programs
 
 ```bash
@@ -148,6 +195,22 @@ left as SAIGE leaves it: like SAIGE's function, it draws the markers from the st
 session (call `set.seed(1)` first for the script's result). It can be called any number of
 times in a session; SAIGE's function cannot (`docs/SAIGE_NOTES.md`).
 
+### Steps 1 and 2 from R
+
+```r
+source("r/saige_fast.R")
+set.seed(1)   # step1_fitNULLGLMM.R does this before it calls fitNULLGLMM()
+fitNULLGLMM_fast(plinkFile = "grm_markers", phenoFile = "pheno.txt", phenoCol = "y", traitType = "binary",
+                 covarColList = c("age", "sex"), sampleIDColinphenoFile = "IID", outputPrefix = "out", nThreads = 8)
+SPAGMMATtest_fast(bedFile = "chr1.bed", bimFile = "chr1.bim", famFile = "chr1.fam", chrom = "1",
+                  GMMATmodelFile = "out.rda", varianceRatioFile = "out.varianceRatio.txt", SAIGEOutputFile = "chr1.txt")
+```
+
+The arguments and defaults are those of `SAIGE::fitNULLGLMM()` and `SAIGE::SPAGMMATtest()`
+(which differ from the scripts' defaults in places: `isCovariateOffset` is FALSE in the
+function and TRUE in the script). Like SAIGE's function, `fitNULLGLMM_fast()` draws from the
+session's random generator and leaves it in the state SAIGE leaves it in.
+
 ## Exit status, warnings, errors
 
 * 0: done. 1: stopped, with `Error: <message>` on standard error. Where SAIGE stops (fewer
@@ -167,6 +230,10 @@ times in a session; SAIGE's function cannot (`docs/SAIGE_NOTES.md`).
 * Do not use the matrix as a full relationship matrix: pairs below the cut-off are absent.
 * Do not pass an unpruned sequencing fileset: it works, but SAIGE's method is meant for
   common, pruned markers, and the time of the second stage grows with the markers.
+* Do not compare a model of step 1 with one SAIGE fitted on several threads, or without
+  `RCPP_PARALLEL_NUM_THREADS=1`: SAIGE's own models differ between numbers of threads. Compare
+  with SAIGE on one thread.
+* Do not expect step 2 to need less CPU time than SAIGE's: it needs the same. Use the threads.
 * saige_fast reads no table of statistics and no p-value: nothing here depends on one.
 
 # Part 2: improving this repository
@@ -203,6 +270,22 @@ From [fast_core](https://github.com/fast-genetics/fast_core): `fast_openblas` (O
 `sample`), `fast_rstats` (`matrixmarket`: the file `Matrix::writeMM` writes; numbers as R
 pastes them into the file name).
 
+Steps 1 and 2:
+
+| Path | Holds |
+|---|---|
+| `src/step1/frame.rs`, `prep.rs` | the phenotype table as R builds it; the transform of the covariates and the fits without the relationship matrix |
+| `src/step1/geno1.rs`, `kernel.rs`, `solver.rs` | the packed genotypes; the two inner loops with AVX2 and FMA; the product with the relationship matrix and the conjugate-gradient solve, on one or several threads |
+| `src/step1/fit.rs`, `varratio.rs`, `model.rs` | the average-information fit, the variance ratios, the model as R saves it |
+| `src/step1/arma.rs`, `cli.rs` | Armadillo's operations on floats; the options of step 1 |
+| `src/step2/mod.rs` | the model, the order of the markers, the score tests, the result file, the options |
+| `src/step2/spa.rs`, `er.rs`, `num.rs` | the saddlepoint approximation; the exact test; printing, sums and tails |
+| `tests/step12.rs`, `tests/key/step12/` | the bundled answer key of both steps (SAIGE 1.5.3 on 240 simulated people) |
+| `tests/step1_record.rs`, `validation/step1/record.R` | every intermediate result of SAIGE's step 1, recorded and replayed (needs the records) |
+| `validation/step1/`, `validation/step2/` | the case lists and `run_cases.sh` (SAIGE or saige_fast over the cases) |
+| `validation/bench_step12.sh`, `validation/step12_from_r.R` | the benchmark of both steps; the calls from R against SAIGE's functions |
+| `examples/sim_fileset.rs`, `examples/sim_pheno.rs` | the simulated fileset and phenotypes of the bundled key and the benchmark |
+
 ## Rules for a change
 
 * **A change to a code path that affects results comes with the validation rerun:** `cargo
@@ -224,6 +307,12 @@ pastes them into the file name).
   Check the other targets before pushing: `cargo check --release --tests --target
   aarch64-apple-darwin` (and `x86_64-pc-windows-msvc`, `aarch64-unknown-linux-gnu`). That is
   weaker than running the tests there.
+* **Steps 1 and 2 have one mode:** SAIGE 1.5.3 on one thread. A speed-up there must keep
+  every sum in SAIGE's order (the tests replay SAIGE's files byte for byte); a change of the
+  arithmetic would be a second, named mode with its own validation, not a change of this one.
+* **The threads of step 1** split the markers for the dot products and the samples for the
+  sums, never a sum; `the_vector_forms_give_the_bits_of_the_plain_path` in `tests/step12.rs`
+  holds the vector forms and the threads to the plain path.
 * **A new export format** is added in `src/export.rs`, and is not announced before the real
   program has read it in `validation/consumers/`.
 * **Releasing:** raise `version` in `Cargo.toml` and add `docs/releases/vX.Y.Z.md` in a pull

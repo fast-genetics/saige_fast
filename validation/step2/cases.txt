@@ -1,0 +1,33 @@
+# Step 2 cases (single-variant tests) on SAIGE's example data: a name, the step 1 case whose
+# model and variance ratios are used (validation/step1/cases.txt), then the options.
+# @BIG is the fileset step 1 was fitted on (128,868 markers, many of them rare), @SMALL the
+# fileset of 100 markers of SAIGE's example; both as PLINK binary filesets.
+b_default	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_output_moreDetails=TRUE
+b_chr7	b_default	@BIG --chrom=7 --minMAF=0 --minMAC=0.5
+b_plain	b_default	@BIG --chrom=2 --minMAC=20
+b_maf	b_default	@BIG --chrom=3 --minMAF=0.05 --maxMissing=0.01
+b_noer	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --max_MAC_for_ER=0
+b_spa3	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --SPAcutoff=3 --is_output_moreDetails=TRUE
+b_noadj	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_noadjCov=TRUE
+b_firth	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=0.05
+b_reffirst	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --AlleleOrder=ref-first --is_output_moreDetails=TRUE
+b_chunk	b_default	@BIG --chrom=4 --minMAF=0 --minMAC=0.5 --markers_per_chunk=1000
+b_noloco	b_noloco	@BIG --LOCO=FALSE --minMAF=0 --minMAC=0.5
+b_covfit	b_covfit	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_output_moreDetails=TRUE
+b_notransform	b_notransform	@BIG --chrom=1 --minMAF=0 --minMAC=0.5
+b_nocov	b_nocov	@BIG --chrom=1 --minMAF=0 --minMAC=0.5
+b_catevr	b_catevr	@BIG --chrom=1 --minMAF=0 --minMAC=0.5
+b_include	b_include	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_output_moreDetails=TRUE
+b_missing	b_missing	@BIG --chrom=1 --minMAF=0 --minMAC=0.5
+b_factor	b_factor	@BIG --chrom=1 --minMAF=0 --minMAC=0.5
+b_small	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --is_output_moreDetails=TRUE
+b_ranges	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --rangestoIncludeFile=$IN/includerange_oneline.txt
+q_default	q_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_output_moreDetails=TRUE
+q_plain	q_default	@BIG --chrom=2 --minMAC=20
+q_noloco	q_noloco	@BIG --LOCO=FALSE --minMAF=0 --minMAC=0.5
+q_covfit	q_covfit	@BIG --chrom=1 --minMAF=0 --minMAC=0.5
+q_raw	q_raw	@BIG --chrom=1 --minMAF=0 --minMAC=0.5
+q_noadj	q_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_noadjCov=TRUE
+q_catevr	q_catevr	@BIG --chrom=1 --minMAF=0 --minMAC=0.5
+q_missing	q_missing	@BIG --chrom=1 --minMAF=0 --minMAC=0.5
+q_small	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --is_output_moreDetails=TRUE

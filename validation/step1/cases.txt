@@ -1,0 +1,33 @@
+# Step 1 cases on SAIGE's example data: a name, then the options added to the common ones.
+# @Q stands for the quantitative trait (--phenoCol=y_quantitative --traitType=quantitative),
+# @B for the binary one; @COV for the four covariates of SAIGE's example.
+# $D is the directory of derived phenotype tables (make_inputs.sh).
+b_default	@B @COV
+b_noloco	@B @COV --LOCO=FALSE
+b_covfit	@B @COV --isCovariateOffset=FALSE
+b_notransform	@B @COV --isCovariateTransform=FALSE
+b_notransform_covfit	@B @COV --isCovariateTransform=FALSE --isCovariateOffset=FALSE
+b_nocov	@B
+b_onecov	@B --covarColList=x1
+b_catevr	@B @COV --isCateVarianceRatio=TRUE
+b_novr	@B @COV --skipVarianceRatioEstimation=TRUE
+b_diagone	@B @COV --isDiagofKinSetAsOne=TRUE
+b_maf	@B @COV --minMAFforGRM=0.05 --maxMissingRateforGRM=0.05
+b_fit	@B @COV --tol=0.005 --nrun=10 --tauInit=1,0.5 --traceCVcutoff=0.01
+b_vr50	@B @COV --numRandomMarkerforVarianceRatio=50 --ratioCVcutoff=0.0005
+b_nonauto	@B @COV --includeNonautoMarkersforVarRatio=TRUE
+b_include	@B @COV --SampleIDIncludeFile=$D/include.txt
+b_missing	@B @COV --phenoFile=$D/pheno_missing.txt
+b_factor	@B --phenoFile=$D/pheno_factor.txt --covarColList=x1,x2,grp --qCovarColList=x2,grp
+b_shuffled	@B @COV --phenoFile=$D/pheno_shuffled.txt
+b_mincount	@B --covarColList=x1,x2,a9,a10,a1 --qCovarColList=a9,a10,a1 --minCovariateCount=40
+q_default	@Q @COV --invNormalize=TRUE
+q_noloco	@Q @COV --invNormalize=TRUE --LOCO=FALSE
+q_covfit	@Q @COV --invNormalize=TRUE --isCovariateOffset=FALSE
+q_raw	@Q @COV
+q_notransform	@Q @COV --invNormalize=TRUE --isCovariateTransform=FALSE
+q_nocov	@Q --invNormalize=TRUE
+q_catevr	@Q @COV --invNormalize=TRUE --isCateVarianceRatio=TRUE
+q_missing	@Q @COV --invNormalize=TRUE --phenoFile=$D/pheno_missing.txt
+q_factor	@Q --invNormalize=TRUE --phenoFile=$D/pheno_factor.txt --covarColList=x1,x2,grp --qCovarColList=x2,grp --isCovariateOffset=FALSE
+q_include	@Q @COV --invNormalize=TRUE --SampleIDIncludeFile=$D/include.txt

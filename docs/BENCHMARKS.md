@@ -343,3 +343,64 @@ VALIDATION.md).
   for all candidates instead of starting threads for every marker.
 * **The fileset is never unpacked into memory.**
 * **Threads split the pairs, not a pair.** So the result cannot depend on them.
+
+## 8. Steps 1 and 2 (against SAIGE 1.5.3)
+
+Measured as above (CPU time is user plus system from `/usr/bin/time`), on the cloud machine
+(AMD EPYC, Zen 3, 8 cores reserved), both programs in SAIGE's image, one run after the other
+in one container (`validation/bench_step12.sh`). Data: simulated cohorts with families
+(`validation/synthetic/simulate.py`), 100,000 markers of which 99,005 pass the filters of
+the relationship matrix; phenotypes with half of their variance from 2,000 causal markers
+(`examples/sim_pheno.rs`), two covariates; the binary trait has 10% cases. Step 2 tests all
+100,000 markers with the model just fitted. SAIGE is held to one thread through the
+environment except where its threads are named.
+
+### 5,000 people, one thread each
+
+| | SAIGE: CPU s | wall s | peak MB | saige_fast: CPU s | wall s | peak MB | CPU ratio |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Step 1, quantitative | 664 | 674 | 463 | 129 | 132 | 142 | 5.1 |
+| Step 1, binary | 219 | 222 | 469 | 37 | 38 | 141 | 5.9 |
+| Step 2, quantitative | 24.8 | 24.0 | 383 | 9.9 | 10.0 | 34 | 2.5 |
+| Step 2, binary | 29.7 | 29.5 | 403 | 15.4 | 15.7 | 36 | 1.9 |
+
+All eight files of saige_fast (two models, two variance ratio files, two result files of
+100,000 tests each) are SAIGE's byte for byte. About eight of SAIGE's seconds in step 2 are
+the start of R and the loading of its packages.
+
+With 8 threads saige_fast needs 39 s (quantitative) and 12 s (binary) of wall time for step 1
+and 2 to 3 s for step 2, with the same files; step 1 then uses 226 and 65 CPU seconds and
+258 MB (the threads read a second copy of the packed genotypes).
+
+### 50,000 people, quantitative trait
+
+| | SAIGE: CPU s | wall s | peak GB | saige_fast: CPU s | wall s | peak GB | CPU ratio |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Step 1, 8 threads each | 8,678 | 1,186 | 1.67 | 1,795 | 255 | 2.48 | 4.8 |
+| Step 2, one thread each | 115.5 | 115.9 | 0.40 | 93.0 | 94.5 | 0.08 | 1.2 |
+
+Step 2 of saige_fast on 8 threads: 14.5 s of wall time (100 CPU seconds). SAIGE's step 2 was
+run on one thread: with `--nThreads=8` it ended without a result file. The models of this
+table are not compared: SAIGE's own result on 8 threads differs from its result on one
+thread, which is what saige_fast gives; step 2 with SAIGE's model gave SAIGE's file byte for
+byte (VALIDATION.md, section 6).
+
+### What this says
+
+* **Step 1** is where the time of an analysis goes, and it grows with people times markers
+  times iterations: about five times less CPU time, on one thread and on eight, with every
+  number unchanged. Not more, because the result is held to SAIGE's single-precision sums in
+  SAIGE's order: every pass still visits every genotype twice.
+* **Step 2** costs nearly what SAIGE's costs once the cohort is large (1.2 times less CPU at
+  50,000 people): both programs spend the time on the same sums over the carriers of each
+  marker, and SAIGE's C++ does that well. For small cohorts the difference is R's start-up.
+  What saige_fast adds is that the tests run on several threads with the same result, in a
+  fifth of the memory.
+* A biobank-size run of steps 1 and 2 was not measured.
+
+### Called from R
+
+`fitNULLGLMM_fast()` and `SPAGMMATtest_fast()` start the program and return nothing, as
+SAIGE's functions do. On the bundled data set (240 people) step 1 took 0.3 to 0.5 s against
+1.1 to 1.9 s for `SAIGE::fitNULLGLMM()`, and step 2 0.1 to 0.2 s against 2.1 to 4.8 s
+(`validation/step12_from_r.R`); for real cohorts the times are those of the tables above.
