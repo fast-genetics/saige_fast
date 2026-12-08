@@ -13,14 +13,15 @@ tm() { label=$1; shift; /usr/bin/time -f "$label: cpu_user %U cpu_sys %S wall %e
 for tr in $TRAITS; do
   x=""; [ $tr = quantitative ] && x="--invNormalize=TRUE"
   s1="--plinkFile=$G --phenoFile=$P --phenoCol=y_$tr --covarColList=x1,x2 --sampleIDColinphenoFile=IID --traitType=$tr $x --outputPrefix=$OUT/$tr --nThreads=$T --IsOverwriteVarianceRatioFile=TRUE"
-  s2="--bedFile=$G.bed --bimFile=$G.bim --famFile=$G.fam --AlleleOrder=alt-first --LOCO=FALSE --minMAF=0 --minMAC=0.5 --GMMATmodelFile=$OUT/$tr.rda --varianceRatioFile=$OUT/$tr.varianceRatio.txt --SAIGEOutputFile=$OUT/$tr.step2.txt --nThreads=$T"
+  s2="--bedFile=$G.bed --bimFile=$G.bim --famFile=$G.fam --AlleleOrder=alt-first --LOCO=FALSE --minMAF=0 --minMAC=0.5 --GMMATmodelFile=$OUT/$tr.rda --varianceRatioFile=$OUT/$tr.varianceRatio.txt --SAIGEOutputFile=$OUT/$tr.step2.txt"
   if [ "$MODE" = original ]; then
     cd /app
     tm ${tr}_step1_t$T pixi run step1_fitNULLGLMM.R $s1
-    tm ${tr}_step2_t$T pixi run step2_SPAtests.R $s2
+    # step 2 of SAIGE on one thread: with --nThreads above 1 it ended without a result file in our runs
+    tm ${tr}_step2_t1 pixi run step2_SPAtests.R $s2 --nThreads=1
   else
     tm ${tr}_step1_t$T saige_fast fitNULLGLMM $s1
-    tm ${tr}_step2_t$T saige_fast SPAtests $s2
+    tm ${tr}_step2_t$T saige_fast SPAtests $s2 --nThreads=$T
   fi
   cat "$OUT/$tr.varianceRatio.txt"; wc -l < "$OUT/$tr.step2.txt"
 done
