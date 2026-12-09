@@ -292,6 +292,12 @@ Steps 1 and 2:
   test --release`, and for `src/geno.rs`, `src/sparse.rs` and `src/refine.rs` the public
   campaign (`docs/VALIDATION.md`, "Running it"). The exact mode must stay identical; do not
   loosen a comparison.
+* **Raising the tag of a shared crate** (`fast_core`) is not a change to a code path that affects
+  results: a released routine there never changes a bit, and that repository's CI holds it
+  to that. It comes with the bundled key (`cargo test --release`), which CI runs on the pull request, and
+  with nothing more; the public campaign is for changes to the code of this repository.
+  The pull request is opened by the crate's release, and says whether a routine used here
+  was rewritten: then see [CONTRIBUTING.md, "Raising a pin"](https://github.com/fast-genetics/skills/blob/main/CONTRIBUTING.md#raising-a-pin).
 * **Everything is `float` arithmetic in a fixed order.** The first stage is OpenBLAS's
   kernel: four running sums of eight lanes with fused multiply-adds, folded in its order,
   the last elements in double. The second stage is a product rounded to `float`, then a sum
