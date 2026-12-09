@@ -1,0 +1,19 @@
+people	step	trait	threads_saige	threads_fast	saige_cpu_s	saige_wall_s	saige_peak_mb	fast_cpu_s	fast_wall_s	fast_peak_mb	same_machine	data
+5000	1	quantitative	1	1	568.53	577.74	463	111.72	113.92	141	yes	simulated (validation/synthetic/cohorts.tsv)
+5000	1	binary	1	1	174.58	177.52	469	32.78	34.21	141	yes	simulated
+5000	2	quantitative	1	1	21.49	21.91	382	9.55	12.16	36	yes	simulated
+5000	2	binary	1	1	27.72	28.33	403	14.38	18.52	34	yes	simulated
+50000	1	quantitative	8	8	7782.14	1065.94	1675	1731.51	255.90	2476	yes	simulated
+50000	1	binary	8	8	4208.63	609.15	1673	920.34	140.70	2477	yes	simulated
+50000	2	quantitative	1	1	109.10	111.30	397	89.20	93.53	75	yes	simulated
+50000	2	binary	1	1	156.72	159.12	435	126.72	132.94	77	yes	simulated
+50000	1 sparse	quantitative	1	1	81.08	82.26	1680	12.67	13.11	1362	yes	simulated
+50000	1 sparse	binary	1	1	81.54	82.83	1670	12.98	13.95	1362	yes	simulated
+400000	1	quantitative	32	32	153122.62	5529.80	12328	26619.92	1163.73	19727	no: saige_fast on Zen 4, SAIGE on Zen 3	simulated
+400000	1	binary	32	32	79387.16	3106.47	12288	12763.90	581.44	19724	no: saige_fast on Zen 4, SAIGE on Zen 3	simulated
+400000	2	quantitative	1	32	935.35	947.18	566	678.38	27.30	2070	no: saige_fast on Zen 4, SAIGE on Zen 3	simulated
+400000	2	binary	1	32	1175.47	1191.23	891	717.05	35.80	2085	no: saige_fast on Zen 4, SAIGE on Zen 3	simulated
+800000	1	quantitative	32	32	290754.82	10346.39	24174	88101.98	3455.68	39431	no: SAIGE on Zen 4, saige_fast on Zen 3	simulated
+800000	1	binary	32	32	204323.09	7545.26	24287	57353.81	2203.01	39433	no: SAIGE on Zen 4, saige_fast on Zen 3	simulated
+800000	2	quantitative	1	32	1455.97	1478.45	729	2581.51	111.83	3593	no: SAIGE on Zen 4, saige_fast on Zen 3	simulated
+800000	2	binary	1	32	1765.60	1793.37	1443	2426.18	113.40	3712	no: SAIGE on Zen 4, saige_fast on Zen 3	simulated

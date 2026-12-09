@@ -13,18 +13,21 @@ to work on this repository.
 
 ## What of the original is here, and what is not
 
-saige_fast is a small part of SAIGE 1.5.1: its first command. The null model and the
-association tests are not here; run SAIGE for them, on the matrix this tool writes.
+saige_fast holds three commands of SAIGE: the sparse relationship matrix (SAIGE 1.5.1), the
+null model and the single-variant tests (SAIGE 1.5.3).
 
 | Here | As |
 |---|---|
 | `createSparseGRM.R`, with its options, and `SAIGE::createSparseGRM()` | `createSparseGRM`, `createSparseGRM_fast()` in R |
 | The matrix in the formats of GCTA fastGWA and GRAB, and read into R for GMMAT, STAAR and GENESIS | `--export`, `exportSparseGRM`, `read_sparse_grm()` |
+| `step1_fitNULLGLMM.R` and `SAIGE::fitNULLGLMM()` for binary and quantitative traits, with the full relationship matrix or a sparse one | `fitNULLGLMM`, `fitNULLGLMM_fast()` in R |
+| `step2_SPAtests.R` and `SAIGE::SPAGMMATtest()`: the single-variant tests for a PLINK fileset, with the saddlepoint approximation and the exact test of the rarest variants | `SPAtests`, `SPAGMMATtest_fast()` in R |
 
 | Not here | Why |
 |---|---|
-| The null model (`step1_fitNULLGLMM.R`) | not ported; proposed in fast-genetics/skills, issue 56 |
-| The association tests (`step2_SPAtests.R`), SAIGE-GENE+ and SAIGE-QTL | not ported; the same proposal |
+| Survival traits, the sex-specific options, the low-memory leave-one-chromosome-out of step 1, a sparse matrix for the variance ratios only | not ported yet; refused with a message |
+| VCF, BGEN, SAV and PGEN input of step 2, conditioning, Firth estimates, `--is_fastTest`, a sparse matrix in step 2 | not ported yet; refused with a message |
+| The set-based tests of SAIGE-GENE+, SAIGE-QTL, RareEffect, the LD matrices | not ported; SAIGE-GENE+ is the next part proposed in fast-genetics/skills, issue 56 |
 
 To have a part added, look first whether it is listed here, then propose it in an issue of
 [fast-genetics/skills](https://github.com/fast-genetics/skills/issues) that names this tool: a part

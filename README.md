@@ -1,6 +1,6 @@
 <h1 align="center">saige_fast</h1>
 
-<p align="center"><b>Three steps of SAIGE, with SAIGE's files byte for byte: the sparse relationship matrix,<br>the null model and the single-variant tests. The null model at 5× less CPU time, the matrix at 4 to 51×.</b></p>
+<p align="center"><b>SAIGE's sparse relationship matrix, null model and single-variant tests, with SAIGE's files byte for byte.<br>The matrix at up to 51× less CPU time, the null model at about 5×, and the matrix also written for GCTA, GRAB, GMMAT and STAAR.</b></p>
 
 <p align="center">
   <a href="https://github.com/fast-genetics/saige_fast/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/fast-genetics/saige_fast?color=2a78d6"></a>
@@ -9,32 +9,73 @@
   <a href="docs/VALIDATION.md"><img alt="validated" src="https://img.shields.io/badge/validated-384%20runs%20identical-1baf7a"></a>
 </p>
 
-| 5× | 51× | 0 of 384 | 1 file |
+| 51× | 13× | 5× | 0 of 384 |
 |:---:|:---:|:---:|:---:|
-| less CPU time for the null model (step 1), on one thread and on eight | less CPU time for the sparse matrix over the 1000 Genomes campaign; 4 to 7× for 50,000 people and more | runs differ from SAIGE held to one thread | no dependencies, Linux, macOS, Windows |
+| less CPU time for the sparse relationship matrix over the public 1000 Genomes campaign | less wall time for the matrix of 200,000 people, both programs on 16 threads | less CPU time for the null model (step 1), up to 800,000 people | runs differ from SAIGE held to one thread |
 
-saige_fast is a rewrite of three commands of [SAIGE](https://github.com/saigegit/SAIGE):
+saige_fast is a rewrite of three commands of [SAIGE](https://github.com/saigegit/SAIGE), in
+one program with no dependencies:
 
 | Command of SAIGE | Here | Against SAIGE |
 |---|---|---|
-| `createSparseGRM.R`: the related pairs of a cohort as a sparse matrix | `saige_fast createSparseGRM` | the same file; 4 to 51× less CPU time |
-| `step1_fitNULLGLMM.R`: the null mixed model and the variance ratios, with the full or a sparse relationship matrix, binary and quantitative traits | `saige_fast fitNULLGLMM` | the same two files; about 5× less CPU time with the full matrix up to 800,000 people, 6× with a sparse one |
+| `createSparseGRM.R`: the related pairs of a cohort as a sparse relationship matrix | `saige_fast createSparseGRM` | the same file; 4 to 51× less CPU time, 13× less wall time on 16 threads; also written for other programs |
+| `step1_fitNULLGLMM.R`: the null mixed model and the variance ratios, with the full or a sparse relationship matrix, binary and quantitative traits | `saige_fast fitNULLGLMM` | the same two files; about 5× less CPU time with the full matrix, 6× with a sparse one |
 | `step2_SPAtests.R`: the single-variant tests, for a PLINK fileset | `saige_fast SPAtests` | the same file; 1.2 to 2.3× less CPU time on one thread, and on many threads: 2 minutes at 800,000 people where SAIGE needs 25 |
 
 The methods are unchanged and every operation is done in SAIGE's order, so the files are the
-same, and each program reads the other's files. Not here: survival traits, the set-based tests of SAIGE-GENE+, VCF, BGEN and PGEN input
-([limitations](#limitations)). The sparse matrix is also written for GCTA fastGWA and GRAB
-and read into R for GMMAT and STAAR. For a few thousand people SAIGE itself is fine, if it
-is held to one thread ([when SAIGE is fine](docs/BENCHMARKS.md#3-when-saige-itself-is-fine)).
+same, and each program reads the other's files: a matrix or a model of saige_fast can go
+into SAIGE, and the other way round. Not here: survival traits, the set-based tests of
+SAIGE-GENE+, VCF, BGEN and PGEN input ([limitations](#limitations); the full list in
+[AGENTS.md](AGENTS.md#what-of-the-original-is-here-and-what-is-not)). For a few thousand
+people SAIGE itself is fine, if it is held to one thread
+([when SAIGE is fine](docs/BENCHMARKS.md#3-when-saige-itself-is-fine)).
 
-It covers SAIGE's first command, `createSparseGRM`, not the null model or the association tests: [what is here and what is not](AGENTS.md#what-of-the-original-is-here-and-what-is-not).
+## The sparse relationship matrix (`createSparseGRM`)
+
+The matrix of related pairs that SAIGE, SAIGE-GENE+ and SAIGE-QTL take, the same file as
+SAIGE's `createSparseGRM.R`, at a fraction of the time:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/headline-dark.svg">
-  <img alt="CPU time of SAIGE and saige_fast for the sparse relationship matrix of 10,000, 100,000 and 400,000 people" src="docs/img/headline-light.svg" width="760">
+  <img alt="Time of SAIGE and saige_fast for the sparse relationship matrix: 1000 Genomes, and simulated cohorts of 10,000 to 400,000 people" src="docs/img/headline-light.svg" width="760">
 </picture>
 
-<sub>CPU time for 100,000 markers on simulated cohorts with families. Grey: SAIGE 1.5.1 held to one thread, its cheapest way to run (with its own threads it needs more CPU time, and for small cohorts more wall time too). Blue: saige_fast, one thread for the first two rows; for 400,000 people 32 threads, 4.6 minutes of wall time, with SAIGE's bar an estimate from its scaling. The number on the right is the ratio.</sub>
+<sub>Grey: SAIGE 1.5.1; blue: saige_fast, both on the same machine. The first row is the whole public campaign on the 1000 Genomes panel (17 runs over its continental groups and settings, one thread each). The others are simulated cohorts with families and 100,000 markers: one thread each for 10,000 and 100,000 people (SAIGE's cheapest way to run); 16 threads each for 200,000, as SAIGE's documentation runs it, where its threads cost it more than they bring; for 400,000 people saige_fast on 32 threads (4.6 minutes of wall time) against an estimate of SAIGE from its scaling. The gain is largest for the cohorts of a few thousand people that most studies have, and settles at about four times in CPU time for very large cohorts, where both programs are bound by comparing every pair.</sub>
+
+**The matrix for other programs.** The same command writes the matrix in the formats other
+mixed-model tools take, so one matrix serves all of them:
+
+| Program | How | Written or read |
+|---|---|---|
+| SAIGE, SAIGE-GENE+, SAIGE-QTL | the default | `<prefix>.sparseGRM.mtx` and `.sampleIDs.txt`, SAIGE's own files |
+| GCTA fastGWA | `--export=gcta` | `.grm.sp` and `.grm.id`, for `--grm-sparse` |
+| GRAB (run with POLMM) | `--export=grab` | `.SparseGRM.txt`, for `SparseGRMFile` |
+| GMMAT, STAAR, GENESIS (R) | `read_sparse_grm()` in `r/saige_fast.R` | a sparse matrix with the sample IDs as names, the `kins` of `glmmkin()` and `fit_null_glmmkin()`, the `cov.mat` of `fitNullModel()` |
+| A matrix made by SAIGE | `saige_fast exportSparseGRM --format=gcta\|grab` | the same files, from an existing `.mtx` |
+
+Each export was run through the real program on 10,000 simulated people, next to that
+program's own route: GCTA found the same 4,010 related pairs, and the -log10 p-values of
+GCTA fastGWA, GMMAT and GRAB with this matrix and with their own correlate at 0.999998 or
+better; STAAR's set test runs on it ([the details](#the-matrix-in-other-programs)).
+
+```bash
+saige_fast createSparseGRM --plinkFile=mydata --outputPrefix=out --nThreads=16 --export=gcta,grab
+```
+
+## The null model and the tests (steps 1 and 2)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/steps-dark.svg">
+  <img alt="Time of SAIGE and saige_fast for the null model and the single-variant tests on simulated cohorts of 5,000 to 800,000 people" src="docs/img/steps-light.svg" width="760">
+</picture>
+
+<sub>Simulated cohorts with families, 100,000 markers, quantitative trait (the binary trait gives the same picture); SAIGE 1.5.3. Up to 50,000 people both programs ran one after the other on one machine. At 800,000 people each had its own container of 32 cores, and the two landed on different processor generations (SAIGE on the newer one), so that ratio leans in SAIGE's favour. Step 2 of SAIGE runs on one thread: with several it ended without a result file. All numbers, the binary trait and the memory: [docs/BENCHMARKS.md](docs/BENCHMARKS.md), section 8.</sub>
+
+Step 1 is where the time of an analysis goes. It is held to SAIGE's single-precision sums in
+SAIGE's order, so that the model is SAIGE's to the last bit, and that bounds the gain at
+about five times. Step 2 costs about what SAIGE's costs per CPU second, because both do the
+same sums over the carriers of each marker; the gain there is the threads, with the same
+result on any number of them.
 
 ## Install
 
@@ -158,6 +199,7 @@ message. Everything is in [AGENTS.md](AGENTS.md).
 
 </details>
 
+<a name="the-matrix-in-other-programs"></a>
 <details>
 <summary><b>The matrix in other programs</b></summary>
 
