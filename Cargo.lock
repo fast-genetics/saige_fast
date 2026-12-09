@@ -25,26 +25,26 @@ dependencies = [
 
 [[package]]
 name = "fast_base"
-version = "0.12.0"
-source = "git+https://github.com/fast-genetics/fast_core?tag=v0.12.0#7f503a98d515a159eac9f684113e5b3f55a50248"
+version = "0.14.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.14.0#e59cd59e18dba3476424785f23b7917b6b5a7f74"
 
 [[package]]
 name = "fast_libm"
-version = "0.12.0"
-source = "git+https://github.com/fast-genetics/fast_core?tag=v0.12.0#7f503a98d515a159eac9f684113e5b3f55a50248"
+version = "0.14.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.14.0#e59cd59e18dba3476424785f23b7917b6b5a7f74"
 
 [[package]]
 name = "fast_openblas"
-version = "0.12.0"
-source = "git+https://github.com/fast-genetics/fast_core?tag=v0.12.0#7f503a98d515a159eac9f684113e5b3f55a50248"
+version = "0.14.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.14.0#e59cd59e18dba3476424785f23b7917b6b5a7f74"
 dependencies = [
  "fast_base",
 ]
 
 [[package]]
 name = "fast_r_openblas"
-version = "0.12.0"
-source = "git+https://github.com/fast-genetics/fast_core?tag=v0.12.0#7f503a98d515a159eac9f684113e5b3f55a50248"
+version = "0.14.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.14.0#e59cd59e18dba3476424785f23b7917b6b5a7f74"
 dependencies = [
  "fast_base",
  "fast_libm",
@@ -54,8 +54,8 @@ dependencies = [
 
 [[package]]
 name = "fast_rlib"
-version = "0.12.0"
-source = "git+https://github.com/fast-genetics/fast_core?tag=v0.12.0#7f503a98d515a159eac9f684113e5b3f55a50248"
+version = "0.14.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.14.0#e59cd59e18dba3476424785f23b7917b6b5a7f74"
 dependencies = [
  "fast_base",
  "fast_libm",
@@ -63,8 +63,8 @@ dependencies = [
 
 [[package]]
 name = "fast_rstats"
-version = "0.12.0"
-source = "git+https://github.com/fast-genetics/fast_core?tag=v0.12.0#7f503a98d515a159eac9f684113e5b3f55a50248"
+version = "0.14.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.14.0#e59cd59e18dba3476424785f23b7917b6b5a7f74"
 dependencies = [
  "fast_base",
  "fast_libm",
