@@ -18,8 +18,8 @@ saige_fast is a rewrite of three commands of [SAIGE](https://github.com/saigegit
 | Command of SAIGE | Here | Against SAIGE |
 |---|---|---|
 | `createSparseGRM.R`: the related pairs of a cohort as a sparse matrix | `saige_fast createSparseGRM` | the same file; 4 to 51× less CPU time |
-| `step1_fitNULLGLMM.R`: the null mixed model and the variance ratios, with the full or a sparse relationship matrix, binary and quantitative traits | `saige_fast fitNULLGLMM` | the same two files; about 5× less CPU time with the full matrix, 6 to 7× with a sparse one |
-| `step2_SPAtests.R`: the single-variant tests, for a PLINK fileset | `saige_fast SPAtests` | the same file; 1.2 to 2.5× less CPU time, on several threads, in a fifth of the memory |
+| `step1_fitNULLGLMM.R`: the null mixed model and the variance ratios, with the full or a sparse relationship matrix, binary and quantitative traits | `saige_fast fitNULLGLMM` | the same two files; about 5× less CPU time with the full matrix up to 800,000 people, 6× with a sparse one |
+| `step2_SPAtests.R`: the single-variant tests, for a PLINK fileset | `saige_fast SPAtests` | the same file; 1.2 to 2.3× less CPU time on one thread, and on many threads: 2 minutes at 800,000 people where SAIGE needs 25 |
 
 The methods are unchanged and every operation is done in SAIGE's order, so the files are the
 same, and each program reads the other's files. Not here: survival traits, the set-based tests of SAIGE-GENE+, VCF, BGEN and PGEN input
@@ -217,25 +217,33 @@ both take seconds and SAIGE is fine. All tables, the machines and the other prog
 <details>
 <summary><b>Steps 1 and 2: time and memory</b></summary>
 
-CPU seconds (wall seconds in brackets), 100,000 markers, both programs in one container
-one after the other; SAIGE 1.5.3 held to one thread except where its threads are named:
+On **simulated** cohorts of 5,000 to 800,000 people with families, 100,000 markers
+(`validation/synthetic/cohorts.tsv` makes them again); SAIGE 1.5.3 held to one thread except
+where its threads are named:
 
-| | SAIGE | saige_fast | ratio |
+| | SAIGE | saige_fast | CPU ratio |
 |---|---:|---:|---:|
-| Step 1, 5,000 people, quantitative, one thread | 664 (674) | 129 (132) | 5.1 |
-| Step 1, 5,000 people, binary, one thread | 219 (222) | 37 (38) | 5.9 |
-| Step 1, 50,000 people, quantitative, 8 threads | 8,678 (1,186) | 1,795 (255) | 4.8 |
-| Step 1 with a sparse matrix, 50,000 people, quantitative and binary, one thread | 94 and 89 | 13 and 14 | 7.1 and 6.2 |
-| Step 2, 5,000 people, 100,000 tests, one thread | 25 to 30 | 10 to 15 | 1.9 to 2.5 |
-| Step 2, 50,000 people, 100,000 tests, one thread | 116 (116) | 93 (94) | 1.2 |
+| Step 1, 5,000 people, quantitative, one thread | 569 CPU s | 112 CPU s | 5.1 |
+| Step 1, 5,000 people, binary, one thread | 175 CPU s | 33 CPU s | 5.3 |
+| Step 1, 50,000 people, quantitative and binary, 8 threads | 2.16 and 1.17 CPU h | 0.48 and 0.26 CPU h | 4.5 and 4.6 |
+| Step 1, 400,000 people, quantitative and binary, 32 threads | 92 and 52 min (42.5 and 22.1 CPU h) | 19 and 10 min (7.4 and 3.5 CPU h) | 5.8 and 6.2 * |
+| Step 1, 800,000 people, quantitative and binary, 32 threads | 2 h 52 and 2 h 6 (80.8 and 56.8 CPU h) | 58 and 37 min (24.5 and 15.9 CPU h) | 3.3 and 3.6 * |
+| Step 1 with a sparse matrix, 50,000 people, one thread | 81 and 82 CPU s | 13 and 13 CPU s | 6.4 and 6.3 |
+| Step 2, 50,000 people, 100,000 tests, one thread | 109 and 157 CPU s | 89 and 127 CPU s | 1.2 |
+| Step 2, 800,000 people, 100,000 tests | 25 and 30 min (one thread) | 2 min (32 threads) | |
+
+\* The two programs ran in separate containers that landed on different processor
+generations (at 400,000 saige_fast on the newer, at 800,000 SAIGE), which moves the ratio by
+ten per cent or more; up to 50,000 they ran on one machine.
 
 Step 1 is where the time of an analysis goes; it is held to SAIGE's single-precision sums in
 SAIGE's order, which bounds the gain at about five. Step 2 costs nearly what SAIGE's costs
-for a large cohort, because both do the same sums over the carriers of each marker; here it
-also runs on several threads with the same result (14.5 s of wall time on 8 for the last
-row) and in a fifth of the memory (76 MB against 397 MB). Step 1 on several threads holds a
-second copy of the packed genotypes (2.5 GB against SAIGE's 1.7 GB at 50,000 people).
-Details: [docs/BENCHMARKS.md](docs/BENCHMARKS.md), section 8.
+per CPU second for a large cohort, because both do the same sums over the carriers of each
+marker; it runs on many threads with the same result, where SAIGE's step 2 runs on one. With
+32 threads step 1 needs more memory than SAIGE (39 GB against 24 GB at 800,000 people),
+because the threads read a second copy of the packed genotypes. At every size step 2 of
+saige_fast on SAIGE's own model gave SAIGE's result file byte for byte. Details:
+[docs/BENCHMARKS.md](docs/BENCHMARKS.md), section 8.
 
 </details>
 

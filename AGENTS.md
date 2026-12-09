@@ -298,7 +298,8 @@ Steps 1 and 2:
 | `tests/step1_record.rs`, `validation/step1/record.R` | every intermediate result of SAIGE's step 1, recorded and replayed (needs the records) |
 | `validation/step1/`, `validation/step2/` | the case lists and `run_cases.sh` (SAIGE or saige_fast over the cases) |
 | `validation/bench_step12.sh`, `validation/step12_from_r.R` | the benchmark of both steps; the calls from R against SAIGE's functions |
-| `examples/sim_fileset.rs`, `examples/sim_pheno.rs` | the simulated fileset and phenotypes of the bundled key and the benchmark |
+| `examples/sim_fileset.rs`, `examples/sim_pheno.rs` | the small simulated fileset and its phenotypes of the bundled key |
+| `validation/synthetic/simulate.py`, `cohorts.tsv` | the reference simulator of the port-tool skill (with `--mixed-model-table` for the phenotype table of a mixed model) and the cohorts of the benchmarks with their hashes |
 
 ## Rules for a change
 

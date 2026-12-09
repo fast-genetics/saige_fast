@@ -1,0 +1,12 @@
+# The simulated cohorts of the benchmarks of steps 1 and 2 (docs/BENCHMARKS.md, section 8). Simulated data: they support
+# claims about time and memory, not identity with SAIGE. Made with validation/synthetic/simulate.py and numpy 1.26.4
+# (numpy does not promise its random stream across versions: check the hashes). The files are not in the repository.
+# Every cohort: simulate.py --n <people> --m 100000 --k 1 --fst 0.001 --admixed 0.0 --related 0.2 --duplicates 0.001
+#   --spectrum common --missing 0.005 --seed 1 --chunk <chunk> --traits 2 --causal 2000 --h2 0.5 --mixed-model-table
+#   --prevalence 0.1 --out h<people>
+# (the chunk changes only the memory of the simulation, not its files). The phenotype table for SAIGE is h<people>.glmm.tsv.
+people	chunk	families_of_eight	copies	sha256_genotype_file_bed	sha256_table_for_mixed_models_glmm_tsv
+5000	2000	125	5	355d3f2cbbdadc2adafef36627da7f99a562e2f5b74b7c63c38ab35d1861740d	c475c47bfcb2096fdb927917b7a2444f89ea24d7399cc21068dafe11a8e7edca
+50000	2000	1250	50	3f5c49cc281daa0ba842f6209b15c190c477c2e7ade3eff23c1aeea1ac29d7a3	65eba3789da1886548b19000e9917a77d92477f5dd6d5af90b9ea9e9ee1fabf8
+400000	400	10000	400	13cb33d25c9b7b8af1e98549fa11f96be433b2ef5419aa34a3055a7a7e3b32a9	668a7631b562e1b2339cb1d20687486111f34f774b582aa1329e8fc956b2d58f
+800000	200	20000	800	d7d76801c16e1b766ccdd17ea5f6edc99bd3972cb64b9c1324c8996accee7877	e0842286c81da7f40a266d74ef378c114233f8023b26a275d3d74bf2aa9aad52

@@ -346,54 +346,81 @@ VALIDATION.md).
 
 ## 8. Steps 1 and 2 (against SAIGE 1.5.3)
 
+**All numbers of this section are from simulated cohorts.** They support claims about time
+and memory; the claim of identity with SAIGE rests on its example data and the bundled key
+(VALIDATION.md, section 6).
+
 Measured as above (CPU time is user plus system from `/usr/bin/time`), on the cloud machine
-(AMD EPYC, Zen 3, 8 cores reserved), both programs in SAIGE's image, one run after the other
-in one container (`validation/bench_step12.sh`). Data: simulated cohorts with families
-(`validation/synthetic/simulate.py`), 100,000 markers of which 99,005 pass the filters of
-the relationship matrix; phenotypes with half of their variance from 2,000 causal markers
-(`examples/sim_pheno.rs`), two covariates; the binary trait has 10% cases. Step 2 tests all
-100,000 markers with the model just fitted. SAIGE is held to one thread through the
-environment except where its threads are named.
+(AMD EPYC), both programs in SAIGE's image (`validation/bench_step12.sh`). Data: four cohorts
+of 5,000 to 800,000 people made by `validation/synthetic/simulate.py` with one setting each
+for everything but the size (one population, a fifth of the people in families of eight,
+0.1% duplicates, 0.5% missing genotypes, 100,000 common markers of which 99,005 pass the
+filters of the relationship matrix; two traits with half of their variance from 2,000 causal
+markers, two covariates, 10% cases for the binary trait). The command, the numpy version and
+the hashes of every cohort are in `validation/synthetic/cohorts.tsv`; anyone can make them
+again and check the hashes. Step 2 tests all 100,000 markers with the model just fitted,
+without leaving chromosomes out. SAIGE is held to one thread through the environment except
+where its threads are named; its step 2 always ran on one thread, because with `--nThreads=8`
+it ended without a result file at 50,000 people.
 
-### 5,000 people, one thread each
+**Machines.** Up to 50,000 people both programs ran one after the other in one container
+(8 cores, Zen 3), so their ratios are clean. At 400,000 and 800,000 people each program had
+its own container of 32 cores, run at the same time, and the two landed on different
+processor generations: at 400,000 saige_fast on Zen 4 and SAIGE on Zen 3, at 800,000 the
+other way round. The same run differs by roughly ten per cent or more between the two, so
+the ratios at these sizes lean towards whichever program had the newer processor; the two
+sizes bracket the true ratio.
 
-| | SAIGE: CPU s | wall s | peak MB | saige_fast: CPU s | wall s | peak MB | CPU ratio |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Step 1, quantitative | 664 | 674 | 463 | 129 | 132 | 142 | 5.1 |
-| Step 1, binary | 219 | 222 | 469 | 37 | 38 | 141 | 5.9 |
-| Step 2, quantitative | 24.8 | 24.0 | 383 | 9.9 | 10.0 | 34 | 2.5 |
-| Step 2, binary | 29.7 | 29.5 | 403 | 15.4 | 15.7 | 36 | 1.9 |
+### Step 1, the null model
 
-All eight files of saige_fast (two models, two variance ratio files, two result files of
-100,000 tests each) are SAIGE's byte for byte. About eight of SAIGE's seconds in step 2 are
-the start of R and the loading of its packages.
+| People | Threads | Trait | SAIGE: CPU | wall | peak | saige_fast: CPU | wall | peak | CPU ratio |
+|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| 5,000 | 1 | quantitative | 569 s | 578 s | 0.46 GB | 112 s | 114 s | 0.14 GB | 5.1 |
+| 5,000 | 1 | binary | 175 s | 178 s | 0.47 GB | 33 s | 34 s | 0.14 GB | 5.3 |
+| 50,000 | 8 | quantitative | 2.16 h | 18 min | 1.7 GB | 0.48 h | 4.3 min | 2.5 GB | 4.5 |
+| 50,000 | 8 | binary | 1.17 h | 10 min | 1.7 GB | 0.26 h | 2.3 min | 2.5 GB | 4.6 |
+| 400,000 | 32 | quantitative | 42.5 h | 92 min | 12.3 GB | 7.4 h | 19 min | 19.7 GB | 5.8 * |
+| 400,000 | 32 | binary | 22.1 h | 52 min | 12.3 GB | 3.5 h | 10 min | 19.7 GB | 6.2 * |
+| 800,000 | 32 | quantitative | 80.8 h | 2 h 52 min | 24.2 GB | 24.5 h | 58 min | 39.4 GB | 3.3 * |
+| 800,000 | 32 | binary | 56.8 h | 2 h 6 min | 24.3 GB | 15.9 h | 37 min | 39.4 GB | 3.6 * |
 
-With 8 threads saige_fast needs 39 s (quantitative) and 12 s (binary) of wall time for step 1
-and 2 to 3 s for step 2, with the same files; step 1 then uses 226 and 65 CPU seconds and
-258 MB (the threads read a second copy of the packed genotypes).
+\* Different processors, see "Machines". At 5,000 people all files of both programs (two
+models, two variance ratio files) are the same bytes. Beyond that the models are not
+compared: SAIGE's model on several threads differs from its model on one thread, which is
+what saige_fast gives. With 8 threads at 5,000 people saige_fast needs 38 s and 12 s of wall
+time with the same files.
 
-### 50,000 people, quantitative trait
+**Memory.** saige_fast on several threads holds a second copy of the packed genotypes (one
+piece per thread), so it needs more memory than SAIGE at scale: about 1.6 times as much at
+400,000 and 800,000 people. On one thread it needs a third of SAIGE's.
 
-| | SAIGE: CPU s | wall s | peak GB | saige_fast: CPU s | wall s | peak GB | CPU ratio |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Step 1, 8 threads each | 8,678 | 1,186 | 1.67 | 1,795 | 255 | 2.48 | 4.8 |
-| Step 2, one thread each | 115.5 | 115.9 | 0.40 | 93.0 | 94.5 | 0.08 | 1.2 |
+### Step 2, the single-variant tests (100,000 tests)
 
-Step 2 of saige_fast on 8 threads: 14.5 s of wall time (100 CPU seconds). SAIGE's step 2 was
-run on one thread: with `--nThreads=8` it ended without a result file. The models of this
-table are not compared: SAIGE's own result on 8 threads differs from its result on one
-thread, which is what saige_fast gives; step 2 with SAIGE's model gave SAIGE's file byte for
-byte (VALIDATION.md, section 6).
+| People | Trait | SAIGE, 1 thread: CPU | wall | peak | saige_fast, 1 thread: CPU | wall | saige_fast, more threads: CPU | wall | peak |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 5,000 | quantitative | 21.5 s | 22 s | 0.38 GB | 9.6 s | 12 s | 10.3 s (8) | 3.4 s | 0.04 GB |
+| 5,000 | binary | 27.7 s | 28 s | 0.40 GB | 14.4 s | 19 s | 15.1 s (8) | 4.4 s | 0.04 GB |
+| 50,000 | quantitative | 109 s | 111 s | 0.40 GB | 89 s | 94 s | 91 s (8) | 14 s | 0.13 GB |
+| 50,000 | binary | 157 s | 159 s | 0.43 GB | 127 s | 133 s | 128 s (8) | 23 s | 0.14 GB |
+| 400,000 | quantitative | 935 s | 16 min | 0.57 GB | | | 678 s (32) | 27 s | 2.1 GB |
+| 400,000 | binary | 1,176 s | 20 min | 0.89 GB | | | 717 s (32) | 36 s | 2.1 GB |
+| 800,000 | quantitative | 1,456 s | 25 min | 0.73 GB | | | 2,582 s (32) | 112 s | 3.6 GB |
+| 800,000 | binary | 1,766 s | 30 min | 1.44 GB | | | 2,426 s (32) | 113 s | 3.7 GB |
+
+At every size step 2 of saige_fast with SAIGE's own model gave SAIGE's result file byte for
+byte (at 50,000 on one thread, at 400,000 and 800,000 on 32 threads). At 400,000 and 800,000
+saige_fast was not run on one thread, and SAIGE ran on the other processor (see
+"Machines"): those rows show wall time against wall time, not CPU against CPU.
 
 ### Step 1 with a sparse relationship matrix, 50,000 people
 
-The matrix of `createSparseGRM` (19,054 related pairs above 0.125), one thread each, the two
-programs one after the other:
+The matrix of `createSparseGRM` of the same cohort (19,054 related pairs above 0.125), one
+thread each, the two programs one after the other in one container:
 
 | | SAIGE: CPU s | wall s | peak GB | saige_fast: CPU s | wall s | peak GB | CPU ratio |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Quantitative | 94.0 | 92.6 | 1.67 | 13.3 | 13.5 | 1.36 | 7.1 |
-| Binary | 89.4 | 86.8 | 1.67 | 14.4 | 14.6 | 1.37 | 6.2 |
+| Quantitative | 81.1 | 82.3 | 1.68 | 12.7 | 13.1 | 1.36 | 6.4 |
+| Binary | 81.5 | 82.8 | 1.67 | 13.0 | 14.0 | 1.36 | 6.3 |
 
 The models and the variance ratios are SAIGE's byte for byte. This route is cheap in both
 programs: most of what remains is reading the fileset, which both do because the variance
@@ -402,15 +429,21 @@ ratios need its markers.
 ### What this says
 
 * **Step 1** is where the time of an analysis goes, and it grows with people times markers
-  times iterations: about five times less CPU time, on one thread and on eight, with every
-  number unchanged. Not more, because the result is held to SAIGE's single-precision sums in
-  SAIGE's order: every pass still visits every genotype twice.
-* **Step 2** costs nearly what SAIGE's costs once the cohort is large (1.2 times less CPU at
-  50,000 people): both programs spend the time on the same sums over the carriers of each
-  marker, and SAIGE's C++ does that well. For small cohorts the difference is R's start-up.
-  What saige_fast adds is that the tests run on several threads with the same result, in a
-  fifth of the memory.
-* A biobank-size run of steps 1 and 2 was not measured.
+  times iterations. saige_fast needs about 4.5 to 5 times less CPU time where the two ran on
+  one machine, and between 3.3 and 6.2 times at 400,000 and 800,000 people where they did
+  not, with every number of the result unchanged. Not more, because the result is held to
+  SAIGE's single-precision sums in SAIGE's order: every pass still visits every genotype
+  twice. At 800,000 people with 32 threads: 58 minutes against SAIGE's 2 hours 52 for a
+  quantitative trait, 37 minutes against 2 hours 6 for a binary one.
+* **Step 2** costs on one thread nearly what SAIGE's costs once the cohort is large (1.2
+  times less CPU at 50,000 people): both programs spend the time on the same sums over the
+  carriers of each marker, and SAIGE's C++ does that well. What saige_fast adds is that the
+  tests run on many threads with the same result: two minutes at 800,000 people where SAIGE
+  needs 25 to 30. On 32 threads it then uses more CPU time in total than SAIGE on one.
+* **Memory** is the cost of the threads in step 1: 39 GB at 800,000 people against SAIGE's
+  24 GB.
+* Not measured: cohorts with more population structure, with linkage disequilibrium, or with
+  many more markers in the relationship matrix; real biobank data.
 
 ### Called from R
 
