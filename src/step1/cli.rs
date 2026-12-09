@@ -5,7 +5,8 @@ use super::{fit_full, model, varratio, Opts};
 use std::collections::HashMap;
 
 pub const HELP: &str = "  saige_fast fitNULLGLMM --plinkFile=<prefix> --phenoFile=<file> --phenoCol=<name> --outputPrefix=<prefix> [options]
-      Step 1 of SAIGE 1.5.3 (step1_fitNULLGLMM.R) with the full relationship matrix: the null model
+      Step 1 of SAIGE 1.5.3 (step1_fitNULLGLMM.R) with the full relationship matrix, or with a sparse one
+      (--useSparseGRMtoFitNULL=TRUE --sparseGRMFile=<.mtx> --sparseGRMSampleIDFile=<file> [--relatednessCutoff]): the null model
       <prefix>.rda and the variance ratios <prefix>.varianceRatio.txt, both read by step 2 of SAIGE.
       The options have SAIGE's names and defaults:
       --plinkFile | --bedFile --bimFile --famFile, --phenoFile, --phenoCol, --sampleIDColinphenoFile (IID),
@@ -17,8 +18,8 @@ pub const HELP: &str = "  saige_fast fitNULLGLMM --plinkFile=<prefix> --phenoFil
       --includeNonautoMarkersforVarRatio (FALSE), --minMAFforGRM (0.01), --maxMissingRateforGRM (0.15),
       --minCovariateCount (-1), --isDiagofKinSetAsOne (FALSE), --SampleIDIncludeFile,
       --outputPrefix_varRatio, --IsOverwriteVarianceRatioFile (FALSE), --nThreads, --memoryChunk, --SPAcutoff
-      Not ported, and refused when asked for: survival traits, the sparse matrix in the fit or in the
-      variance ratios, sex-specific runs, --isLowMemLOCO=TRUE, --skipModelFitting=TRUE.";
+      Not ported, and refused when asked for: survival traits, a sparse matrix for the variance ratios
+      only, --usePCGwithSparseGRM=TRUE, sex-specific runs, --isLowMemLOCO=TRUE, --skipModelFitting=TRUE.";
 
 fn logical(v: &str, name: &str) -> Result<bool, String> {
     match v { "TRUE" | "T" | "true" | "True" => Ok(true), "FALSE" | "F" | "false" | "False" => Ok(false), _ => Err(format!("--{name}={v}: TRUE or FALSE is needed")) }
@@ -92,14 +93,25 @@ pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
     // accepted and without effect on the result
     for k in ["memoryChunk", "SPAcutoff"] { let _ = take(k); }
     // not ported: refused when they ask for something else than the default
-    for (k, default) in [("useSparseGRMtoFitNULL", "FALSE"), ("usePCGwithSparseGRM", "FALSE"), ("useSparseGRMforVarRatio", "FALSE"), ("isLowMemLOCO", "FALSE"),
+    o.use_sparse_grm_null = flag(take("useSparseGRMtoFitNULL"), "useSparseGRMtoFitNULL", false)?;
+    o.sparse_grm_file = take("sparseGRMFile").unwrap_or_default();
+    o.sparse_grm_ids = take("sparseGRMSampleIDFile").unwrap_or_default();
+    o.relatedness_cutoff = num(take("relatednessCutoff"), "relatednessCutoff", 0.0)?;
+    if o.use_sparse_grm_null {
+        if o.sparse_grm_file.is_empty() || o.sparse_grm_ids.is_empty() { return Err("--useSparseGRMtoFitNULL=TRUE needs --sparseGRMFile and --sparseGRMSampleIDFile".to_string()); }
+        if o.skip_variance_ratio { return Err("--skipVarianceRatioEstimation=TRUE with a sparse matrix is not ported yet".to_string()); }
+        o.n_threads = 1;
+    } else if !o.sparse_grm_file.is_empty() {
+        return Err("--sparseGRMFile without --useSparseGRMtoFitNULL=TRUE (a sparse matrix for the variance ratios only) is not ported yet".to_string());
+    }
+    for (k, default) in [("usePCGwithSparseGRM", "FALSE"), ("useSparseGRMforVarRatio", "FALSE"), ("isLowMemLOCO", "FALSE"),
                          ("skipModelFitting", "FALSE"), ("FemaleOnly", "FALSE"), ("MaleOnly", "FALSE"), ("pcgforUhatforSurvAnalysis", "FALSE")] {
         if let Some(v) = take(k) { if logical(&v, k)? != (default == "TRUE") { return Err(format!("--{k}={v} is not ported yet")); } }
     }
-    for k in ["sparseGRMFile", "sparseGRMSampleIDFile", "eventTimeCol", "eventTimeBinSize", "sexCol"] {
+    for k in ["eventTimeCol", "eventTimeBinSize", "sexCol"] {
         if let Some(v) = take(k) { if !v.is_empty() { return Err(format!("--{k} is not ported yet")); } }
     }
-    for k in ["FemaleCode", "MaleCode", "relatednessCutoff"] { let _ = take(k); }
+    for k in ["FemaleCode", "MaleCode"] { let _ = take(k); }
     if let Some(k) = a.keys().next() { return Err(format!("unknown option: --{k}")); }
     if o.qcovars.iter().any(|q| !o.covars.contains(q)) { return Err("ERROR! all covariates in qCovarCol must be in covarColList\n".to_string()); }
     Ok(o)

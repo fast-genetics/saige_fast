@@ -16,6 +16,11 @@ CASES=${CASES:-$HERE/cases.txt}
 D=${TMPDIR:-/tmp}/step1_inputs; [ -d "$D" ] || { [ -f "$IN/pheno_1000samples.txt_withdosages_withBothTraitTypes.txt" ] && bash "$HERE/make_inputs.sh" "$IN" "$D" > /dev/null; }
 mkdir -p "$OUT"
 W=${TMPDIR:-/tmp}/step1_$MODE; mkdir -p "$W"
+# the sparse matrix of the cases with @SPARSE: made by SAIGE from GRMSET when it is not there
+G=${G:-$OUT/sparse_relatednessCutoff_0.125_1000_randomMarkersUsed.sparseGRM.mtx}
+if [ "$MODE" = original ] && [ ! -s "$G" ]; then
+  ( cd /app && RCPP_PARALLEL_NUM_THREADS=1 pixi run createSparseGRM.R --plinkFile=${GRMSET:-$IN/plinkforGRM_1000samples_10kMarkers} --outputPrefix=$OUT/sparse --nThreads=1 --numRandomMarkerforSparseKin=1000 --relatednessCutoff=0.125 ) > $OUT/sparse.log 2>&1
+fi
 export RCPP_PARALLEL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 OPENBLAS_CORETYPE=Haswell
 COMMON="--plinkFile=$FILESET --sampleIDColinphenoFile=IID"
 one() {
@@ -24,6 +29,7 @@ one() {
   opts=${opts//@Q/--phenoCol=y_quantitative --traitType=quantitative}
   opts=${opts//@COV/--covarColList=x1,x2,a9,a10 --qCovarColList=a9,a10}
   opts=${opts//\$D/$D}
+  opts=${opts//@SPARSE/--useSparseGRMtoFitNULL=TRUE --sparseGRMFile=$G --sparseGRMSampleIDFile=$G.sampleIDs.txt}
   case "$opts" in *--phenoFile=*) ;; *) opts="$opts --phenoFile=$PHENO" ;; esac
   t0=$(date +%s)
   if [ "$MODE" = original ]; then
@@ -48,5 +54,5 @@ one() {
     echo "$name: $r, $(( $(date +%s) - t0 )) s"
   fi
 }
-export -f one; export MODE IN OUT D W COMMON PHENO
+export -f one; export MODE IN OUT D W COMMON PHENO G
 grep -v "^#" "$CASES" | grep -v "^$" | { [ -n "$ONLY" ] && grep -E "$ONLY" || cat; } | tr '\t' ' ' | xargs -P "$JOBS" -I{} bash -c 'one {}'

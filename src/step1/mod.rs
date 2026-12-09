@@ -10,6 +10,7 @@ pub mod kernel;
 pub mod model;
 pub mod prep;
 pub mod solver;
+pub mod sparse_grm;
 pub mod varratio;
 
 use crate::geno::Fileset;
@@ -154,10 +155,17 @@ pub fn fit_full(o: &Opts, hook: &mut dyn Hook) -> Result<Run, String> {
     let binary = match o.trait_type.as_str() { "binary" => true, "quantitative" => false, t => return Err(format!("traitType {t} is not ported: binary and quantitative are")) };
     let mut fs = Fileset::open(&o.bed, &o.bim, &o.fam)?;
     log.push(format!("{}  samples have genotypes", fs.n));
+    // with a sparse matrix only its samples are analysed, and no chromosome is left out
+    let sparse_ids: Option<Vec<String>> = if o.use_sparse_grm_null {
+        if !std::path::Path::new(&o.sparse_grm_file).exists() { return Err(format!("sparseGRMFile {} does not exist!", o.sparse_grm_file)); }
+        let t = std::fs::read_to_string(&o.sparse_grm_ids).map_err(|_| format!("sparseGRMSampleIDFile {} does not exist!", o.sparse_grm_ids))?;
+        Some(t.lines().map(|l| l.trim_end_matches('\r').to_string()).filter(|l| !l.is_empty()).collect())
+    } else { None };
     let fo = frame::FrameOpts { pheno_file: &o.pheno_file, pheno_col: &o.pheno_col, covars: &o.covars, qcovars: &o.qcovars, id_col: &o.id_col,
-                                include_file: &o.include_file, geno_ids: &fs.ids, grm_ids: None };
+                                include_file: &o.include_file, geno_ids: &fs.ids, grm_ids: sparse_ids.as_deref() };
     let chr_all = chromosomes(&o.bim)?;
-    let mut loco = o.loco;
+    let mut loco = o.loco && !o.use_sparse_grm_null;
+    if o.use_sparse_grm_null { log.push("Leave-one-chromosome-out is not applied".to_string()); }
     if loco { loco = chr_ranges(&chr_all.iter().collect::<Vec<_>>(), &mut log)?.0; }
     let mut fr = frame::build(&fo, &mut log)?;
     let po = prep::PrepOpts { binary, inv_normalize: o.inv_normalize, covariate_transform: o.covariate_transform, covariate_offset: o.covariate_offset, min_covariate_count: o.min_covariate_count };
@@ -182,12 +190,19 @@ pub fn fit_full(o: &Opts, hook: &mut dyn Hook) -> Result<Run, String> {
         loco = r.0;
         ranges = r.1;
     }
-    let mut s = solver::FullGrm::new(&g, o.diag_one, o.maxiter_pcg, o.tol_pcg as f32);
-    s.threads = o.n_threads.max(1);
-    let fitted = if binary {
-        fit::fit_binary(&mut s, pr.family, &pr.y, &x, &offset, &pr.fit0.coefficients, &pr.fit0.linear_predictors, &fopts, hook)?
+    let (mut full, mut sparse);
+    let s: &mut dyn solver::Sigma = if o.use_sparse_grm_null {
+        sparse = sparse_grm::SparseGrm::load(&o.sparse_grm_file, &o.sparse_grm_ids, o.relatedness_cutoff, &fr.ids, &mut log)?;
+        &mut sparse
     } else {
-        fit::fit_quantitative(&mut s, pr.family, &pr.y, &x, &offset, &pr.fit0.coefficients, &pr.fit0.linear_predictors, &pr.fit0.fitted_values, &fopts, hook)?
+        full = solver::FullGrm::new(&g, o.diag_one, o.maxiter_pcg, o.tol_pcg as f32);
+        full.threads = o.n_threads.max(1);
+        &mut full
+    };
+    let fitted = if binary {
+        fit::fit_binary(s, pr.family, &pr.y, &x, &offset, &pr.fit0.coefficients, &pr.fit0.linear_predictors, &fopts, hook)?
+    } else {
+        fit::fit_quantitative(s, pr.family, &pr.y, &x, &offset, &pr.fit0.coefficients, &pr.fit0.linear_predictors, &pr.fit0.fitted_values, &fopts, hook)?
     };
     // leave one chromosome out: the coefficients again for each, each starting from the one before
     let loco_fits = if loco && !o.low_mem_loco {
@@ -197,8 +212,8 @@ pub fn fit_full(o: &Opts, hook: &mut dyn Hook) -> Result<Run, String> {
             match r {
                 Some((lo, hi)) => {
                     log.push(format!("leave chromosome  {}  out", j + 1));
-                    s.loco = Some((*lo, *hi));
-                    let rc = fit::get_coef_loco(&mut s, pr.family, &pr.y, &x, fitted.tau, &alpha, &eta, &offset, o.maxiter, if binary { o.tol } else { 0.1 }, hook)?;
+                    s.set_loco(Some((*lo, *hi)));
+                    let rc = fit::get_coef_loco(s, pr.family, &pr.y, &x, fitted.tau, &alpha, &eta, &offset, o.maxiter, if binary { o.tol } else { 0.1 }, hook)?;
                     alpha = rc.alpha.clone();
                     eta = rc.eta.clone();
                     v.push(Some(LocoFit { alpha: rc.alpha, eta: rc.eta, mu: rc.mu, y_work: rc.y_work, cov: rc.c.cov }));
@@ -206,7 +221,7 @@ pub fn fit_full(o: &Opts, hook: &mut dyn Hook) -> Result<Run, String> {
                 None => v.push(None),
             }
         }
-        s.loco = None;
+        s.set_loco(None);
         Some(v)
     } else { None };
     let x_score = pr.xorig.as_ref().unwrap_or(&pr.x);
@@ -216,8 +231,7 @@ pub fn fit_full(o: &Opts, hook: &mut dyn Hook) -> Result<Run, String> {
     let var_ratio = if !o.skip_variance_ratio {
         log.push("Start estimating variance ratios".to_string());
         let vo = varratio::VrOpts { num_markers: o.num_markers_vr, ratio_cv_cutoff: o.ratio_cv_cutoff, cate: o.cate_vr, cate_min_mac: o.cate_min_mac.clone(), cate_max_mac: o.cate_max_mac.clone(), include_nonauto: o.include_nonauto_vr };
-        Some(varratio::variance_ratios(&mut s, &g.vr, pr.family, binary, &pr.y, x_score, &score.xv, &score.xxvx_inv, &fitted.eta, &fitted.mu, fitted.tau, &chr_all, &mut rng, &vo, hook, &mut log)?)
+        Some(varratio::variance_ratios(s, &g.vr, pr.family, binary, &pr.y, x_score, &score.xv, &score.xxvx_inv, &fitted.eta, &fitted.mu, fitted.tau, &chr_all, &mut rng, &vo, hook, &mut log)?)
     } else { None };
-    drop(s);
     Ok(Run { frame: fr, prep: pr, geno: Some(g), fitted, loco: loco_fits, score, var_ratio, rng_final: rng, log })
 }

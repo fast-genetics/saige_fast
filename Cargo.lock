@@ -72,6 +72,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "fast_superlu"
+version = "0.14.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.14.0#e59cd59e18dba3476424785f23b7917b6b5a7f74"
+dependencies = [
+ "fast_openblas",
+]
+
+[[package]]
 name = "flate2"
 version = "1.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -94,7 +102,7 @@ dependencies = [
 
 [[package]]
 name = "saige_fast"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "fast_base",
  "fast_libm",
@@ -102,6 +110,7 @@ dependencies = [
  "fast_r_openblas",
  "fast_rlib",
  "fast_rstats",
+ "fast_superlu",
 ]
 
 [[package]]

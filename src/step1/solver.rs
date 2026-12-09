@@ -19,6 +19,8 @@ pub trait Sigma {
     fn kin(&mut self, b: &[f32]) -> Vec<f32>;
     /// the iterations of the last `solve` (0 for a direct solver)
     fn last_iter(&self) -> usize { 0 }
+    /// leave the markers `[lo, hi]` out of the matrix, or none (the full matrix only)
+    fn set_loco(&mut self, _range: Option<(usize, usize)>) {}
 }
 
 /// The full relationship matrix, from the genotypes.
@@ -270,6 +272,7 @@ impl<'a> FullGrm<'a> {
 impl Sigma for FullGrm<'_> {
     fn n(&self) -> usize { self.g.n }
     fn last_iter(&self) -> usize { self.iters }
+    fn set_loco(&mut self, range: Option<(usize, usize)>) { self.loco = range; }
 
     fn kin(&mut self, b: &[f32]) -> Vec<f32> {
         let mm = self.g.grm.len();

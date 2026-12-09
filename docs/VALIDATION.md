@@ -149,7 +149,7 @@ people: BENCHMARKS.md, section 4.
 | | |
 |---|---|
 | SAIGE | 1.5.3 (tag v1.5.3 of 2026-11-17). No image of 1.5.3 was published under that name; the authors' image `wzhou88/saige:1.5.3-test-noadjCov`, pinned by digest, holds the R code, the C++ code and the example data of the tag |
-| In that image | R 4.5.2, OpenBLAS 0.3.34, RcppArmadillo 15.6.2, RcppParallel 5.1.11, Matrix 1.7-6, data.table 1.18.6, Boost 1.90 |
+| In that image | R 4.5.2, OpenBLAS 0.3.34, SuperLU 7.0.1, RcppArmadillo 15.6.2, RcppParallel 5.1.11, Matrix 1.7-6, data.table 1.18.6, Boost 1.90 |
 | Recipe | `container/original/saige_1.5.3.def` |
 
 **What "reproduced" means.** `saige_fast fitNULLGLMM` writes the model file and the variance
@@ -167,10 +167,13 @@ repeated run.
 |---|---:|---:|
 | Step 1 on SAIGE's example data (1,000 people, 128,868 markers): both traits and the options (no leave-one-chromosome-out, covariates fitted or as offset, no transform, no covariates, a factor covariate, missing values, a subset of samples, categorical variance ratios, the fit's tolerances and starting values, the diagonal set to one, ...) | 29 runs | **0** |
 | Every intermediate result of four of those runs (each solve, each trace estimate, each update of the variance components: 240 to 366 per run), bit for bit | 4 runs | **0** |
-| Step 2 on the same data: both traits, the filters, the allele order, the exact test on and off, the saddlepoint cut-off, no covariate adjustment, categorical ratios, leave-one-chromosome-out on and off | 28 runs, 387,587 tests | **0** |
-| The bundled answer key (240 simulated people in families, 2,640 markers, in `cargo test`): step 1, step 2 with SAIGE's model and with the model of saige_fast, on one and on three threads | 7 + 9 cases | **0** |
+| Step 1 with a sparse relationship matrix on the same data (SAIGE's matrix of its example fileset): both traits, covariates fitted or as offset, a higher cut-off, categorical ratios, missing values, a subset and another order of the samples | 12 runs | **0** |
+| Step 1 with a sparse matrix on 50,000 simulated people (19,054 related pairs), both traits (simulated data, an additional check) | 2 runs | **0** |
+| Step 2 on the same data: both traits, the filters, the allele order, the exact test on and off, the saddlepoint cut-off, no covariate adjustment, categorical ratios, leave-one-chromosome-out on and off, models fitted with a sparse matrix | 31 runs, 405,161 tests | **0** |
+| The bundled answer key (240 simulated people in families, 2,640 markers, in `cargo test`): step 1 with the full and with a sparse matrix, step 2 with SAIGE's model and with the model of saige_fast, on one and on three threads | 10 + 11 cases | **0** |
+| *Additional checks on simulated data* (`validation/synthetic/cohorts.tsv`; not counted in the README): | | |
 | Simulated cohort of 5,000 people, 100,000 markers, both traits: model, variance ratios, and the 100,000 tests of step 2 | 2 runs | **0** |
-| Simulated cohort of 50,000 people: the 100,000 tests of step 2 with SAIGE's model | 1 run | **0** |
+| Simulated cohorts of 50,000, 400,000 and 800,000 people: the 100,000 tests of step 2 with SAIGE's model (SAIGE's models there come from its threads and are not comparable themselves) | 6 runs, 600,000 tests | **0** |
 | Called from R (`fitNULLGLMM_fast`, `SPAGMMATtest_fast` against SAIGE's functions): model, variance ratios, the state of R's random generator afterwards, the result of step 2 | 4 cases | **0** |
 | SAIGE's own step 2 on the models of saige_fast | 9 cases | **0** |
 
@@ -184,7 +187,7 @@ How to repeat it (the first inside the image of `saige_1.5.3.def`, the second wi
 `saige_fast` on the PATH):
 
 ```bash
-bash validation/step1/run_cases.sh original <SAIGE extdata/input> s1/ 8      # SAIGE's files for the 29 cases
+bash validation/step1/run_cases.sh original <SAIGE extdata/input> s1/ 8      # SAIGE's files for the 41 cases (it makes the sparse matrix first)
 bash validation/step1/run_cases.sh fast     <SAIGE extdata/input> s1/ 8      # compare
 bash validation/step2/run_cases.sh original <SAIGE extdata/input> s1/ s2/ 8
 bash validation/step2/run_cases.sh fast     <SAIGE extdata/input> s1/ s2/ 8

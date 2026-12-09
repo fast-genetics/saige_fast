@@ -31,3 +31,7 @@ q_noadj	q_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_noadjCov=TRUE
 q_catevr	q_catevr	@BIG --chrom=1 --minMAF=0 --minMAC=0.5
 q_missing	q_missing	@BIG --chrom=1 --minMAF=0 --minMAC=0.5
 q_small	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --is_output_moreDetails=TRUE
+# with models fitted with a sparse relationship matrix (step 2 itself without one)
+bs_default	bs_default	@BIG --chrom=1 --LOCO=FALSE --minMAF=0 --minMAC=0.5 --is_output_moreDetails=TRUE
+bs_catevr	bs_catevr	@BIG --chrom=2 --LOCO=FALSE --minMAF=0 --minMAC=0.5
+qs_default	qs_default	@BIG --chrom=1 --LOCO=FALSE --minMAF=0 --minMAC=0.5
