@@ -86,12 +86,35 @@ if (!is.null(one)) {
     series <- c(series, list(list(name = "saige_fast", col = "fast", x = fx, y = fy)))
     line_chart("scaling", "CPU time as the cohort grows", "100,000 markers, simulated cohorts with families; both axes logarithmic", series, "people", "CPU time of SAIGE and saige_fast against the number of people")
     pick <- intersect(c(10000, 100000), sg$samples)
-    rows <- lapply(pick, function(n) list(name = sprintf("%s people", fmt(n)), note = "100,000 markers, one thread, CPU time", stock = sg$cpu_s[sg$samples == n], fast = sf$cpu_s[sf$samples == n]))
+    rows <- lapply(pick, function(n) list(name = sprintf("%s people (simulated)", fmt(n)), note = "100,000 markers, one thread, CPU time", stock = sg$cpu_s[sg$samples == n], fast = sf$cpu_s[sf$samples == n]))
+    pub <- rd("public.tsv")
+    if (!is.null(pub)) {
+        # the whole public campaign of 1000 Genomes: 17 runs, one thread each
+        rows <- c(list(list(name = "1000 Genomes, 17 runs (public data)", note = "490 to 3,202 people, one thread, CPU time", stock = sum(pub$cpu_s[grepl("^SAIGE", pub$program)]), fast = sum(pub$cpu_s[pub$program == "saige_fast"]))), rows)
+    }
     if (!is.null(est) && !is.null(large)) {
         n <- max(est$samples); l <- large[large$samples == n, ]
-        if (nrow(l)) rows <- c(rows, list(list(name = sprintf("%s people", fmt(n)), note = "CPU time summed over the threads", stock = est$cpu_s[est$samples == n], fast = l$user_s[1] + l$sys_s[1], est = TRUE)))
+        if (nrow(l)) rows <- c(rows, list(list(name = sprintf("%s people (simulated)", fmt(n)), note = "CPU time summed over the threads", stock = est$cpu_s[est$samples == n], fast = l$user_s[1] + l$sys_s[1], est = TRUE)))
+    }
+    thr <- rd("scaling_threads.tsv")
+    if (!is.null(thr) && any(thr$samples == 200000)) {
+        # as SAIGE's documentation runs it: with its threads; what a user waits for
+        a <- thr[thr$samples == 200000 & grepl("^SAIGE", thr$program), ]; b <- thr[thr$samples == 200000 & thr$program == "saige_fast", ]
+        rows <- c(rows[1:3], list(list(name = "200,000 people (simulated)", note = "16 threads each, wall time", stock = a$wall_s[1], fast = b$wall_s[1])), rows[-(1:3)])
     }
     bar_chart("headline", rows, "CPU time of SAIGE and saige_fast for the sparse relationship matrix")
+}
+st <- rd("step12.tsv")
+if (!is.null(st)) {
+    # steps 1 and 2 of SAIGE 1.5.3 on the simulated cohorts (docs/BENCHMARKS.md, section 8)
+    g <- function(n, s, tr) st[st$people == n & st$step == s & st$trait == tr, ]
+    r1 <- g(5000, "1", "quantitative"); r2 <- g(50000, "1", "quantitative"); r3 <- g(800000, "1", "quantitative"); r4 <- g(800000, "2", "quantitative")
+    rows <- list(
+        list(name = "Step 1, 5,000 people", note = "null model, quantitative trait, one thread each, CPU time", stock = r1$saige_cpu_s, fast = r1$fast_cpu_s),
+        list(name = "Step 1, 50,000 people", note = "8 threads each, CPU time", stock = r2$saige_cpu_s, fast = r2$fast_cpu_s),
+        list(name = "Step 1, 800,000 people", note = "32 threads each, wall time (different processors)", stock = r3$saige_wall_s, fast = r3$fast_wall_s),
+        list(name = "Step 2, 800,000 people", note = "100,000 tests, wall time: SAIGE one thread, saige_fast 32", stock = r4$saige_wall_s, fast = r4$fast_wall_s))
+    bar_chart("steps", rows, "Time of SAIGE and saige_fast for the null model and the single-variant tests on simulated cohorts")
 }
 if (!is.null(mk)) {
     cols <- c("saige_fast" = "fast", "GCTA" = "other1", "KING" = "other2", "PLINK 2" = "other3")
