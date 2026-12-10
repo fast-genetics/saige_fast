@@ -10,7 +10,7 @@
 //! * version 2 (`SAV\x02`, written by `sav import` of savvy 2): the records of BCF with
 //!   typed vectors that may be sparse and may be sorted by the positional
 //!   Burrows-Wheeler transform of the records before them, which is undone here.
-use super::{info_scalar, int_to_f32, region_compare, Header, HeaderLine, Reader, Rec, Region, T_INT32, T_INT8, T_REAL, T_STR};
+use super::{info_scalar, int_to_f32, region_compare, Deferred, Header, HeaderLine, Reader, Rec, Region, T_INT32, T_INT8, T_REAL, T_STR};
 use ruzstd::decoding::errors::{FrameDecoderError, ReadFrameHeaderError};
 use ruzstd::decoding::{BlockDecodingStrategy, FrameDecoder};
 use std::collections::HashMap;
@@ -256,7 +256,10 @@ impl Typed {
             }
         } else {
             r.size = self.size;
+            let w = 1usize << SHIFT[self.val_type as usize];
             for k in 0..self.size {
+                // bytes of zero are the value zero of every type
+                if self.val[k * w..(k + 1) * w].iter().all(|&b| b == 0) { continue; }
                 let v = self.value(k);
                 if v != 0.0 { r.off.push(k); r.val.push(v); }
             }
@@ -354,6 +357,10 @@ pub(crate) struct SavReader {
     scratch: Vec<u8>,
     /// for every FORMAT field and size of vector, the order of the values of the next record that is sorted
     pbwt: HashMap<String, HashMap<usize, Vec<usize>>>,
+    /// `Reader::defer`: the vector of a record is made into its entries by another thread.
+    /// Nothing of a record's validity is left open by that, so there is nothing to rewind.
+    deferring: bool,
+    deferred: Vec<(usize, Deferred)>,
 }
 
 impl SavReader {
@@ -361,7 +368,7 @@ impl SavReader {
     pub fn open(path: &str) -> Result<SavReader, String> {
         let z = Zst::open(path).map_err(|e| format!("cannot read {path}: {e}"))?;
         let mut r = SavReader { z, version: 0, eof: false, fail: false, bad: false, header: Header::new(), ids: Vec::new(), index: S1r { good: false, trees: Vec::new() }, query: None,
-                                field: String::new(), scratch: Vec::new(), pbwt: HashMap::new() };
+                                field: String::new(), scratch: Vec::new(), pbwt: HashMap::new(), deferring: false, deferred: Vec::new() };
         let mut magic = Vec::new();
         if r.z.bytes(5, &mut magic).is_none() { return Err(format!("{path}: not a SAV file (no zstd frame can be read)")); }
         let read = if &magic[..4] == b"SAV\x02" {
@@ -533,8 +540,15 @@ impl SavReader {
         }
         if self.z.count - start != indiv_sz { return Ok(Some(false)); }
         match wanted {
+            Some(t) if self.deferring => {
+                r.size = 0; r.off.clear(); r.val.clear();
+                self.deferred.push((t.val.len() + t.off.len(), Box::new(move |out: &mut Rec, _: &mut Vec<f32>| { t.entries(out); Ok(true) })));
+            }
             Some(t) => t.entries(r),
-            None => { r.size = 0; r.off.clear(); r.val.clear(); }
+            None => {
+                r.size = 0; r.off.clear(); r.val.clear();
+                if self.deferring { self.deferred.push((0, Box::new(|out: &mut Rec, _: &mut Vec<f32>| { out.size = 0; out.off.clear(); out.val.clear(); Ok(true) }))); }
+            }
         }
         Ok(Some(true))
     }
@@ -579,7 +593,13 @@ impl SavReader {
                     let mut buf = std::mem::take(&mut self.scratch);
                     let res = self.read_v1(r, &mut buf);
                     self.scratch = buf;
-                    if res != Some(true) { self.bad = true; }
+                    if res != Some(true) {
+                        self.bad = true;
+                    } else if self.deferring {
+                        // nothing is left to parse: the entries go the way of the others
+                        let (size, off, val) = (r.size, std::mem::take(&mut r.off), std::mem::take(&mut r.val));
+                        self.deferred.push((12 * off.len(), Box::new(move |out: &mut Rec, _: &mut Vec<f32>| { out.size = size; out.off = off; out.val = val; Ok(true) })));
+                    }
                 }
             } else if self.read_v2(r)? != Some(true) {
                 self.bad = true;
@@ -596,6 +616,8 @@ impl Reader for SavReader {
     fn samples(&self) -> &[String] { &self.ids }
     fn format_ids(&self) -> Vec<String> { self.header.format.iter().map(|h| h.id.clone()).collect() }
     fn set_field(&mut self, name: &str) { self.field = name.to_string(); }
+    fn defer(&mut self, on: bool) -> bool { self.deferring = on; true }
+    fn take_deferred(&mut self) -> Vec<(usize, Deferred)> { std::mem::take(&mut self.deferred) }
 
     fn reset_bounds(&mut self, reg: &Region) {
         self.eof = false;

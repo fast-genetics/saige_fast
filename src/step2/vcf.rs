@@ -16,10 +16,11 @@ pub mod bgzf;
 #[path = "sav.rs"]
 pub mod sav;
 
-use super::source::Source;
+use super::source::{Job, Source};
 use super::{Opts, Variant};
 use bgzf::Bgzf;
 use std::collections::{HashMap, VecDeque};
+use std::sync::Arc;
 
 pub(crate) const T_INT8: u8 = 1;
 pub(crate) const T_INT16: u8 = 2;
@@ -65,7 +66,25 @@ pub(crate) trait Reader: Send {
     /// `reader::read(variant)`: whether the stream is good afterwards. An error where savvy
     /// would read outside its buffers (undefined behaviour that cannot be reproduced).
     fn read(&mut self, r: &mut Rec) -> Result<bool, String>;
+    /// The threads the reader may use to decompress (the bytes it reads do not depend on them).
+    fn set_threads(&mut self, _threads: usize) {}
+    /// Asks the reader to leave the values of the samples of the records it reads from now
+    /// on unparsed and to keep them as work for other threads (`take_deferred`); such a
+    /// `read()` goes on as if the values could be parsed. Whether the reader can do that.
+    fn defer(&mut self, _on: bool) -> bool { false }
+    /// The work left by the records read since the last call, one for every record whose
+    /// site could be read, in their order, each with the bytes it holds.
+    fn take_deferred(&mut self) -> Vec<(usize, Deferred)> { Vec::new() }
+    /// Remembers the place in the file and the state of the stream (readers that defer).
+    fn mark(&mut self) {}
+    /// Back to the place and state remembered.
+    fn rewind(&mut self) {}
 }
+
+/// The values of the samples of one record still to be parsed: fills the size and the
+/// entries of the record given, with a buffer to work in, and returns what the reader's
+/// own parse returns (false: savvy cannot parse the record, the stream is bad from there).
+pub(crate) type Deferred = Box<dyn FnOnce(&mut Rec, &mut Vec<f32>) -> Result<bool, String> + Send>;
 
 // ---------------------------------------------------------------------------------------
 // The C library's number parsing, as savvy calls it on the text of a record
@@ -526,6 +545,16 @@ impl Csi {
 
 struct In { z: Bgzf, eof: bool, fail: bool, bad: bool }
 
+/// The place of the first line feed; 64 bytes at a time are looked at without a branch.
+fn find_newline(s: &[u8]) -> Option<usize> {
+    let mut at = 0;
+    for chunk in s.chunks_exact(64) {
+        if chunk.iter().fold(false, |any, &c| any | (c == b'\n')) { break; }
+        at += 64;
+    }
+    s[at..].iter().position(|&c| c == b'\n').map(|k| at + k)
+}
+
 impl In {
     fn good(&self) -> bool { !(self.eof || self.fail || self.bad) }
     fn ok(&self) -> bool { !(self.fail || self.bad) }
@@ -599,7 +628,7 @@ impl In {
                 break;
             }
             let rest = self.z.rest();
-            match rest.iter().position(|&c| c == b'\n') {
+            match find_newline(rest) {
                 Some(k) => { out.extend_from_slice(&rest[..k]); self.z.advance(k + 1); break; }
                 None => { let n = rest.len(); out.extend_from_slice(rest); self.z.advance(n); }
             }
@@ -618,18 +647,26 @@ enum Kind { Int(u8), Real, Str, Untyped }
 #[derive(Clone, Copy, Default)]
 struct FmtStats { is_gt: bool, max_stride: usize, max_byte_length: usize }
 
+#[derive(Clone)]
 struct CsiQuery { reg: Region, intervals: VecDeque<(u64, u64)> }
 
 pub(crate) struct VcfReader {
     inp: In,
-    header: Header,
+    header: Arc<Header>,
     ids: Vec<String>,
     csi: Option<Csi>,
     query: Option<CsiQuery>,
-    field: String,
+    field: Arc<str>,
     tok: Vec<u8>,
     line: Vec<u8>,
     dense: Vec<f32>,
+    /// the lines of the samples are kept unparsed (`Reader::defer`)
+    deferring: bool,
+    deferred: Vec<(usize, Deferred)>,
+    /// the buffers of the lines that are parsed, to be used again (as many as one call of `next_jobs` cuts)
+    pool: Arc<std::sync::Mutex<Vec<Vec<u8>>>>,
+    /// `Reader::mark`: the virtual offset, the flags of the stream, the query
+    marked: Option<(u64, bool, bool, bool, Option<CsiQuery>)>,
 }
 
 const UNDEFINED: &str = "the library SAIGE reads VCF with (savvy) reads outside its buffers on such a record, so what SAIGE does with it is not defined";
@@ -638,8 +675,8 @@ impl VcfReader {
     /// `savvy::reader::reader(path)` for a file that starts with the bytes of gzip.
     pub fn open(path: &str) -> Result<VcfReader, String> {
         let z = Bgzf::open(path).map_err(|e| format!("cannot read {path}: {e}"))?;
-        let mut r = VcfReader { inp: In { z, eof: false, fail: false, bad: false }, header: Header::new(), ids: Vec::new(), csi: None, query: None,
-                                field: String::new(), tok: Vec::new(), line: Vec::new(), dense: Vec::new() };
+        let mut r = VcfReader { inp: In { z, eof: false, fail: false, bad: false }, header: Arc::new(Header::new()), ids: Vec::new(), csi: None, query: None,
+                                field: Arc::from(""), tok: Vec::new(), line: Vec::new(), dense: Vec::new(), deferring: false, deferred: Vec::new(), pool: Arc::default(), marked: None };
         match r.inp.peek() {
             Some(b'#') => {}
             Some(b'B') => return Err(format!("{path} is a BCF file: BCF input is not ported, give a bgzip-compressed VCF with its .csi index")),
@@ -656,7 +693,7 @@ impl VcfReader {
     fn read_header(&mut self) -> bool {
         let mut line = Vec::new();
         while self.inp.getline(&mut line) {
-            match self.header.line(&line, &mut self.ids) { HeaderLine::Columns => return true, HeaderLine::Corrupt => break, HeaderLine::Meta => {} }
+            match Arc::get_mut(&mut self.header).expect("the header is not shared yet").line(&line, &mut self.ids) { HeaderLine::Columns => return true, HeaderLine::Corrupt => break, HeaderLine::Meta => {} }
         }
         false
     }
@@ -722,111 +759,28 @@ impl VcfReader {
         let empty = tok.is_empty();
         self.tok = tok;
         if !got || empty { return Ok(false); }
+        if self.deferring {
+            // the line is cut here and parsed by another thread
+            let mut line = self.pool.lock().ok().and_then(|mut p| p.pop()).unwrap_or_default();
+            if !self.inp.getline(&mut line) || line.is_empty() { return Ok(false); }
+            let (header, field, n, n_alts, chrom, pos) = (self.header.clone(), self.field.clone(), self.ids.len(), r.alts.len(), r.chrom.clone(), r.pos);
+            let bytes = line.len();
+            let pool = self.pool.clone();
+            self.deferred.push((bytes, Box::new(move |out: &mut Rec, dense: &mut Vec<f32>| {
+                let res = parse_samples(&header, &field, n, n_alts, &keys, &line, dense, out).map_err(|()| format!("{chrom}:{pos}: {UNDEFINED}"));
+                if let Ok(mut p) = pool.lock() { p.push(line); }
+                res
+            })));
+            return Ok(true);
+        }
         let mut line = std::mem::take(&mut self.line);
-        let res = self.read_sample_line(r, &keys, &mut line);
+        let mut dense = std::mem::take(&mut self.dense);
+        let res = if !self.inp.getline(&mut line) || line.is_empty() { Ok(false) } else {
+            parse_samples(&self.header, &self.field, self.ids.len(), r.alts.len(), &keys, &line, &mut dense, r).map_err(|()| format!("{}:{}: {UNDEFINED}", r.chrom, r.pos))
+        };
         self.line = line;
+        self.dense = dense;
         res
-    }
-
-    fn read_sample_line(&mut self, r: &mut Rec, keys: &[Vec<u8>], line: &mut Vec<u8>) -> Result<bool, String> {
-        if !self.inp.getline(line) || line.is_empty() { return Ok(false); }
-        let n = self.ids.len();
-        let c_end = line.len();
-        let mut stats = vec![FmtStats::default(); keys.len()];
-        if keys[0] == b"GT" { stats[0].is_gt = true; }
-        // the widest vector and the longest text of every field
-        let (mut f, mut sample_cnt) = (0usize, 0usize);
-        let (mut byte_length, mut stride) = (0usize, 1usize);
-        let mut c = 1;
-        while c <= c_end {
-            match at(line, c) {
-                b',' => stride += 1,
-                b'|' | b'/' => { if stats[f].is_gt { stride += 1; } }
-                ch @ (b':' | b'\t' | b'\r' | 0) => {
-                    if stats[f].max_stride < stride { stats[f].max_stride = stride; }
-                    if stats[f].max_byte_length < byte_length { stats[f].max_byte_length = byte_length; }
-                    byte_length = usize::MAX;
-                    stride = 1;
-                    if ch == b':' {
-                        f += 1;
-                        if f >= stats.len() { return Ok(false); }
-                    } else {
-                        f = 0;
-                        sample_cnt += 1;
-                    }
-                }
-                _ => {}
-            }
-            c += 1;
-            byte_length = byte_length.wrapping_add(1);
-        }
-        if sample_cnt != n { return Ok(false); }
-        // the type of every field; the one SAIGE asked for is the first of its name
-        let mut kinds = Vec::with_capacity(keys.len());
-        let mut target = None;
-        for (i, key) in keys.iter().enumerate() {
-            let name = String::from_utf8_lossy(key);
-            let ty = self.header.type_of(name.as_ref()).unwrap_or(T_STR);
-            let mut kind = match ty { T_INT32 => Kind::Int(T_INT32), T_REAL => Kind::Real, T_STR => Kind::Str, _ => Kind::Untyped };
-            if key.as_slice() == b"GT" {
-                if i > 0 { return Ok(false); }
-                kind = Kind::Int(int_type_for(r.alts.len() as i64));
-            }
-            if kind == Kind::Str { stats[i].max_stride = stats[i].max_byte_length; }
-            if target.is_none() && name == self.field.as_str() { target = Some(i); }
-            kinds.push(kind);
-        }
-        // a field of text is not given as numbers (get() returns false for it)
-        let numeric = target.map(|t| matches!(kinds[t], Kind::Int(_) | Kind::Real)).unwrap_or(false);
-        let target = if numeric { target } else { None };
-        if let Some(t) = target {
-            self.dense.clear();
-            self.dense.resize(n * stats[t].max_stride, 0.0);
-        }
-        // the values, sample after sample
-        let mut c = 0usize;
-        let mut sample_idx = usize::MAX;
-        let mut fmt_idx = 0usize;
-        while c < c_end {
-            if line[c] == b'\t' { fmt_idx = 0; sample_idx = sample_idx.wrapping_add(1); }
-            c += 1;
-            if fmt_idx >= kinds.len() || sample_idx >= n { return Err(format!("{}:{}: {UNDEFINED}", r.chrom, r.pos)); }
-            let st = stats[fmt_idx];
-            let (mut idx, end) = (sample_idx * st.max_stride, (sample_idx + 1) * st.max_stride);
-            let store = target == Some(fmt_idx);
-            match kinds[fmt_idx] {
-                Kind::Int(_) | Kind::Real => {
-                    while idx < end {
-                        let v = if at(line, c) == b'.' {
-                            c += 1;
-                            f_missing()
-                        } else {
-                            match kinds[fmt_idx] {
-                                Kind::Int(ty) => { let (x, p) = strtol(line, c); c = p; if store { int_to_f32(x, ty) } else { 0.0 } }
-                                _ => { let (x, p) = strtof(line, c); c = p; x }
-                            }
-                        };
-                        if store { self.dense[idx] = v; }
-                        idx += 1;
-                        let ch = at(line, c);
-                        let more = if st.is_gt { ch == b'/' || ch == b'|' } else { ch == b',' };
-                        if !more { break; }
-                        c += 1;
-                    }
-                    if store { for k in idx..end { self.dense[k] = f_eov(); } }
-                }
-                Kind::Str => { while (at(line, c) as i8) > 13 && at(line, c) != b':' { c += 1; } }
-                Kind::Untyped => {}
-            }
-            fmt_idx += 1;
-        }
-        if let Some(t) = target {
-            r.size = n * stats[t].max_stride;
-            for (i, &v) in self.dense.iter().enumerate() {
-                if v != 0.0 { r.off.push(i); r.val.push(v); }
-            }
-        }
-        Ok(true)
     }
 
     /// `reader::read_vcf_record` through `reader::read_record`: whether the stream is good.
@@ -846,6 +800,112 @@ impl VcfReader {
     }
 }
 
+/// The columns of the samples of one record (`variant::deserialize_vcf2` after the FORMAT
+/// column): the field asked for as the entries of `r` that are not zero. `Ok(false)` where
+/// savvy gives the record up, `Err` where it reads outside its buffers.
+#[allow(clippy::too_many_arguments)]
+fn parse_samples(header: &Header, field: &str, n: usize, n_alts: usize, keys: &[Vec<u8>], line: &[u8], dense: &mut Vec<f32>, r: &mut Rec) -> Result<bool, ()> {
+    r.size = 0;
+    r.off.clear();
+    r.val.clear();
+    let c_end = line.len();
+    let mut stats = vec![FmtStats::default(); keys.len()];
+    if keys[0] == b"GT" { stats[0].is_gt = true; }
+    // the widest vector and the longest text of every field
+    let (mut f, mut sample_cnt) = (0usize, 0usize);
+    let (mut byte_length, mut stride) = (0usize, 1usize);
+    let mut c = 1;
+    while c <= c_end {
+        match at(line, c) {
+            b',' => stride += 1,
+            b'|' | b'/' => { if stats[f].is_gt { stride += 1; } }
+            ch @ (b':' | b'\t' | b'\r' | 0) => {
+                if stats[f].max_stride < stride { stats[f].max_stride = stride; }
+                if stats[f].max_byte_length < byte_length { stats[f].max_byte_length = byte_length; }
+                byte_length = usize::MAX;
+                stride = 1;
+                if ch == b':' {
+                    f += 1;
+                    if f >= stats.len() { return Ok(false); }
+                } else {
+                    f = 0;
+                    sample_cnt += 1;
+                }
+            }
+            _ => {}
+        }
+        c += 1;
+        byte_length = byte_length.wrapping_add(1);
+    }
+    if sample_cnt != n { return Ok(false); }
+    // the type of every field; the one SAIGE asked for is the first of its name
+    let mut kinds = Vec::with_capacity(keys.len());
+    let mut target = None;
+    for (i, key) in keys.iter().enumerate() {
+        let name = String::from_utf8_lossy(key);
+        let ty = header.type_of(name.as_ref()).unwrap_or(T_STR);
+        let mut kind = match ty { T_INT32 => Kind::Int(T_INT32), T_REAL => Kind::Real, T_STR => Kind::Str, _ => Kind::Untyped };
+        if key.as_slice() == b"GT" {
+            if i > 0 { return Ok(false); }
+            kind = Kind::Int(int_type_for(n_alts as i64));
+        }
+        if kind == Kind::Str { stats[i].max_stride = stats[i].max_byte_length; }
+        if target.is_none() && name == field { target = Some(i); }
+        kinds.push(kind);
+    }
+    // a field of text is not given as numbers (get() returns false for it)
+    let numeric = target.map(|t| matches!(kinds[t], Kind::Int(_) | Kind::Real)).unwrap_or(false);
+    let target = if numeric { target } else { None };
+    if let Some(t) = target {
+        dense.clear();
+        dense.resize(n * stats[t].max_stride, 0.0);
+    }
+    // the values, sample after sample
+    let mut c = 0usize;
+    let mut sample_idx = usize::MAX;
+    let mut fmt_idx = 0usize;
+    while c < c_end {
+        if line[c] == b'\t' { fmt_idx = 0; sample_idx = sample_idx.wrapping_add(1); }
+        c += 1;
+        if fmt_idx >= kinds.len() || sample_idx >= n { return Err(()); }
+        let st = stats[fmt_idx];
+        let (mut idx, end) = (sample_idx * st.max_stride, (sample_idx + 1) * st.max_stride);
+        let store = target == Some(fmt_idx);
+        match kinds[fmt_idx] {
+            Kind::Int(_) | Kind::Real => {
+                while idx < end {
+                    let v = if at(line, c) == b'.' {
+                        c += 1;
+                        f_missing()
+                    } else {
+                        match kinds[fmt_idx] {
+                            Kind::Int(ty) => { let (x, p) = strtol(line, c); c = p; if store { int_to_f32(x, ty) } else { 0.0 } }
+                            _ => { let (x, p) = strtof(line, c); c = p; x }
+                        }
+                    };
+                    if store { dense[idx] = v; }
+                    idx += 1;
+                    let ch = at(line, c);
+                    let more = if st.is_gt { ch == b'/' || ch == b'|' } else { ch == b',' };
+                    if !more { break; }
+                    c += 1;
+                }
+                if store { for k in idx..end { dense[k] = f_eov(); } }
+            }
+            Kind::Str => { while (at(line, c) as i8) > 13 && at(line, c) != b':' { c += 1; } }
+            Kind::Untyped => {}
+        }
+        fmt_idx += 1;
+    }
+    if let Some(t) = target {
+        r.size = n * stats[t].max_stride;
+        for (i, &v) in dense.iter().enumerate() {
+            if v != 0.0 { r.off.push(i); r.val.push(v); }
+        }
+    }
+    Ok(true)
+}
+
 /// `savvy::region_compare` with `bounding_point::beg`.
 pub(crate) fn region_compare(r: &Rec, reg: &Region) -> bool {
     r.pos as u64 >= reg.from && r.pos as u64 <= reg.to && (r.chrom == reg.chrom || reg.chrom.is_empty())
@@ -854,7 +914,21 @@ pub(crate) fn region_compare(r: &Rec, reg: &Region) -> bool {
 impl Reader for VcfReader {
     fn samples(&self) -> &[String] { &self.ids }
     fn format_ids(&self) -> Vec<String> { self.header.format.iter().map(|h| h.id.clone()).collect() }
-    fn set_field(&mut self, name: &str) { self.field = name.to_string(); }
+    fn set_field(&mut self, name: &str) { self.field = Arc::from(name); }
+
+    fn set_threads(&mut self, threads: usize) { self.inp.z.set_threads(threads); }
+    fn defer(&mut self, on: bool) -> bool { self.deferring = on; true }
+    fn take_deferred(&mut self) -> Vec<(usize, Deferred)> { std::mem::take(&mut self.deferred) }
+    fn mark(&mut self) { self.marked = Some((self.inp.z.tell(), self.inp.eof, self.inp.fail, self.inp.bad, self.query.clone())); }
+    fn rewind(&mut self) {
+        if let Some((at, eof, fail, bad, query)) = self.marked.take() {
+            // the place has one name only (see bgzf.rs), so the reader is where it was
+            self.inp.z.seek(at);
+            (self.inp.eof, self.inp.fail, self.inp.bad) = (eof, fail, bad);
+            self.query = query;
+        }
+        self.deferred.clear();
+    }
 
     fn reset_bounds(&mut self, reg: &Region) {
         self.inp.clear();
@@ -915,17 +989,34 @@ fn site_to_region(s: &Site) -> Region {
     if length > 0 { Region { chrom: s.chrom.clone(), from: s.pos as u64, to: s.pos as u64 + length as u64 - 1 } } else { Region { chrom: String::new(), from: 0, to: u64::MAX } }
 }
 
-struct Iter { live: bool, sites: VecDeque<Site>, regions: Vec<Region>, region_offset: usize, use_sites: bool }
+struct Iter {
+    live: bool, sites: VecDeque<Site>, regions: Vec<Region>, region_offset: usize, use_sites: bool,
+    /// `mark()`: the region then, and the sites taken off the list since
+    marked: Option<(usize, Vec<Site>)>,
+}
 
 impl Iter {
+    fn pop(&mut self) {
+        if let (Some(s), Some((_, log))) = (self.sites.pop_front(), self.marked.as_mut()) { log.push(s); }
+    }
+
+    /// Remembers where the iterator stands (it must be live).
+    fn mark(&mut self) { self.marked = Some((self.region_offset, Vec::new())); }
+    fn unmark(&mut self) { self.marked = None; }
+    /// Back to where it stood.
+    fn rewind(&mut self) {
+        if let Some((region_offset, log)) = self.marked.take() {
+            for s in log.into_iter().rev() { self.sites.push_front(s); }
+            self.region_offset = region_offset;
+            self.live = true;
+        }
+    }
+
     fn increment(&mut self, rdr: &mut dyn Reader, v: &mut Rec) -> Result<(), String> {
         while self.region_offset < self.regions.len() {
             while (!self.sites.is_empty() || !self.use_sites) && rdr.read(v)? {
                 if !self.use_sites { return Ok(()); }
-                while let Some(front) = self.sites.front() {
-                    if front.pos >= v.pos || front.chrom != v.chrom { break; }
-                    self.sites.pop_front();
-                }
+                while self.sites.front().map(|front| !(front.pos >= v.pos || front.chrom != v.chrom)).unwrap_or(false) { self.pop(); }
                 match self.sites.front() { None => break, Some(front) if front.chrom != v.chrom => break, _ => {} }
                 let front_pos = self.sites.front().unwrap().pos;
                 for s in self.sites.iter() {
@@ -940,10 +1031,7 @@ impl Iter {
             if self.region_offset < self.regions.len() {
                 let reg = self.regions[self.region_offset].clone();
                 rdr.reset_bounds(&reg);
-                while let Some(front) = self.sites.front() {
-                    if front.chrom == reg.chrom { break; }
-                    self.sites.pop_front();
-                }
+                while self.sites.front().map(|front| front.chrom != reg.chrom).unwrap_or(false) { self.pop(); }
             }
         }
         self.live = false;
@@ -952,7 +1040,7 @@ impl Iter {
 
     /// `variant_group_iterator(reader, region)`
     fn region(rdr: &mut dyn Reader, v: &mut Rec, reg: Region) -> Result<Iter, String> {
-        let mut it = Iter { live: true, sites: VecDeque::new(), regions: vec![reg], region_offset: 0, use_sites: false };
+        let mut it = Iter { live: true, sites: VecDeque::new(), regions: vec![reg], region_offset: 0, use_sites: false, marked: None };
         rdr.reset_bounds(&it.regions[0]);
         it.increment(rdr, v)?;
         Ok(it)
@@ -970,7 +1058,7 @@ impl Iter {
                 _ => regions.push(r),
             }
         }
-        let mut it = Iter { live: true, sites, regions, region_offset: 0, use_sites: true };
+        let mut it = Iter { live: true, sites, regions, region_offset: 0, use_sites: true, marked: None };
         rdr.reset_bounds(&it.regions[0]);
         it.increment(rdr, v)?;
         Ok(it)
@@ -983,19 +1071,59 @@ impl Iter {
 struct VcfSource {
     rdr: Box<dyn Reader>,
     it: Option<Iter>,
+    /// the record the iterator stands on
     rec: Rec,
+    sh: Arc<Shared>,
+    chrom: String,
+    threads: usize,
+}
+
+/// What `getOneMarker` needs besides the record.
+struct Shared {
     /// for every sample of the file its place in the model, or -1
     pos_in_model: Vec<i64>,
     n0: usize,
     n: usize,
-    chrom: String,
     imputed: bool,
 }
 
-impl VcfSource {
-    /// `VcfClass::getOneMarker` for the record the iterator stands on.
-    fn one_marker(&mut self) -> Result<Variant, String> {
-        let r = &mut self.rec;
+/// One record read in a call of `next_jobs`.
+struct Item {
+    rec: Rec,
+    /// a marker to hand over (not a record the iterator passed over, and not the record it stands on at the end)
+    emit: bool,
+    /// the values of the samples, still to be parsed
+    work: Option<Deferred>,
+    ok: Result<bool, String>,
+}
+
+/// The decoded records and the unparsed lines that one call of `next_jobs` may hold, in
+/// bytes; two markers for every thread are held whatever they need.
+const BUDGET: usize = 256 << 20;
+
+/// The record for a job: the texts copied (a reader may leave one as it was for the next
+/// record), the entries moved.
+fn hand_over(r: &mut Rec) -> Rec {
+    Rec { chrom: r.chrom.clone(), pos: r.pos, id: r.id.clone(), ref_: r.ref_.clone(), alts: r.alts.clone(), r2: r.r2, size: r.size, off: std::mem::take(&mut r.off), val: std::mem::take(&mut r.val) }
+}
+
+/// Parses the lines that were left unparsed, on the threads.
+fn parse_items(items: &mut [Item], threads: usize) {
+    let go = |part: &mut [Item]| {
+        let mut dense = Vec::new();
+        for item in part { if let Some(work) = item.work.take() { item.ok = work(&mut item.rec, &mut dense); } }
+    };
+    if threads <= 1 || items.len() < 2 {
+        go(items);
+    } else {
+        let per = items.len().div_ceil(threads);
+        std::thread::scope(|sc| { for part in items.chunks_mut(per) { sc.spawn(|| go(part)); } });
+    }
+}
+
+impl Shared {
+    /// `VcfClass::getOneMarker` for a record.
+    fn one_marker(&self, r: &mut Rec) -> Result<Variant, String> {
         if r.alts.is_empty() {
             return Err(format!("{}:{}: the record has no ALT allele; SAIGE reads the first one without looking (undefined behaviour), so there is nothing to reproduce", r.chrom, r.pos));
         }
@@ -1041,15 +1169,84 @@ impl Source for VcfSource {
     }
 
     fn next(&mut self, max: usize) -> Result<Vec<Variant>, String> {
-        let mut out = Vec::new();
-        while out.len() < max && self.it.as_ref().map(|i| i.live).unwrap_or(false) {
-            out.push(self.one_marker()?);
-            let mut it = self.it.take().unwrap();
-            let res = it.increment(self.rdr.as_mut(), &mut self.rec);
-            self.it = Some(it);
-            res?;
+        self.next_jobs(max)?.into_iter().map(|job| job()).collect()
+    }
+
+    /// The markers as work for the threads of the tests: a job holds the entries of a record
+    /// that are not zero and makes the dosages of all samples from them, so that only the
+    /// markers being tested are held in full. Where the reader can leave the values of the
+    /// samples unparsed (a VCF), the records are cut here in the order of the file, their
+    /// lines are parsed on the threads, and should one of them be a record that savvy cannot
+    /// parse, which ends the stream, the call is done again from its start, one record after
+    /// the other. A record that is an error is handed over as a job that fails, behind the
+    /// markers before it.
+    fn next_jobs(&mut self, max: usize) -> Result<Vec<Job>, String> {
+        let Some(mut it) = self.it.take() else { return Ok(Vec::new()) };
+        if !it.live { self.it = Some(it); return Ok(Vec::new()); }
+        let rdr = self.rdr.as_mut();
+        let floor = 2 * self.threads.max(1);
+        let cap = max.min((BUDGET / (16 * self.sh.n0.max(1))).max(floor)).max(1);
+        let ready = |rec: Rec| Item { rec, emit: true, work: None, ok: Ok(true) };
+        let mut items = vec![ready(hand_over(&mut self.rec))];
+        let mut bytes = 12 * items[0].rec.off.len();
+        let mut emitted = 1usize;
+        let mut error: Option<String> = None;
+        let deferring = rdr.defer(true);
+        if deferring { rdr.mark(); it.mark(); }
+        let mut standing = None;
+        loop {
+            let res = it.increment(rdr, &mut self.rec);
+            let mut pending = rdr.take_deferred();
+            bytes += pending.iter().map(|p| p.0).sum::<usize>();
+            if let Err(e) = res { error = Some(e); it.live = false; }
+            let last = if it.live { pending.pop() } else { None };
+            // records the iterator passed over: savvy parses them too
+            for (_, work) in pending { items.push(Item { rec: Rec::default(), emit: false, work: Some(work), ok: Ok(true) }); }
+            if !it.live { break; }
+            if !deferring { bytes += 12 * self.rec.off.len(); }
+            if emitted >= cap || (bytes >= BUDGET && emitted >= floor) {
+                // the iterator stands on this record: it is handed over by the next call
+                if let Some((_, work)) = last { standing = Some(items.len()); items.push(Item { rec: Rec::default(), emit: false, work: Some(work), ok: Ok(true) }); }
+                break;
+            }
+            items.push(Item { rec: hand_over(&mut self.rec), emit: true, work: last.map(|p| p.1), ok: Ok(true) });
+            emitted += 1;
         }
-        Ok(out)
+        if deferring {
+            rdr.defer(false);
+            parse_items(&mut items, self.threads);
+            if items.iter().all(|i| matches!(i.ok, Ok(true))) {
+                it.unmark();
+                if let Some(k) = standing {
+                    let parsed = &mut items[k].rec;
+                    self.rec.size = parsed.size;
+                    self.rec.off = std::mem::take(&mut parsed.off);
+                    self.rec.val = std::mem::take(&mut parsed.val);
+                }
+            } else {
+                // from the first record again, as savvy reads: one record after the other
+                rdr.rewind();
+                it.rewind();
+                items.truncate(1);
+                let first = &items[0].rec;
+                self.rec = Rec { chrom: first.chrom.clone(), pos: first.pos, id: first.id.clone(), ref_: first.ref_.clone(), alts: first.alts.clone(), r2: first.r2, size: 0, off: Vec::new(), val: Vec::new() };
+                error = None;
+                loop {
+                    if let Err(e) = it.increment(rdr, &mut self.rec) { error = Some(e); it.live = false; }
+                    if !it.live || items.len() >= emitted { break; }
+                    items.push(ready(hand_over(&mut self.rec)));
+                }
+            }
+        }
+        self.it = Some(it);
+        let mut jobs: Vec<Job> = Vec::with_capacity(items.len() + 1);
+        for item in items {
+            if !item.emit { continue; }
+            let (sh, mut rec) = (self.sh.clone(), item.rec);
+            jobs.push(Box::new(move || sh.one_marker(&mut rec)));
+        }
+        if let Some(e) = error { jobs.push(Box::new(move || Err(e))); }
+        Ok(jobs)
     }
 }
 
@@ -1102,6 +1299,7 @@ pub fn open(o: &Opts, model_ids: &[String]) -> Result<Box<dyn Source>, String> {
         String::new()
     };
     rdr.set_field(&field);
+    rdr.set_threads(o.threads);
     // setPosSampleInVcf
     let n0 = rdr.samples().len();
     let mut first_in_file: HashMap<&str, usize> = HashMap::with_capacity(n0);
@@ -1110,7 +1308,8 @@ pub fn open(o: &Opts, model_ids: &[String]) -> Result<Box<dyn Source>, String> {
     let mut first_in_model: HashMap<&str, usize> = HashMap::with_capacity(model_ids.len());
     for (i, s) in model_ids.iter().enumerate() { first_in_model.entry(s.as_str()).or_insert(i); }
     let pos_in_model: Vec<i64> = rdr.samples().iter().map(|s| first_in_model.get(s.as_str()).map(|&i| i as i64).unwrap_or(-1)).collect();
-    let mut src = VcfSource { rdr, it: None, rec: Rec::default(), pos_in_model, n0, n: model_ids.len(), chrom: o.chrom.clone(), imputed: o.imputed };
+    let sh = Arc::new(Shared { pos_in_model, n0, n: model_ids.len(), imputed: o.imputed });
+    let mut src = VcfSource { rdr, it: None, rec: Rec::default(), sh, chrom: o.chrom.clone(), threads: o.threads };
     if let Some(ids) = ids { src.it = Some(Iter::list(src.rdr.as_mut(), &mut src.rec, &ids)?); }
     Ok(Box::new(src))
 }
