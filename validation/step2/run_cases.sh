@@ -9,6 +9,8 @@ set -u
 FILESET=${FILESET:-}
 # PG: the directory of the PGEN filesets (validation/step2/make_pgen_inputs.sh), for the cases with $PG
 PG=${PG:-}
+# PM: the directory of the further PGEN filesets of that script, for the cases with $PM
+PM=${PM:-$PG/more}
 MODE=$1; IN=$2; S1=$3; OUT=$4; JOBS=${5:-1}; ONLY=${6:-}
 HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$OUT"
@@ -22,6 +24,7 @@ one() {
   opts=${opts//@SMALL/--bedFile=$small.bed --bimFile=$small.bim --famFile=$small.fam}
   opts=${opts//\$IN/$IN}
   opts=${opts//\$PG/$PG}
+  opts=${opts//\$PM/$PM}
   case "$opts" in *--AlleleOrder=*) ;; *) opts="$opts --AlleleOrder=alt-first" ;; esac
   case "$opts" in *--LOCO=*) ;; *) opts="$opts --LOCO=TRUE" ;; esac
   opts="$opts --GMMATmodelFile=$S1/$model.rda --varianceRatioFile=$S1/$model.varianceRatio.txt"
@@ -46,5 +49,5 @@ one() {
     echo "$name: $r, $(( $(date +%s) - t0 )) s"
   fi
 }
-export -f one; export MODE IN S1 OUT W FILESET PG
+export -f one; export MODE IN S1 OUT W FILESET PG PM
 grep -v "^#" "${CASES:-$HERE/cases.txt}" | grep -v "^$" | { [ -n "$ONLY" ] && grep -E "$ONLY" || cat; } | tr '\t' ' ' | xargs -P "$JOBS" -I{} bash -c 'one {}'

@@ -254,7 +254,7 @@ pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
 }
 
 /// A line of the marker table, as PLINK.cpp splits it (at every single tab or space).
-struct BimLine { chr: String, id: String, pos: i64, a5: String, a6: String }
+pub(crate) struct BimLine { pub(crate) chr: String, pub(crate) id: String, pub(crate) pos: i64, pub(crate) a5: String, pub(crate) a6: String }
 
 fn read_bim(path: &str) -> Result<Vec<BimLine>, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("cannot read {path}: {e}"))?;
@@ -273,7 +273,7 @@ fn read_bim(path: &str) -> Result<Vec<BimLine>, String> {
 /// The markers to test in SAIGE's order: `setGenoInput()` sorts the table by the marker ID
 /// and `SPAGMMATtest()` then by chromosome and position (ties keep the order of the IDs);
 /// chromosomes are compared as numbers when every one is a whole number, as text otherwise.
-fn marker_order(bim: &[BimLine], o: &Opts) -> Result<Vec<(String, Vec<usize>)>, String> {
+pub(crate) fn marker_order(bim: &[BimLine], o: &Opts) -> Result<Vec<(String, Vec<usize>)>, String> {
     let numeric = bim.iter().all(|b| !b.chr.is_empty() && b.chr.len() <= 9 && b.chr.bytes().all(|c| c.is_ascii_digit()));
     let chr_text = |b: &BimLine| -> String { if numeric { b.chr.parse::<u64>().unwrap().to_string() } else { b.chr.clone() } };
     let mut idx: Vec<usize> = (0..bim.len()).collect();
