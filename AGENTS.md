@@ -210,9 +210,12 @@ What to know about each (SAIGE's behaviour, reproduced; the long list is
   alleles, or is of layout 1 stops saige_fast with a message and a non-zero exit status; on
   such files SAIGE itself crashed in the held-out review (a segmentation fault or an abort).
 * **A run that stops at a marker** (a BGEN marker with a haploid sample, for instance) ends
-  with a non-zero exit status in both programs, but the result file is not SAIGE's then:
-  SAIGE writes a chunk of markers at a time, saige_fast line by line, so the file here can
-  hold the lines of the markers before the stop where SAIGE's holds the header only.
+  with a non-zero exit status in both programs and leaves the same result file: for these
+  formats saige_fast writes a chunk of markers (`--markers_per_chunk`) at a time, as SAIGE
+  does, so the chunks that were finished are in the file and the lines of the chunk with
+  the stop are not (the header only when the stop is in the first chunk). Where SAIGE
+  crashes instead of stopping, what it leaves is not reproduced. For a PLINK 1 fileset the
+  lines are written as the markers are tested, not per chunk.
 
 Stops as in SAIGE, before anything is read, for every genotype format: an option value
 outside SAIGE's range (`--maxMissing` 0 to 1, `--minMAC` at least 0.5, `--minMAF` 0 to 0.5,
@@ -372,7 +375,7 @@ Steps 1 and 2:
 | `validation/heldout/2026-12-10/` | the held-out set of the review of the genotype formats (128 calls on simulated data, with its manifest; `docs/VALIDATION.md`, "Held-out review"); not to be changed |
 | `validation/step2/make_pgen_inputs.sh`, `make_pgen_more.R`, `pgen_add_allele_counts.R`, `pgen_contents.sh` | the PLINK 2 filesets of the cases, and which record types they hold |
 | `validation/step2/make_small_formats.sh`, `make_small_sav.sh`, `add_dosage.py` | the files of `tests/key/step12/fmt` |
-| `validation/bench_formats.sh`, `validation/synthetic/make_formats.sh` | the benchmark of step 2 on the formats; a simulated cohort in the formats |
+| `validation/bench_formats.sh`, `validation/synthetic/make_formats.sh` | the benchmark of step 2 on the formats; a simulated cohort in the formats (`cohorts_formats.tsv`: the hashes of those files) |
 | `tests/step1_record.rs`, `validation/step1/record.R` | every intermediate result of SAIGE's step 1, recorded and replayed (needs the records) |
 | `validation/step1/`, `validation/step2/` | the case lists and `run_cases.sh` (SAIGE or saige_fast over the cases) |
 | `validation/bench_step12.sh`, `validation/step12_from_r.R` | the benchmark of both steps; the calls from R against SAIGE's functions |

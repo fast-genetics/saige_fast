@@ -420,7 +420,9 @@ people of `validation/synthetic/cohorts.tsv` were written in the other formats w
 BGEN file with 8 bits and zlib, and the VCF file with `GT`; bgenix 1.1.7 for the BGEN index;
 bcftools 1.25 for the CSI index; the SAV file from the VCF with savvy 2.2.0 of SAIGE's
 image). The PLINK, PGEN and BGEN files hold the 100,000 markers; the VCF and SAV files hold
-5,000 of them, so their rows are not comparable with the other three.
+5,000 of them (drawn with `--thin-count 5000 --seed 1` of PLINK 2), so their rows are not
+comparable with the other three. The hashes of the genotype files of every cohort are in
+`validation/synthetic/cohorts_formats.tsv`.
 
 Measured with `validation/bench_formats.sh`: one tool, one format and one model per run,
 timed alone with `/usr/bin/time`, the two tools in separate containers of SAIGE's image.

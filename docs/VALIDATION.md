@@ -210,14 +210,17 @@ status.
 
 **What is claimed where SAIGE stops, and what is not.** In the 17 cases of the key below
 where SAIGE stops, the result file was also left in the same state by both (absent, or with
-the header only). That is not claimed in general: SAIGE writes its results a chunk of
-markers at a time and saige_fast line by line, so when a run stops at a marker in the middle
-of a file, the result file of saige_fast can hold the lines of the markers before it where
-SAIGE's holds the header only (seen in the held-out review below, on a BGEN file with one
-haploid sample at the eleventh marker). The claim for a run that stops is the non-zero exit
-status; the partial file is not claimed to be SAIGE's. On damaged BGEN files SAIGE itself
-does not stop in order but crashes (below, "Held-out review"); saige_fast stops with a
-message there.
+the header only). SAIGE writes its results a chunk of markers at a time
+(`--markers_per_chunk`), and for these four formats saige_fast does the same, so a run that
+stops at a marker in the middle of a file leaves the chunks that were finished, as SAIGE
+does when it stops in order. (The first version wrote line by line and left the lines
+before the marker; the held-out review below found that on a BGEN file with one haploid
+sample at the eleventh marker, and it was changed.) Not claimed: the files on which SAIGE
+itself does not stop in order but crashes, which in the review were damaged or unusual BGEN
+files; saige_fast stops with a message and a non-zero exit status there, and what it leaves
+is not what the crash leaves. For a PLINK 1 fileset the lines are written as the markers
+are tested, not per chunk; the cases of section 6 hold no run that stops at a marker in the
+middle of such a fileset, and nothing is claimed for the partial file there.
 
 **The answer key on SAIGE's files** (`validation/step2/cases_formats.txt`, 76 cases):
 
@@ -246,7 +249,8 @@ BGZF blocks, inside the checksum that ends a block, inside the header; for SAV a
 60 per cent, between two zstd frames, inside the header), each with the index of the whole
 file, and writes a VCF whose sixth record of chromosome 1 has ALT `.`. The 19 cases of
 `validation/step2/cases_small_cut.txt` (10 on cut VCF files, 8 on cut SAV files, 1 on the
-record with ALT `.`) were run through SAIGE and through saige_fast: 19 of 19 the same. Their
+record with ALT `.`) were run through SAIGE and through saige_fast: 17 result files the same bytes, and 2 cases
+where SAIGE stops and saige_fast stops too; none different. Their
 result files are not in the repository; the rerun is below.
 
 *Additional check on simulated data* (not counted in the README): the simulated cohorts of
@@ -287,7 +291,7 @@ are the same bytes.
 ### Held-out review
 
 A review of the genotype formats by a second model on a set of its own, as the
-[`review-port` skill](https://github.com/fast-genetics/skills) of the organisation
+[`review-port` skill](https://github.com/fast-genetics/skills/blob/main/plugins/fast-genetics/skills/review-port/SKILL.md) of the organisation
 prescribes.
 
 | | |
@@ -346,12 +350,14 @@ of the 9 that differed was a wrong number on a valid file:
 | 2 | `sav_q_truncated_in_chrom` | a SAV file that was cut: SAIGE ends with exit status 0 and 116 results, saige_fast stopped with the header only | fixed: the whole blocks of a zstd frame that was cut are given out |
 | 3 | `vcf_q_alt_dot` | a record with ALT `.`: saige_fast refused the file, SAIGE tests the record (`Allele2` is `.`) | fixed: the record is tested. Still refused when the first ALT of the record before it is longer than 15 characters, where SAIGE reads memory it has freed |
 | 4 | `vcf_q_minmac0` | `--minMAC=0`: SAIGE stops in its check of the arguments, saige_fast ran | fixed: the range checks of SAIGE's `checkArgsListNumeric` (`max_missing` 0 to 1, `min_MAC` at least 0.5, `min_MAF` 0 to 0.5, `min_Info` 0 to 1, `SPAcutoff` at least 0.5, `dosage_zerod_cutoff` 0 to 0.5, `max_MAC_use_ER` at least 0), for every genotype format, PLINK 1 included |
-| 5 | `bgen_q_ploidy1` | one sample with ploidy 1 at the eleventh marker: both stop with exit status 1; SAIGE leaves the header only, saige_fast the 10 results before | not changed, documented: SAIGE writes a chunk at a time, saige_fast line by line (the claim of this section was narrowed, see its start) |
-| 6 | `bgen_q_multiallelic_at1500_chunk1000` | SAIGE aborts (status 134) and leaves 968 results and a line that is cut; saige_fast stops with a message and 1,024 lines | not changed: a crash of SAIGE is not reproduced |
-| 7 to 9 | `bgen_q_truncated_in_chrom`, `bgen_q_multiallelic_at30`, `bgen_q_layout1_samplefile` | SAIGE crashes (status 139, a segmentation fault) and leaves an empty file; saige_fast stops with a message, with the header only or without a file | not changed: a crash of SAIGE is not reproduced |
+| 5 | `bgen_q_ploidy1` | one sample with ploidy 1 at the eleventh marker: both stop with exit status 1; SAIGE leaves the header only, saige_fast the 10 results before | fixed: for these formats the result file is now written a chunk of markers at a time, as SAIGE writes it, so the lines of the chunk in which a marker stops the run are not written |
+| 6 | `bgen_q_multiallelic_at1500_chunk1000` | SAIGE aborts (status 134) in the middle of writing and leaves 968 results and a line that is cut; saige_fast stops with a message and a non-zero exit status (in the first run with 1,024 lines) | not changed: a crash of SAIGE is not reproduced |
+| 7 to 9 | `bgen_q_truncated_in_chrom`, `bgen_q_multiallelic_at30`, `bgen_q_layout1_samplefile` | SAIGE crashes (status 139, a segmentation fault) and leaves an empty file; saige_fast stops with a message and a non-zero exit status, with the header only or without a file | not changed: a crash of SAIGE is not reproduced |
 
-**After the fixes: TODO-HELDOUT of 128 calls identical**, with 1 and with 8 threads; the
-calls that are left are rows 5 to 9 of the table.
+**After the fixes: 124 of 128 calls identical**, with 1 and with 8 threads, and saige_fast
+on 1 against 8 threads the same on all 128. The 4 that are left are rows 6 to 9 of the
+table: in each SAIGE itself crashes, and saige_fast stops with a message and a non-zero
+exit status.
 
 **Other findings of the reviewer, and what became of each.**
 
@@ -365,6 +371,9 @@ calls that are left are rows 5 to 9 of the table.
   cases of `cases_small_cut.txt` above).
 * One change reaches step 2 as it was released: option values outside SAIGE's ranges
   (row 4) now stop, as they do in SAIGE, also for a PLINK 1 fileset.
+* Between the first run and the last, one call on a PLINK 2 fileset that was cut short
+  (`pgen_q_truncated`) differed for a time, after a change to the reader; with the result
+  file written per chunk it is the same again and is among the 124.
 
 ## The other platforms
 

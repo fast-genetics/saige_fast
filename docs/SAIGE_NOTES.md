@@ -318,7 +318,7 @@ the key reaches it. None of it is reported upstream.
   with a variant of more than two alleles further into the file it aborted (status 134)
   after 968 results and a line that was cut. A crash is not reproduced: saige_fast stops on
   these files with a message and a non-zero exit status, and its result file (the header,
-  the lines before the marker, or no file) is not SAIGE's there.
+  the chunks that were finished, or no file) is not what the crash leaves.
 
 ### 10.2 PLINK 2 (`--pgenPrefix`)
 
@@ -401,9 +401,11 @@ of a record are expanded in the workers. A batch of VCF or SAV records holds at 
   `dosage_zerod_MAC_cutoff` from `dosage_zerod_cutoff` to 100, `max_MAC_use_ER` at least 0.
   So `--minMAC=0` stops. saige_fast makes the same checks, for every genotype format, a
   PLINK 1 fileset included.
-* **SAIGE writes the result file a chunk of markers at a time** (`--markers_per_chunk`),
-  saige_fast line by line. A run that ends well gives the same file. When a run stops at a
-  marker, SAIGE's file holds the chunks that were finished (the header only when the marker
-  is in the first chunk), and the file of saige_fast can hold the lines of the markers
-  before the stop as well. Both end with a non-zero exit status; the partial file is not
-  claimed to be SAIGE's.
+* **SAIGE writes the result file a chunk of markers at a time** (`--markers_per_chunk`).
+  When a run stops at a marker, its file holds the chunks that were finished, and the header
+  only when the marker is in the first chunk. For BGEN, PLINK 2, VCF and SAV files
+  saige_fast writes per chunk too, so a run that stops leaves the file SAIGE leaves when
+  SAIGE stops in order; where SAIGE crashes (10.1), what it leaves is not reproduced. For a
+  PLINK 1 fileset saige_fast writes the lines as the markers are tested; a run that ends
+  well gives the same file either way, and no case of the key stops at a marker in the
+  middle of such a fileset.

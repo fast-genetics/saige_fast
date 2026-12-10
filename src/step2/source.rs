@@ -40,7 +40,7 @@ pub fn open(o: &Opts, m: &Model) -> Result<Box<dyn Source>, String> {
     if !o.pgen.is_empty() { return super::pgen::open(o, &m.sample_ids); }
     if !o.bgen.is_empty() { return super::bgen::open(o, &m.sample_ids); }
     if !o.vcf.is_empty() || !o.sav.is_empty() { return super::vcf::open(o, &m.sample_ids); }
-    Err("a genotype file is required: --bedFile, --bgenFile, --vcfFile or --savFile".to_string())
+    Err("a genotype file is required: --bedFile, --pgenPrefix, --bgenFile, --vcfFile or --savFile".to_string())
 }
 
 /// The tests over a source of dosages, written as SAIGE writes its result file.

@@ -8,7 +8,9 @@
 #   <out>.pgen/.pvar/.psam        PLINK 2
 #   <out>.bgen, .bgen.bgi, .ids   BGEN 1.2, 8 bits, zlib, with a bgenix index; the sample list, one per line
 #   <out>.vcf.gz, .vcf.gz.csi     VCF with GT, bgzip, CSI index; all markers, or a random [markers] of them
-# SAV is made from the VCF inside SAIGE's image (it has the sav program): see make_sav.sh.
+# The SAV file is made from the VCF file inside SAIGE's image, with its sav program (savvy 2.2.0):
+#   sav import --phasing none -X <out>.sav.s1r -o <out>.sav <out>.vcf.gz
+# The hashes of the files of every cohort: cohorts_formats.tsv.
 set -eu
 G=$1; O=$2; T=${3:-4}; THIN=${4:-}
 mkdir -p "$(dirname "$O")"

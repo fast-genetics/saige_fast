@@ -267,9 +267,10 @@ The genotype formats of step 2 were also reviewed by a second model on a held-ou
 own, 128 calls on simulated data, fixed before the port was run on it: in the first run 119
 of 128 calls gave SAIGE's result bytes and exit status. Of the 9 others none was a wrong
 number on a valid file: two files that were cut short, a VCF record without an alternative
-allele and an option value outside SAIGE's range (all four fixed), a run that stops in the
-middle of a BGEN file and leaves more lines than SAIGE, and four damaged or unusual BGEN
-files on which SAIGE itself crashes
+allele, an option value outside SAIGE's range, and a run that stops in the middle of a BGEN
+file and left more lines than SAIGE (all five fixed), and four damaged or unusual BGEN
+files on which SAIGE itself crashes. After the fixes 124 of 128 are identical; the four
+left are those crashes, where saige_fast stops with a message
 ([docs/VALIDATION.md](docs/VALIDATION.md#held-out-review)).
 
 </details>
@@ -365,8 +366,10 @@ saige_fast on SAIGE's own model gave SAIGE's result file byte for byte. Details:
   SAIGE: the fixed-width dosage modes, a separate `.pgi` index and the all-zero record type
   of PLINK 2; the sparse and PBWT-sorted vectors of SAV.
 * A VCF or SAV file that lost its end is read up to the cut without an error, as SAIGE
-  reads it. When a run stops at a marker in the middle of a file, the exit status is
-  non-zero as in SAIGE, but the partial result file can hold more lines than SAIGE's.
+  reads it. When a run stops at a marker in the middle of such a file, the result file
+  holds the chunks of markers that were finished, as SAIGE's does. On some damaged BGEN
+  files SAIGE itself crashes; saige_fast stops there with a message, and what the crash
+  leaves is not reproduced.
 * Steps 1 and 2 give SAIGE's result on one thread on a processor with AVX2 and without
   AVX-512, with the sample IDs ordered as R orders them in SAIGE's image; SAIGE itself gives
   slightly different numbers with several threads.
