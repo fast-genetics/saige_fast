@@ -358,9 +358,20 @@ the key reaches it. None of it is reported upstream.
 * **A record with several alternative alleles** gives a warning only; the first alternative
   allele is used.
 * **A record savvy cannot parse ends the stream:** the markers end there.
+* **A file that was cut short is not an error:** savvy reads its files as streams (zlib and
+  zstd through shrinkwrap), so SAIGE tests every record that lies whole before the cut,
+  also those in the last, incomplete BGZF block of a VCF and in the complete blocks of the
+  last, incomplete zstd frame of a SAV file, and ends with exit status 0. The record that
+  is cut ends the stream like a record that cannot be parsed.
+* **A VCF record without an alternative allele (ALT `.`)** is tested like any other. SAIGE
+  takes the first element of savvy's then empty list of alleles; what it finds there is the
+  string the column was read into, `.`, which is `Allele2` of the result. (That holds as
+  long as the first alternative allele of the record before has at most 15 characters;
+  after a longer one SAIGE reads memory that was given back, and saige_fast stops with a
+  message.)
 * **SAV** files of format versions 1 and 2 are both read.
 * **Refused here with a message of saige_fast's own:** BCF files, VCF files that are not
-  compressed with bgzip, a record whose ALT is `.`.
+  compressed with bgzip.
 * **Not reached by any case** (read from the code only): phased `GT`, haploid calls, a
   `.tbi` index, the sparse and PBWT-sorted vectors of SAV.
 

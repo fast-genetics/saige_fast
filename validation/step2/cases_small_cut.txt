@@ -1,0 +1,22 @@
+# Step 2 cases on VCF and SAV files that were cut short, and on a VCF record without an
+# alternative allele ($PG: the files of make_small_cut.py, made from the files of the bundled
+# answer key): a name, the step 1 case whose model is used, then the options.
+sc_vcf_cut30_c1	sb_noloco_nocov	--vcfFile=$PG/d_cut30.vcf.gz --vcfFileIndex=$PG/d_cut30.vcf.gz.csi --vcfField=DS --chrom=1 --LOCO=FALSE --minMAF=0 --minMAC=0.5
+sc_vcf_cut30_c2	sb_noloco_nocov	--vcfFile=$PG/d_cut30.vcf.gz --vcfFileIndex=$PG/d_cut30.vcf.gz.csi --vcfField=DS --chrom=2 --LOCO=FALSE --minMAF=0 --minMAC=0.5
+sc_vcf_cut60_c1	sb_noloco_nocov	--vcfFile=$PG/d_cut60.vcf.gz --vcfFileIndex=$PG/d_cut60.vcf.gz.csi --vcfField=DS --chrom=1 --LOCO=FALSE --minMAF=0 --minMAC=0.5
+sc_vcf_cut60_c2	sb_noloco_nocov	--vcfFile=$PG/d_cut60.vcf.gz --vcfFileIndex=$PG/d_cut60.vcf.gz.csi --vcfField=DS --chrom=2 --LOCO=FALSE --minMAF=0 --minMAC=0.5
+sc_vcf_cut60_gt	sb_noloco_nocov	--vcfFile=$PG/d_cut60.vcf.gz --vcfFileIndex=$PG/d_cut60.vcf.gz.csi --vcfField=GT --chrom=2 --LOCO=FALSE --minMAF=0 --minMAC=0.5
+sc_vcf_cutblock_c1	sb_noloco_nocov	--vcfFile=$PG/d_cutblock.vcf.gz --vcfFileIndex=$PG/d_cutblock.vcf.gz.csi --vcfField=DS --chrom=1 --LOCO=FALSE --minMAF=0 --minMAC=0.5
+sc_vcf_cutblock_c2	sb_noloco_nocov	--vcfFile=$PG/d_cutblock.vcf.gz --vcfFileIndex=$PG/d_cutblock.vcf.gz.csi --vcfField=DS --chrom=2 --LOCO=FALSE --minMAF=0 --minMAC=0.5
+sc_vcf_cuttrailer_c1	sb_noloco_nocov	--vcfFile=$PG/d_cuttrailer.vcf.gz --vcfFileIndex=$PG/d_cuttrailer.vcf.gz.csi --vcfField=DS --chrom=1 --LOCO=FALSE --minMAF=0 --minMAC=0.5
+sc_vcf_cuttrailer_c2	sb_noloco_nocov	--vcfFile=$PG/d_cuttrailer.vcf.gz --vcfFileIndex=$PG/d_cuttrailer.vcf.gz.csi --vcfField=DS --chrom=2 --LOCO=FALSE --minMAF=0 --minMAC=0.5
+sc_vcf_cuthdr	sb_noloco_nocov	--vcfFile=$PG/d_cuthdr.vcf.gz --vcfFileIndex=$PG/d_cuthdr.vcf.gz.csi --vcfField=DS --chrom=1 --LOCO=FALSE --minMAF=0 --minMAC=0.5
+sc_sav_cut30_c1	sb_noloco_nocov	--savFile=$PG/d_cut30.sav --savFileIndex=$PG/d_cut30.sav.s1r --vcfField=DS --chrom=1 --LOCO=FALSE --minMAF=0 --minMAC=0.5
+sc_sav_cut30_c2	sb_noloco_nocov	--savFile=$PG/d_cut30.sav --savFileIndex=$PG/d_cut30.sav.s1r --vcfField=DS --chrom=2 --LOCO=FALSE --minMAF=0 --minMAC=0.5
+sc_sav_cut60_c1	sb_noloco_nocov	--savFile=$PG/d_cut60.sav --savFileIndex=$PG/d_cut60.sav.s1r --vcfField=DS --chrom=1 --LOCO=FALSE --minMAF=0 --minMAC=0.5
+sc_sav_cut60_c2	sb_noloco_nocov	--savFile=$PG/d_cut60.sav --savFileIndex=$PG/d_cut60.sav.s1r --vcfField=DS --chrom=2 --LOCO=FALSE --minMAF=0 --minMAC=0.5
+sc_sav_cut60_gt	sb_noloco_nocov	--savFile=$PG/d_cut60.sav --savFileIndex=$PG/d_cut60.sav.s1r --vcfField=GT --chrom=2 --LOCO=FALSE --minMAF=0 --minMAC=0.5
+sc_sav_cutframe_c1	sb_noloco_nocov	--savFile=$PG/d_cutframe.sav --savFileIndex=$PG/d_cutframe.sav.s1r --vcfField=DS --chrom=1 --LOCO=FALSE --minMAF=0 --minMAC=0.5
+sc_sav_cutframe_c2	sb_noloco_nocov	--savFile=$PG/d_cutframe.sav --savFileIndex=$PG/d_cutframe.sav.s1r --vcfField=DS --chrom=2 --LOCO=FALSE --minMAF=0 --minMAC=0.5
+sc_sav_cuthdr	sb_noloco_nocov	--savFile=$PG/d_cuthdr.sav --savFileIndex=$PG/d_cuthdr.sav.s1r --vcfField=DS --chrom=1 --LOCO=FALSE --minMAF=0 --minMAC=0.5
+sc_vcf_altdot	sb_noloco_nocov	--vcfFile=$PG/g_altdot.vcf.gz --vcfFileIndex=$PG/g_altdot.vcf.gz.csi --vcfField=GT --chrom=1 --LOCO=FALSE --minMAF=0 --minMAC=0.5 --is_output_moreDetails=TRUE
