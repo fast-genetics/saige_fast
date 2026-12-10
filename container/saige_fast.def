@@ -13,6 +13,9 @@ Stage: build
     src /src/src
     tests/key/cases /src/tests/key/cases
     tests/key/sets /src/tests/key/sets
+    tests/key/step12/fmt /src/tests/key/step12/fmt
+    tests/key/step12/s1 /src/tests/key/step12/s1
+    tests/key/step12/s2f /src/tests/key/step12/s2f
 
 %post
     cd /src && cargo build --release --locked
@@ -31,5 +34,6 @@ Stage: final
     exec saige_fast "$@"
 
 %help
-    saige_fast: the sparse genetic relationship matrix of SAIGE (createSparseGRM.R) from a
-    PLINK fileset, with SAIGE's bytes. Commands: createSparseGRM, exportSparseGRM, selftest.
+    saige_fast: the sparse genetic relationship matrix, the null model and the single-variant
+    tests of SAIGE, with SAIGE's bytes. Commands: createSparseGRM, exportSparseGRM,
+    fitNULLGLMM, SPAtests, selftest.

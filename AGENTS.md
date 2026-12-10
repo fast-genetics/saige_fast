@@ -3,11 +3,11 @@
 saige_fast does three steps of SAIGE and writes SAIGE's files: the sparse genetic
 relationship matrix of `createSparseGRM.R` (SAIGE 1.5.1), the null model and the variance
 ratios of `step1_fitNULLGLMM.R` with the full or a sparse relationship matrix, and the single-variant
-tests of `step2_SPAtests.R` for a PLINK fileset (both SAIGE 1.5.3), for binary and
-quantitative traits. It also writes the sparse matrix in the formats of other programs. Not
-here: survival traits, set-based tests (SAIGE-GENE+),
-VCF, BGEN and PGEN input, conditioning, Firth estimates. Part 1 is how to use it, part 2 how
-to work on this repository.
+tests of `step2_SPAtests.R` for a PLINK 1 or PLINK 2 fileset, a BGEN, VCF or SAV file (both
+SAIGE 1.5.3), for binary and quantitative traits. It also writes the sparse matrix in the
+formats of other programs. Not here: survival traits, set-based tests (SAIGE-GENE+),
+conditioning, Firth estimates. Part 1 is how to use it, part 2 how to work on this
+repository.
 
 # Part 1: using the tool
 
@@ -21,12 +21,12 @@ null model and the single-variant tests (SAIGE 1.5.3).
 | `createSparseGRM.R`, with its options, and `SAIGE::createSparseGRM()` | `createSparseGRM`, `createSparseGRM_fast()` in R |
 | The matrix in the formats of GCTA fastGWA and GRAB, and read into R for GMMAT, STAAR and GENESIS | `--export`, `exportSparseGRM`, `read_sparse_grm()` |
 | `step1_fitNULLGLMM.R` and `SAIGE::fitNULLGLMM()` for binary and quantitative traits, with the full relationship matrix or a sparse one | `fitNULLGLMM`, `fitNULLGLMM_fast()` in R |
-| `step2_SPAtests.R` and `SAIGE::SPAGMMATtest()`: the single-variant tests for a PLINK fileset, with the saddlepoint approximation and the exact test of the rarest variants | `SPAtests`, `SPAGMMATtest_fast()` in R |
+| `step2_SPAtests.R` and `SAIGE::SPAGMMATtest()`: the single-variant tests, with the saddlepoint approximation and the exact test of the rarest variants, on the genotype files SAIGE reads: PLINK 1 (`--bedFile`), PLINK 2 (`--pgenPrefix`), BGEN (`--bgenFile`), VCF (`--vcfFile`) and SAV (`--savFile`) | `SPAtests`, `SPAGMMATtest_fast()` in R |
 
 | Not here | Why |
 |---|---|
 | Survival traits, the sex-specific options, the low-memory leave-one-chromosome-out of step 1, a sparse matrix for the variance ratios only | not ported yet; refused with a message |
-| VCF, BGEN, SAV and PGEN input of step 2, conditioning, Firth estimates, `--is_fastTest`, a sparse matrix in step 2 | not ported yet; refused with a message |
+| Conditioning, Firth estimates, `--is_fastTest`, a sparse matrix in step 2, `--vcfFilters`, BCF files and VCF files that are not compressed with bgzip | not ported yet; refused with a message |
 | The set-based tests of SAIGE-GENE+, SAIGE-QTL, RareEffect, the LD matrices | not ported; SAIGE-GENE+ is the next part proposed in fast-genetics/skills, issue 56 |
 
 To have a part added, look first whether it is listed here, then propose it in an issue of
@@ -160,7 +160,49 @@ SAIGE: the first allele of the marker table is the one tested (`Allele2` of the 
 Per CPU second step 2 costs what SAIGE's costs: both spend it on the same sums over the
 carriers of each marker. What is gained is threads, memory and the start-up of R.
 
-Refused with a message: VCF, BGEN, SAV and PGEN input, `--groupFile` (set-based tests), a
+The genotype file is given as SAIGE takes it; the rest of the command stays the same:
+
+```bash
+--bedFile=chr1.bed --bimFile=chr1.bim --famFile=chr1.fam                                   # PLINK 1
+--pgenPrefix=chr1 --AlleleOrder=ref-first                                                  # PLINK 2: chr1.pgen, chr1.pvar, chr1.psam
+--bgenFile=chr1.bgen --bgenFileIndex=chr1.bgen.bgi --sampleFile=ids.txt --AlleleOrder=ref-first   # BGEN with the index of bgenix
+--vcfFile=chr1.vcf.gz --vcfFileIndex=chr1.vcf.gz.csi --vcfField=DS --chrom=1               # VCF, bgzip, CSI index
+--savFile=chr1.sav --savFileIndex=chr1.sav.s1r --vcfField=DS --chrom=1                     # SAV with its S1R index
+```
+
+What to know about each (SAIGE's behaviour, reproduced; the long list is
+`docs/SAIGE_NOTES.md`, section 10):
+
+* **PLINK 2:** `--AlleleOrder=ref-first` is needed (the default `alt-first` is an error for
+  this format in SAIGE). The `.pvar` must be there uncompressed (a `.pvar.zst` is not
+  found). The first column of the `.psam` is taken as the sample ID, whatever it is. The
+  markers are tested in order of chromosome and position, also when the file is not sorted.
+  A variant of several alleles is read as one of two (any alternative allele counts);
+  several alleles together with phase or dosages anywhere in the file are refused, as in
+  SAIGE. `--idstoIncludeFile` and `--rangestoIncludeFile` select nothing for this format:
+  the run stops with a result file that holds the header only.
+* **BGEN:** layout 2, zlib or zstd, two alleles, diploid, unphased, 8 bits per probability.
+  Usual files need `--AlleleOrder=ref-first`. A file without sample identifiers needs
+  `--sampleFile` (one ID per line, or the four-column sample file). The markers come in the
+  order of the bgenix index: chromosome as text, then position. Of a
+  `--rangestoIncludeFile` only the first line is used. `--dosage_zerod_cutoff` and
+  `--dosage_zerod_MAC_cutoff` are honoured.
+* **VCF and SAV:** `--chrom` is required and must be the name the file uses (`chr1` is not
+  `1`). The index must be `<file>.csi` (for SAV `<file>.s1r`); a `.tbi` index stops.
+  `--vcfField` is `GT` or `DS` (default `DS`); if the field is not in the file and `HDS`
+  is, `HDS` is used without a word, and if neither is there the run ends with exit status 0
+  and a result file that holds the header only. A sample with any missing value in the
+  field is missing. `--idstoIncludeFile` matches `CHROM:POS:REF:ALT` built from the record,
+  not the ID column, and the list must be in order of position; `--rangestoIncludeFile`
+  always stops for these formats. Of a record with several alternative alleles the first is
+  used. SAV files of format versions 1 and 2 are read.
+* **Threads:** for BGEN the threads decompress and decode the markers; for PLINK 2 the
+  records are decoded in order by one thread and the rest is done on the others; a VCF or
+  SAV file is parsed in order by one thread and only the tests run on the others, so these
+  two gain little from threads.
+
+Refused with a message: BCF files, VCF files that are not compressed with bgzip, a VCF
+record whose ALT is `.`, `--vcfFilters`, `--groupFile` (set-based tests), a
 sparse matrix, `--condition`, `--is_Firth_beta=TRUE`, `--is_fastTest=TRUE`,
 `--subSampleFile`, the X chromosome rewrite for males, `--is_overwrite_output=FALSE` (no
 restart; SAIGE's `.index` file is not written), `--max_MAC_for_ER` above 12.
@@ -226,6 +268,9 @@ The arguments and defaults are those of `SAIGE::fitNULLGLMM()` and `SAIGE::SPAGM
 (which differ from the scripts' defaults in places: `isCovariateOffset` is FALSE in the
 function and TRUE in the script). Like SAIGE's function, `fitNULLGLMM_fast()` draws from the
 session's random generator and leaves it in the state SAIGE leaves it in.
+`SPAGMMATtest_fast()` takes the other genotype files under SAIGE's arguments: `pgenPrefix`;
+`bgenFile`, `bgenFileIndex`, `sampleFile`; `vcfFile`, `vcfFileIndex`, `vcfField`; `savFile`,
+`savFileIndex`.
 
 ## Exit status, warnings, errors
 
@@ -295,9 +340,19 @@ Steps 1 and 2:
 | `src/step1/sparse_grm.rs` | the sparse relationship matrix cut to the samples of the model, its product with a vector and the solve through `fast_superlu` |
 | `src/step1/fit.rs`, `varratio.rs`, `model.rs` | the average-information fit, the variance ratios, the model as R saves it |
 | `src/step1/arma.rs`, `cli.rs` | Armadillo's operations on floats; the options of step 1 |
-| `src/step2/mod.rs` | the model, the order of the markers, the score tests, the result file, the options |
+| `src/step2/mod.rs` | the model, the order of the markers, the score tests, the result file, the options; the PLINK 1 fileset |
 | `src/step2/spa.rs`, `er.rs`, `num.rs` | the saddlepoint approximation; the exact test; printing, sums and tails |
-| `tests/step12.rs`, `tests/key/step12/` | the bundled answer key of both steps (SAIGE 1.5.3 on 240 simulated people) |
+| `src/step2/source.rs` | the other genotype formats: the trait `Source` (a reader hands over one marker after the other, as SAIGE's `Unified_getOneMarker` does), which reader is opened, the loop over the markers and its threads |
+| `src/step2/bgen.rs` | BGEN as SAIGE's own parser reads it (layout 2, zlib or zstd); the sample file; the bgenix index, read as the SQLite file it is, in the order SQLite returns its rows |
+| `src/step2/pgen.rs` | PLINK 2: the variant and sample tables as SAIGE reads them, the records of the genotype file as pgenlib decodes one variant (the record types, the lists of differences, records that refer to an earlier variant, dosages) |
+| `src/step2/vcf.rs` | VCF and SAV as SAIGE reads them through savvy: the CSI index and which records a query of a region returns, the text of a record, a FORMAT field as numbers, what SAIGE computes from them; opens SAV files through `sav.rs` |
+| `src/step2/bgzf.rs` | a bgzip-compressed file block by block, with the virtual offsets the index is compared with |
+| `src/step2/sav.rs` | SAV: the zstd frames, the S1R index, the records of format versions 1 and 2 (sparse vectors, the positional Burrows-Wheeler transform undone) |
+| `tests/step12.rs`, `tests/key/step12/` | the bundled answer key of both steps (SAIGE 1.5.3 on 240 simulated people); `fmt/` the same fileset in the other formats, `s2f/` SAIGE's results on them |
+| `validation/step2/cases_formats.txt`, `cases_small_formats.txt` | the step 2 cases on the other formats (SAIGE's example files; the bundled key) |
+| `validation/step2/make_pgen_inputs.sh`, `make_pgen_more.R`, `pgen_add_allele_counts.R`, `pgen_contents.sh` | the PLINK 2 filesets of the cases, and which record types they hold |
+| `validation/step2/make_small_formats.sh`, `make_small_sav.sh`, `add_dosage.py` | the files of `tests/key/step12/fmt` |
+| `validation/bench_formats.sh`, `validation/synthetic/make_formats.sh` | the benchmark of step 2 on the formats; a simulated cohort in the formats |
 | `tests/step1_record.rs`, `validation/step1/record.R` | every intermediate result of SAIGE's step 1, recorded and replayed (needs the records) |
 | `validation/step1/`, `validation/step2/` | the case lists and `run_cases.sh` (SAIGE or saige_fast over the cases) |
 | `validation/bench_step12.sh`, `validation/step12_from_r.R` | the benchmark of both steps; the calls from R against SAIGE's functions |
@@ -331,6 +386,11 @@ Steps 1 and 2:
   Check the other targets before pushing: `cargo check --release --tests --target
   aarch64-apple-darwin` (and `x86_64-pc-windows-msvc`, `aarch64-unknown-linux-gnu`). That is
   weaker than running the tests there.
+* **A change to a reader of a genotype format** (`src/step2/{source,bgen,pgen,vcf,bgzf,sav}.rs`)
+  comes with the format cases rerun against SAIGE's files (`docs/VALIDATION.md`, section 7):
+  the result file must stay the same bytes, and where SAIGE stops the exit status and the
+  state of the result file must stay the same. The readers link no library of the formats;
+  keep it so.
 * **Steps 1 and 2 have one mode:** SAIGE 1.5.3 on one thread. A speed-up there must keep
   every sum in SAIGE's order (the tests replay SAIGE's files byte for byte); a change of the
   arithmetic would be a second, named mode with its own validation, not a change of this one.

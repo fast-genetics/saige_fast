@@ -1,6 +1,6 @@
 # Validation of saige_fast
 
-What was compared with SAIGE, on what, with which result, and how to repeat it. Sections 1 to 5 are the sparse relationship matrix (against SAIGE 1.5.1), section 6 the null model and the single-variant tests (against SAIGE 1.5.3). Speed
+What was compared with SAIGE, on what, with which result, and how to repeat it. Sections 1 to 5 are the sparse relationship matrix (against SAIGE 1.5.1), section 6 the null model and the single-variant tests, section 7 the genotype formats of step 2 (both against SAIGE 1.5.3). Speed
 and memory are in [BENCHMARKS.md](BENCHMARKS.md); what the result rests on and where SAIGE
 itself fails in [SAIGE_NOTES.md](SAIGE_NOTES.md).
 
@@ -198,6 +198,63 @@ Rscript validation/step12_from_r.R run 1 saige|fast <program> tests/key/step12 o
 The bundled key is made by `examples/sim_fileset.rs` and `examples/sim_pheno.rs` and the two
 `cases_small.txt` files through the same scripts (`FILESET`, `PHENO` and `CASES` in the
 environment).
+
+## 7. Step 2 on the other genotype formats (SAIGE 1.5.3)
+
+Step 2 reads BGEN, PLINK 2 (PGEN), VCF and SAV files with readers of its own
+(`src/step2/{source,bgen,pgen,vcf,bgzf,sav}.rs`). The reference is the same as in section 6:
+SAIGE 1.5.3 in its image, held to one thread, which reads these files through its own BGEN
+parser, pgenlib and savvy 2.2.0. A case counts as the same when the result file is the same
+bytes, or, where SAIGE stops, when saige_fast stops too with the same exit status and leaves
+the result file in the same state (absent, or with the header only).
+
+**The answer key on SAIGE's files** (`validation/step2/cases_formats.txt`, 76 cases):
+
+| Cases | On | How many | Result file the same bytes | SAIGE stops, saige_fast too | Different |
+|---|---|---:|---:|---:|---:|
+| `bgen_` | SAIGE's example BGEN files (`extdata/input`): both traits, imputed data with `--minInfo`, both allele orders, the two kinds of sample file and none, a list of IDs, ranges of one and of three lines, with and without leave-one-chromosome-out, two chromosomes, small chunks, the `mean` fill, a subset of the samples | 15 | 10 | 5 | **0** |
+| `vcf_`, `sav_` | SAIGE's example VCF files (21 cases) and its SAV file (2): `GT` and `DS`, a field that the file does not hold, missing genotypes with the three fills, a contig named `chr1`, records with three alleles, a variant without any genotype, a list of IDs, a ranges file, small chunks, a `.tbi` index | 23 | 20 | 3 | **0** |
+| `pgen_` | PLINK 2 filesets made from SAIGE's example data with PLINK 2 (`make_pgen_inputs.sh`): hard calls of 100 and of 128,868 markers, a compressed variant file, dosages, missing genotypes, three alleles, a list of IDs, a ranges file, both allele orders | 19 | 17 | 2 | **0** |
+| `pgenm_` (*simulated genotypes; not counted in the README*) | small PLINK 2 filesets of simulated genotypes for the 1,000 samples of the models (`make_pgen_more.R`), made to reach what the example data does not: records that refer to an earlier variant, lists of differences, positions out of the order of the file, dosages with and without phase, 3 to 25 alleles, allele counts in the header (`pgen_add_allele_counts.R`), one fixed-width storage mode, a PLINK 1 file under the name of a PLINK 2 file, a sample table with the family first | 19 | 12 | 7 | **0** |
+| All | | 76 | 59 | 17 | **0** |
+
+**The bundled key** (`cargo test`, no SAIGE needed): the small simulated fileset of the key
+of section 6 as PLINK 2, BGEN, VCF and SAV files, once with hard calls (`g.*`) and once with
+made-up dosages (`d.*`), in `tests/key/step12/fmt`
+(`validation/step2/make_small_formats.sh`, `make_small_sav.sh`, `add_dosage.py`), and SAIGE's
+result files for the 11 cases of `validation/step2/cases_small_formats.txt` in
+`tests/key/step12/s2f`. The test `step2_on_the_other_formats_gives_the_file_of_saige` runs
+every case on one and on three threads: 11 cases, none different. `saige_fast selftest`
+runs one of them (the PLINK 2 fileset with dosages, three threads).
+
+*Additional check on simulated data* (not counted in the README): the simulated cohorts of
+`validation/synthetic/cohorts.tsv` in the four formats (`validation/synthetic/make_formats.sh`),
+the result file of saige_fast against SAIGE's with SAIGE's model: TODO-NUMBERS.
+
+**Not reached by any case.** PLINK 2 does not write them, and SAIGE's example data does not
+hold them, so these parts follow the code of SAIGE's readers without a run of SAIGE behind
+them: the fixed-width dosage modes, a separate `.pgi` index and the all-zero record type of
+PLINK 2; phased `GT`, haploid calls and a `.tbi` index read for a query in VCF; the sparse
+and PBWT-sorted vectors of SAV.
+
+How to repeat it (`s1/` holds SAIGE's models of section 6; `PG` is the directory of the
+PLINK 2 filesets, `PM` that of the simulated ones, by default `$PG/more`):
+
+```bash
+bash validation/step2/make_pgen_inputs.sh <SAIGE extdata/input> pg/            # needs plink2 and R (the image of grm_tools.def)
+CASES=validation/step2/cases_formats.txt PG=pg bash validation/step2/run_cases.sh original <SAIGE extdata/input> s1/ s2f/ 8   # in SAIGE's image
+CASES=validation/step2/cases_formats.txt PG=pg bash validation/step2/run_cases.sh fast     <SAIGE extdata/input> s1/ s2f/ 8   # compare
+bash validation/step2/pgen_contents.sh s1/ pg/big pg/more/ld                   # which record types a fileset holds
+
+# the bundled key again
+bash validation/step2/make_small_formats.sh tests/key/step12/small fmt/        # needs plink2, bgenix, bcftools, bgzip, python3
+bash validation/step2/make_small_sav.sh fmt/                                   # in SAIGE's image (the sav program of savvy)
+CASES=validation/step2/cases_small_formats.txt PG=fmt bash validation/step2/run_cases.sh original <SAIGE extdata/input> tests/key/step12/s1 out/ 4
+```
+
+`run_cases.sh original` writes for every case the result file, the log and the exit status;
+`run_cases.sh fast` prints for every case the two exit statuses and whether the result files
+are the same bytes.
 
 ## The other platforms
 

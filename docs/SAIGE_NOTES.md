@@ -264,7 +264,8 @@ None of these is reported upstream; they are written down so that users know.
 * **Step 2 with `--nThreads` above 1** ended without a result file and without an error in our
   run on 50,000 samples. All comparisons use one thread.
 * **`--rangestoIncludeFile` with a PLINK fileset** leaves no markers and stops with "No markers
-  on chrom ... are found" (ranges are applied to VCF input only). Reproduced.
+  on chrom ... are found". Reproduced; what the option does with the other formats is in
+  section 10.
 * **A marker that is not on an autosome among those drawn for the variance ratios** makes the
   loop skip the marker after it as well. Reproduced.
 * **The marker stored first in the fileset** is read from wherever the file happens to stand
@@ -279,3 +280,95 @@ None of these is reported upstream; they are written down so that users know.
   is FALSE in `fitNULLGLMM()` and TRUE in `step1_fitNULLGLMM.R`; the count categories of the
   variance ratios start at 10 in step 1 and at 10.5 in `SPAGMMATtest()`). The commands follow
   the scripts and the R functions of `r/saige_fast.R` follow SAIGE's R functions.
+
+## 10. Step 2 on the other genotype formats: what SAIGE does, and is copied
+
+SAIGE 1.5.3 reads BGEN files with a parser of its own (`src/BGEN.cpp`, the markers found
+through the index of bgenix), PLINK 2 filesets through pgenlib (`src/PGEN.cpp`), and VCF and
+SAV files through savvy 2.2.0 (`src/VCF.cpp`). saige_fast has a reader of its own for each
+(`src/step2/`), written so that the result file is SAIGE's; the tests behind the reader are
+those of section 7. What follows is the behaviour a user may not expect. It is reproduced,
+and the answer key of VALIDATION.md, section 7, holds it to runs of SAIGE wherever a file of
+the key reaches it. None of it is reported upstream.
+
+### 10.1 BGEN (`--bgenFile`, `--bgenFileIndex`, `--sampleFile`)
+
+* **What is read:** layout 2, blocks compressed with zlib or zstd, two alleles, every sample
+  diploid and unphased, 8 bits per probability. Anything else stops.
+* **The allele order.** The usual files, with the reference allele first, need
+  `--AlleleOrder=ref-first`; the default of the script is `alt-first`.
+* **The order of the markers is the order of the index.** The table `Variant` that bgenix
+  writes is `WITHOUT ROWID`, so a query without `ORDER BY` returns its rows by the primary
+  key: the chromosome as text, then the position, then the rest of the key. That is the
+  order of the result file. saige_fast reads the index file itself in that order, and stops
+  when the table is not the one bgenix makes.
+* **Two queries that differ.** SAIGE counts the markers with one query and reads the chunks
+  with another, and the two are not restricted to `--chrom` under the same conditions. Both
+  are reproduced.
+* **Of a `--rangestoIncludeFile` only the first line is used.**
+* **`--markers_per_chunk` below 1000 stops.**
+* **A file without sample identifiers needs `--sampleFile`.** Without it SAIGE stops with an
+  error of R (`argument "filetype" is missing, with no default`); saige_fast stops there too
+  and says what is missing.
+* **`--dosage_zerod_cutoff` and `--dosage_zerod_MAC_cutoff`** are honoured.
+
+### 10.2 PLINK 2 (`--pgenPrefix`)
+
+* **`--AlleleOrder=ref-first` is needed.** The default of the script, `alt-first`, is an
+  error for this format.
+* **The variant file must be there uncompressed.** A `.pvar.zst` is not found.
+* **The first column of the `.psam` is the sample ID, whatever it is.** With a family column
+  first the run stops with "At least one subject requested is not in pvar file".
+* **The order of the markers.** The table of markers is keyed by `CHROM:POS:REF:ALT` and
+  ordered by chromosome and position, ties by the alleles, so a file that is not sorted is
+  tested in order of position. The ID that is printed is the file's own.
+* **The alleles are not put in upper case** (SAIGE's `to_upper` takes its argument by value,
+  so the call changes nothing).
+* **Every variant has two alleles for SAIGE.** On a file with variants of several alleles and
+  without phase or dosages it reads the main track, that is the copies of any alternative
+  allele, and prints `Allele2` as `C,T`. Several alleles together with phase or dosages
+  anywhere in the file are refused when the file is opened ("Multiallelic variants and
+  phase/dosage info simultaneously present; not supported by SAIGE"). A genotype file whose
+  header counts the alleles of every variant always stops SAIGE ("Loaded allele_idx_offsets
+  do not match values in .pgen file."); PLINK 2 does not write such a header.
+* **`--idstoIncludeFile` and `--rangestoIncludeFile` select nothing** for this format: SAIGE
+  stops, and the result file holds the header only.
+* **pgenlib keeps the genotypes of one earlier variant** for the records that are stored as
+  differences to it. This cache of one variant is reproduced, so that a file read out of its
+  own order gives what SAIGE gives.
+* **Not reached by any case** (PLINK 2 does not write them; they follow pgenlib's code): the
+  fixed-width dosage modes, a separate `.pgi` index, the all-zero record type.
+
+### 10.3 VCF and SAV (`--vcfFile` or `--savFile`, with the index and `--vcfField`)
+
+* **`--chrom` is required** for the single-variant tests on a VCF file.
+* **The index must be exactly `<file>.csi`** (`<file>.s1r` for SAV); a `.tbi` index stops.
+* **The name of the contig must be the file's.** It is looked up among the names in the CSI
+  index and, failing that, among the `##contig` lines of the header. With `--chrom=1` on a
+  file that says `chr1` no markers are left, and the run stops.
+* **A `--vcfField` that the file does not hold.** If the file has `HDS`, that field is used
+  instead, without a message. If it has not, SAIGE prints an error and carries on with
+  dosages of zero for everyone: exit status 0 and a result file with the header only.
+* **The dosage of a sample** is the sum, in `float`, of its values that are not zero; one
+  missing value makes the sample missing.
+* **`--rangestoIncludeFile` always fails** for these files, in R (`object 'markerInfo' not
+  found`), before the result file exists.
+* **`--idstoIncludeFile`** is matched against `CHROM:POS:REF:ALT` built from the record, not
+  against the ID column, and the list must be in order of position.
+* **A record with several alternative alleles** gives a warning only; the first alternative
+  allele is used.
+* **A record savvy cannot parse ends the stream:** the markers end there.
+* **SAV** files of format versions 1 and 2 are both read.
+* **Refused here with a message of saige_fast's own:** BCF files, VCF files that are not
+  compressed with bgzip, a record whose ALT is `.`.
+* **Not reached by any case** (read from the code only): phased `GT`, haploid calls, a
+  `.tbi` index, the sparse and PBWT-sorted vectors of SAV.
+
+### 10.4 The threads
+
+The result does not depend on the threads, but what they can do depends on the format.
+BGEN: the worker threads decompress and decode the markers. PLINK 2: a record can refer to
+the one before it, so the records are decoded in order and the rest is done in the workers.
+VCF and SAV: the file is parsed in order by one thread, because a record savvy cannot parse
+ends the stream; the tests run in the workers, so these two formats gain little from
+threads.

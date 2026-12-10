@@ -412,6 +412,54 @@ byte (at 50,000 on one thread, at 400,000 and 800,000 on 32 threads). At 400,000
 saige_fast was not run on one thread, and SAIGE ran on the other processor (see
 "Machines"): those rows show wall time against wall time, not CPU against CPU.
 
+### Step 2 on the other genotype formats
+
+**Simulated cohorts**, as everything in this section. The cohorts of 400,000 and 800,000
+people of `validation/synthetic/cohorts.tsv` were written in the other formats with
+`validation/synthetic/make_formats.sh` (PLINK 2 2.0.0-a.7.8 for the PLINK 2 fileset, the
+BGEN file with 8 bits and zlib, and the VCF file with `GT`; bgenix 1.1.7 for the BGEN index;
+bcftools 1.25 for the CSI index; the SAV file from the VCF with savvy 2.2.0 of SAIGE's
+image). The PLINK, PGEN and BGEN files hold the 100,000 markers; the VCF and SAV files hold
+5,000 of them, so their rows are not comparable with the other three.
+
+Measured with `validation/bench_formats.sh`: one tool, one format and one model per run,
+timed alone with `/usr/bin/time`, the two tools in separate containers of SAIGE's image.
+Every marker is tested with SAIGE's model of the cohort, without leaving chromosomes out
+(`--LOCO=FALSE --minMAF=0 --minMAC=0.5`; `--vcfField=GT` for VCF and SAV). SAIGE runs on one
+thread, as everywhere in step 2; saige_fast on one thread and on several. Because the two
+tools ran in separate containers, they can land on different processors (see "Machines").
+
+| People | Trait | Format | Markers | SAIGE, 1 thread: CPU | wall | peak | saige_fast, 1 thread: CPU | wall | saige_fast, more threads: CPU | wall | peak | Result file |
+|---:|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 400,000 | quantitative | PLINK | 100,000 | TODO-NUMBERS | | | | | | | | |
+| 400,000 | quantitative | PGEN | 100,000 | TODO-NUMBERS | | | | | | | | |
+| 400,000 | quantitative | BGEN | 100,000 | TODO-NUMBERS | | | | | | | | |
+| 400,000 | quantitative | VCF | 5,000 | TODO-NUMBERS | | | | | | | | |
+| 400,000 | quantitative | SAV | 5,000 | TODO-NUMBERS | | | | | | | | |
+| 400,000 | binary | PLINK | 100,000 | TODO-NUMBERS | | | | | | | | |
+| 400,000 | binary | PGEN | 100,000 | TODO-NUMBERS | | | | | | | | |
+| 400,000 | binary | BGEN | 100,000 | TODO-NUMBERS | | | | | | | | |
+| 400,000 | binary | VCF | 5,000 | TODO-NUMBERS | | | | | | | | |
+| 400,000 | binary | SAV | 5,000 | TODO-NUMBERS | | | | | | | | |
+| 800,000 | quantitative | PLINK | 100,000 | TODO-NUMBERS | | | | | | | | |
+| 800,000 | quantitative | PGEN | 100,000 | TODO-NUMBERS | | | | | | | | |
+| 800,000 | quantitative | BGEN | 100,000 | TODO-NUMBERS | | | | | | | | |
+| 800,000 | quantitative | VCF | 5,000 | TODO-NUMBERS | | | | | | | | |
+| 800,000 | quantitative | SAV | 5,000 | TODO-NUMBERS | | | | | | | | |
+| 800,000 | binary | PLINK | 100,000 | TODO-NUMBERS | | | | | | | | |
+| 800,000 | binary | PGEN | 100,000 | TODO-NUMBERS | | | | | | | | |
+| 800,000 | binary | BGEN | 100,000 | TODO-NUMBERS | | | | | | | | |
+| 800,000 | binary | VCF | 5,000 | TODO-NUMBERS | | | | | | | | |
+| 800,000 | binary | SAV | 5,000 | TODO-NUMBERS | | | | | | | | |
+
+TODO-NUMBERS: the sentences on what the table says (whether the result files are the same
+bytes at each size, the ratio per format, what the threads bring per format).
+
+What the threads can do differs by format, whatever the numbers: for BGEN the threads
+decompress and decode the markers; for PGEN the records are decoded in order and the rest is
+done on the threads; a VCF or SAV file is parsed in order by one thread and only the tests
+run on the others, so these two gain little from threads.
+
 ### Step 1 with a sparse relationship matrix, 50,000 people
 
 The matrix of `createSparseGRM` of the same cohort (19,054 related pairs above 0.125), one

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! SAIGE's step 2, the single-variant association tests (`SPAGMMATtest()` of SAIGE 1.5.3 with
-//! a PLINK binary fileset and without a sparse relationship matrix): the score test of every
+//! SAIGE's step 2, the single-variant association tests (`SPAGMMATtest()` of SAIGE 1.5.3
+//! without a sparse relationship matrix; the PLINK binary fileset here, the other genotype
+//! formats in `source.rs` and the readers beside it): the score test of every
 //! marker against the null model of step 1, with the saddlepoint approximation for a binary
 //! trait and the exact test for its rarest variants, written as SAIGE writes its result file.
 pub mod bgen;
@@ -19,17 +20,24 @@ use num::{accu, chisq1_sf, dot, dot_loop, dot_loop_by, fmt_e6, fmt_g, fmt_logp, 
 use std::collections::HashMap;
 use std::io::{Read, Seek, SeekFrom, Write};
 
-pub const HELP: &str = "  saige_fast SPAtests --bedFile=<.bed> [--bimFile --famFile] --GMMATmodelFile=<.rda> --varianceRatioFile=<file> --SAIGEOutputFile=<file> [options]
-      Step 2 of SAIGE 1.5.3 (step2_SPAtests.R), the single-variant tests, for a PLINK binary fileset:
-      the result file of SAIGE. The model and the variance ratios are those of step 1, from SAIGE or
-      from saige_fast fitNULLGLMM. The options have SAIGE's names and defaults:
+pub const HELP: &str = "  saige_fast SPAtests <genotype file> --GMMATmodelFile=<.rda> --varianceRatioFile=<file> --SAIGEOutputFile=<file> [options]
+      Step 2 of SAIGE 1.5.3 (step2_SPAtests.R), the single-variant tests: the result file of SAIGE.
+      The model and the variance ratios are those of step 1, from SAIGE or from saige_fast fitNULLGLMM.
+      The genotype file, with SAIGE's options:
+      --bedFile=<.bed> [--bimFile --famFile]                        a PLINK 1 fileset
+      --pgenPrefix=<prefix>                                         a PLINK 2 fileset (<prefix>.pgen, .pvar, .psam); needs --AlleleOrder=ref-first
+      --bgenFile=<.bgen> --bgenFileIndex=<.bgen.bgi> [--sampleFile] BGEN with the index of bgenix
+      --vcfFile=<.vcf.gz> --vcfFileIndex=<.vcf.gz.csi> --vcfField=GT|DS (DS)   a bgzip-compressed VCF with a CSI index; needs --chrom
+      --savFile=<.sav> --savFileIndex=<.sav.s1r> --vcfField=GT|DS (DS)         a SAV file with its S1R index; needs --chrom
+      The other options have SAIGE's names and defaults:
       --AlleleOrder=alt-first|ref-first (alt-first), --chrom, --LOCO (TRUE), --minMAF (0), --minMAC (0.5),
       --maxMissing (0.15), --minInfo (0), --impute_method=best_guess|mean|minor, --SPAcutoff (2),
-      --max_MAC_for_ER (4), --dosage_zerod_MAC_cutoff (10), --is_noadjCov (FALSE), --is_imputed_data (FALSE),
-      --is_output_moreDetails (FALSE), --markers_per_chunk (10000), --idstoIncludeFile, --nThreads (1)
-      Not ported, and refused when asked for: VCF, BGEN, SAV and PGEN input, set-based tests (--groupFile),
-      a sparse relationship matrix, conditioning, Firth estimates, --is_fastTest, sample subsets,
-      the X chromosome rewrite for males, restarting an interrupted run.";
+      --max_MAC_for_ER (4), --dosage_zerod_cutoff (0.2), --dosage_zerod_MAC_cutoff (10), --is_noadjCov (FALSE),
+      --is_imputed_data (FALSE), --is_output_moreDetails (FALSE), --markers_per_chunk (10000), --idstoIncludeFile,
+      --rangestoIncludeFile, --nThreads (1)
+      Not ported, and refused when asked for: BCF and VCF files that are not bgzip-compressed, --vcfFilters,
+      set-based tests (--groupFile), a sparse relationship matrix, conditioning, Firth estimates, --is_fastTest,
+      sample subsets, the X chromosome rewrite for males, restarting an interrupted run.";
 
 /// The null model as step 2 uses it (`ReadModel()` and `setSAIGEobjInCPP()`).
 pub struct Model {
@@ -195,7 +203,7 @@ pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
     let pgen = take("pgenPrefix").unwrap_or_default();
     for k in ["groupFile", "sparseGRMFile", "sparseGRMSampleIDFile",
               "condition", "subSampleFile", "sampleFile_male", "X_PARregion"] {
-        if let Some(v) = take(k) { if !v.is_empty() { return Err(format!("--{k} is not ported yet: step 2 reads a PLINK binary fileset and makes the single-variant tests")); } }
+        if let Some(v) = take(k) { if !v.is_empty() { return Err(format!("--{k} is not ported yet: step 2 makes the single-variant tests, without a sparse matrix, conditioning or a subset of the samples")); } }
     }
     for k in ["is_Firth_beta", "is_fastTest", "is_rewrite_XnonPAR_forMales", "is_single_in_groupTest", "is_no_weight_in_groupTest", "is_output_markerList_in_groupTest"] {
         if let Some(v) = take(k) { if logical(&v, k)? { return Err(format!("--{k}=TRUE is not ported yet")); } }
