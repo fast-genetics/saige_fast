@@ -3,9 +3,12 @@
 //! a PLINK binary fileset and without a sparse relationship matrix): the score test of every
 //! marker against the null model of step 1, with the saddlepoint approximation for a binary
 //! trait and the exact test for its rarest variants, written as SAIGE writes its result file.
+pub mod bgen;
 pub mod er;
 pub mod num;
+pub mod source;
 pub mod spa;
+pub mod vcf;
 
 use fast_base::fread::{parse_double_regular, Version};
 use fast_rlib::nmath::pchisq;
@@ -139,7 +142,16 @@ fn read_ratios(path: &str) -> Result<Ratios, String> {
 
 #[derive(Clone)]
 pub struct Opts {
+    /// the PLINK fileset; empty when another format is given
     pub bed: String,
+    pub bgen: String,
+    pub bgen_index: String,
+    pub sample_file: String,
+    pub vcf: String,
+    pub vcf_index: String,
+    pub vcf_field: String,
+    pub sav: String,
+    pub sav_index: String,
     pub bim: String,
     pub fam: String,
     pub alt_first: bool,
@@ -174,7 +186,10 @@ fn logical(v: &str, name: &str) -> Result<bool, String> {
 
 pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
     let mut take = |k: &str| a.remove(k);
-    for k in ["vcfFile", "vcfFileIndex", "savFile", "savFileIndex", "bgenFile", "bgenFileIndex", "sampleFile", "pgenPrefix", "groupFile", "sparseGRMFile", "sparseGRMSampleIDFile",
+    let (bgen, bgen_index, sample_file) = (take("bgenFile").unwrap_or_default(), take("bgenFileIndex").unwrap_or_default(), take("sampleFile").unwrap_or_default());
+    let (vcf, vcf_index, vcf_field) = (take("vcfFile").unwrap_or_default(), take("vcfFileIndex").unwrap_or_default(), take("vcfField").unwrap_or_else(|| "DS".to_string()));
+    let (sav, sav_index) = (take("savFile").unwrap_or_default(), take("savFileIndex").unwrap_or_default());
+    for k in ["pgenPrefix", "groupFile", "sparseGRMFile", "sparseGRMSampleIDFile",
               "condition", "subSampleFile", "sampleFile_male", "X_PARregion"] {
         if let Some(v) = take(k) { if !v.is_empty() { return Err(format!("--{k} is not ported yet: step 2 reads a PLINK binary fileset and makes the single-variant tests")); } }
     }
@@ -182,9 +197,11 @@ pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
         if let Some(v) = take(k) { if logical(&v, k)? { return Err(format!("--{k}=TRUE is not ported yet")); } }
     }
     if let Some(v) = take("is_overwrite_output") { if !logical(&v, "is_overwrite_output")? { return Err("--is_overwrite_output=FALSE (restarting an interrupted run) is not ported: the output file is always written anew".to_string()); } }
-    for k in ["vcfField", "vcfFilters", "minGroupMAC_in_BurdenTest", "groups_per_chunk", "maxMAF_in_groupTest", "maxMAC_in_groupTest", "annotation_in_groupTest", "relatednessCutoff",
+    if let Some(v) = take("vcfFilters") { if !v.is_empty() { return Err("--vcfFilters is not ported yet".to_string()); } }
+    for k in ["minGroupMAC_in_BurdenTest", "groups_per_chunk", "maxMAF_in_groupTest", "maxMAC_in_groupTest", "annotation_in_groupTest", "relatednessCutoff",
               "MACCutoff_to_CollapseUltraRare", "markers_per_chunk_in_groupTest", "pCutoffforFirth", "weights.beta"] { let _ = take(k); }
-    let bed = take("bedFile").filter(|s| !s.is_empty()).ok_or("--bedFile is required")?;
+    let bed = take("bedFile").unwrap_or_default();
+    if bed.is_empty() && bgen.is_empty() && vcf.is_empty() && sav.is_empty() { return Err("a genotype file is required: --bedFile, --bgenFile, --vcfFile or --savFile".to_string()); }
     let swap = |ext: &str| -> String { match bed.strip_suffix("bed") { Some(s) => format!("{s}{ext}"), None => bed.clone() } };
     let bim = take("bimFile").filter(|s| !s.is_empty()).unwrap_or_else(|| swap("bim"));
     let fam = take("famFile").filter(|s| !s.is_empty()).unwrap_or_else(|| swap("fam"));
@@ -196,7 +213,7 @@ pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
     let impute = take("impute_method").unwrap_or_else(|| "best_guess".to_string());
     if !matches!(impute.as_str(), "best_guess" | "mean" | "minor") { return Err("impute_method should be 'best_guess', 'mean' or 'minor'.".to_string()); }
     let o = Opts {
-        bed, bim, fam, alt_first,
+        bed, bim, fam, alt_first, bgen, bgen_index, sample_file, vcf, vcf_index, vcf_field, sav, sav_index,
         chrom: take("chrom").unwrap_or_default(),
         loco: flag(take("LOCO"), "LOCO", true)?,
         min_maf: num(take("minMAF"), "minMAF", 0.0)?,
@@ -207,7 +224,11 @@ pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
         model_file: take("GMMATmodelFile").ok_or("--GMMATmodelFile is required")?,
         vr_file: take("varianceRatioFile").unwrap_or_default(),
         out: take("SAIGEOutputFile").filter(|s| !s.is_empty()).ok_or("Argument of 'OutputFile' is required.")?,
-        chunk: num(take("markers_per_chunk"), "markers_per_chunk", 10000.0)?.max(1.0) as usize,
+        chunk: {
+            let c = num(take("markers_per_chunk"), "markers_per_chunk", 10000.0)?;
+            if c < 1000.0 { return Err("markers_per_chunk should be a numeric value greater than or equal to 1000".to_string()); }
+            c as usize
+        },
         more: flag(take("is_output_moreDetails"), "is_output_moreDetails", false)?,
         imputed: flag(take("is_imputed_data"), "is_imputed_data", false)?,
         spa_cutoff: num(take("SPAcutoff"), "SPAcutoff", 2.0)?,
@@ -310,15 +331,15 @@ pub struct Work { x1: Vec<f64>, a1: Vec<f64>, res1: Vec<f64>, b: Vec<f64>, gt: V
 struct Scratch { codes: Vec<u8>, nonzero: Vec<usize>, g1: Vec<f64>, work: Work }
 
 pub struct Ctx<'a> {
-    m: &'a Model,
-    o: &'a Opts,
-    ratios: &'a Ratios,
-    cate_max: Vec<f64>,
+    pub(crate) m: &'a Model,
+    pub(crate) o: &'a Opts,
+    pub(crate) ratios: &'a Ratios,
+    pub(crate) cate_max: Vec<f64>,
     /// for every sample of the model its place in the fileset
-    pos_in_fam: &'a [usize],
+    pub(crate) pos_in_fam: &'a [usize],
     /// for every sample of the model: 0 a control, 1 a case, 2 neither (a quantitative trait: 0)
-    group: &'a [u8],
-    tol1: f64,
+    pub(crate) group: &'a [u8],
+    pub(crate) tol1: f64,
 }
 
 struct Score { beta: f64, se: f64, pval_str: String, pval: f64, islog: bool, tstat: f64, var1: f64, var2: f64 }
@@ -648,7 +669,7 @@ impl Ctx<'_> {
     }
 }
 
-fn header(binary: bool, imputed: bool, more: bool) -> String {
+pub(crate) fn header(binary: bool, imputed: bool, more: bool) -> String {
     let mut h = String::from("CHR\tPOS\tMarkerID\tAllele1\tAllele2\tAC_Allele2\tAF_Allele2\t");
     h.push_str(if imputed { "imputationInfo\t" } else { "MissingRate\t" });
     h.push_str("BETA\tSE\tTstat\tvar\tp.value\t");
@@ -678,6 +699,7 @@ pub fn run(a: HashMap<String, String>) -> Result<(), String> {
     }
     let mut cate_max = o.cate_max.clone();
     cate_max.push(m.n as f64);
+    if o.bed.is_empty() { return source::run(&o, &m, &ratios, cate_max, t0); }
     let bim = read_bim(&o.bim)?;
     // the samples of the model in the fileset
     let fam_text = std::fs::read_to_string(&o.fam).map_err(|e| format!("cannot read {}: {e}", o.fam))?;
