@@ -255,8 +255,22 @@ pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
         cate_max: list(take("cateVarRatioMaxMACVecInclude"), "cateVarRatioMaxMACVecInclude", vec![20.5])?,
     };
     // checkArgsListNumeric: checkArgNumeric(dosage_zerod_MAC_cutoff, ..., dosage_zerod_cutoff, 100)
+    // the checks of checkArgsListNumeric before it, in its order (SAIGE stops before anything is read)
+    let range = |v: f64, name: &str, lo: f64, hi: Option<f64>| -> Result<(), String> {
+        if v.is_nan() { return Err(format!("{name} should be a numeric value.")); }
+        if v < lo { return Err(format!("{name} should be a numeric value greater than or equal to {lo}\n")); }
+        if let Some(hi) = hi { if v > hi { return Err(format!("{name} should be a numeric value less than or equal to {hi}\n")); } }
+        Ok(())
+    };
+    range(o.max_missing, "max_missing", 0.0, Some(1.0))?;
+    range(o.min_mac, "min_MAC", 0.5, None)?;
+    range(o.min_maf, "min_MAF", 0.0, Some(0.5))?;
+    range(o.min_info, "min_Info", 0.0, Some(1.0))?;
+    range(o.spa_cutoff, "SPAcutoff", 0.5, None)?;
+    range(o.zerod_cutoff, "dosage_zerod_cutoff", 0.0, Some(0.5))?;
     if o.zerod_mac_cutoff < o.zerod_cutoff { return Err(format!("dosage_zerod_MAC_cutoff should be a numeric value greater than or equal to {}\n", o.zerod_cutoff)); }
     if o.zerod_mac_cutoff > 100.0 { return Err("dosage_zerod_MAC_cutoff should be a numeric value less than or equal to 100\n".to_string()); }
+    range(o.max_mac_er, "max_MAC_use_ER", 0.0, None)?;
     if let Some(k) = a.keys().next() { return Err(format!("unknown option: --{k}")); }
     Ok(o)
 }
