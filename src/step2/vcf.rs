@@ -45,6 +45,9 @@ pub(crate) struct Rec {
     pub id: String,
     pub ref_: String,
     pub alts: Vec<String>,
+    /// for a VCF record whose ALT is `.` (no alternative allele): what SAIGE reads as the
+    /// first one all the same, where that can be told
+    pub ghost: Option<String>,
     /// `get_info("R2", float)`: `None` where savvy leaves the destination untouched
     pub r2: Option<f32>,
     /// the FORMAT field SAIGE asked for, as `get_format()` fills a `compressed_vector<float>`:
@@ -665,8 +668,10 @@ pub(crate) struct VcfReader {
     deferred: Vec<(usize, Deferred)>,
     /// the buffers of the lines that are parsed, to be used again (as many as one call of `next_jobs` cuts)
     pool: Arc<std::sync::Mutex<Vec<Vec<u8>>>>,
-    /// `Reader::mark`: the virtual offset, the flags of the stream, the query
-    marked: Option<(u64, bool, bool, bool, Option<CsiQuery>)>,
+    /// `Reader::mark`: the virtual offset, the flags of the stream, the query, `alt_inline`
+    marked: Option<(u64, bool, bool, bool, Option<CsiQuery>, bool)>,
+    /// the first ALT of the record before was short enough to lie in savvy's string itself (15 characters)
+    alt_inline: bool,
 }
 
 const UNDEFINED: &str = "the library SAIGE reads VCF with (savvy) reads outside its buffers on such a record, so what SAIGE does with it is not defined";
@@ -676,7 +681,7 @@ impl VcfReader {
     pub fn open(path: &str) -> Result<VcfReader, String> {
         let z = Bgzf::open(path).map_err(|e| format!("cannot read {path}: {e}"))?;
         let mut r = VcfReader { inp: In { z, eof: false, fail: false, bad: false }, header: Arc::new(Header::new()), ids: Vec::new(), csi: None, query: None,
-                                field: Arc::from(""), tok: Vec::new(), line: Vec::new(), dense: Vec::new(), deferring: false, deferred: Vec::new(), pool: Arc::default(), marked: None };
+                                field: Arc::from(""), tok: Vec::new(), line: Vec::new(), dense: Vec::new(), deferring: false, deferred: Vec::new(), pool: Arc::default(), marked: None, alt_inline: true };
         match r.inp.peek() {
             Some(b'#') => {}
             Some(b'B') => return Err(format!("{path} is a BCF file: BCF input is not ported, give a bgzip-compressed VCF with its .csi index")),
@@ -714,7 +719,20 @@ impl VcfReader {
         text!(qual);
         text!(filter);
         let _ = (&qual, &filter);
-        if ok { r.alts = if alt == "." { Vec::new() } else { alt.split(',').map(|s| s.to_string()).collect() }; }
+        if ok {
+            if alt == "." {
+                // savvy reads the column into the first string of its list and then empties
+                // the list; SAIGE takes the first allele of the empty list, which is that
+                // string where it was, as long as its characters lie in the string itself
+                r.alts = Vec::new();
+                r.ghost = if self.alt_inline { Some(".".to_string()) } else { None };
+                self.alt_inline = true;
+            } else {
+                r.alts = alt.split(',').map(|s| s.to_string()).collect();
+                r.ghost = None;
+                self.alt_inline = r.alts[0].len() <= 15;
+            }
+        }
         if !self.inp.token(&mut tok) {
             self.inp.fail = true;
             self.tok = tok;
@@ -919,9 +937,10 @@ impl Reader for VcfReader {
     fn set_threads(&mut self, threads: usize) { self.inp.z.set_threads(threads); }
     fn defer(&mut self, on: bool) -> bool { self.deferring = on; true }
     fn take_deferred(&mut self) -> Vec<(usize, Deferred)> { std::mem::take(&mut self.deferred) }
-    fn mark(&mut self) { self.marked = Some((self.inp.z.tell(), self.inp.eof, self.inp.fail, self.inp.bad, self.query.clone())); }
+    fn mark(&mut self) { self.marked = Some((self.inp.z.tell(), self.inp.eof, self.inp.fail, self.inp.bad, self.query.clone(), self.alt_inline)); }
     fn rewind(&mut self) {
-        if let Some((at, eof, fail, bad, query)) = self.marked.take() {
+        if let Some((at, eof, fail, bad, query, alt_inline)) = self.marked.take() {
+            self.alt_inline = alt_inline;
             // the place has one name only (see bgzf.rs), so the reader is where it was
             self.inp.z.seek(at);
             (self.inp.eof, self.inp.fail, self.inp.bad) = (eof, fail, bad);
@@ -1104,7 +1123,7 @@ const BUDGET: usize = 256 << 20;
 /// The record for a job: the texts copied (a reader may leave one as it was for the next
 /// record), the entries moved.
 fn hand_over(r: &mut Rec) -> Rec {
-    Rec { chrom: r.chrom.clone(), pos: r.pos, id: r.id.clone(), ref_: r.ref_.clone(), alts: r.alts.clone(), r2: r.r2, size: r.size, off: std::mem::take(&mut r.off), val: std::mem::take(&mut r.val) }
+    Rec { chrom: r.chrom.clone(), pos: r.pos, id: r.id.clone(), ref_: r.ref_.clone(), alts: r.alts.clone(), ghost: r.ghost.clone(), r2: r.r2, size: r.size, off: std::mem::take(&mut r.off), val: std::mem::take(&mut r.val) }
 }
 
 /// Parses the lines that were left unparsed, on the threads.
@@ -1124,9 +1143,11 @@ fn parse_items(items: &mut [Item], threads: usize) {
 impl Shared {
     /// `VcfClass::getOneMarker` for a record.
     fn one_marker(&self, r: &mut Rec) -> Result<Variant, String> {
-        if r.alts.is_empty() {
-            return Err(format!("{}:{}: the record has no ALT allele; SAIGE reads the first one without looking (undefined behaviour), so there is nothing to reproduce", r.chrom, r.pos));
-        }
+        let allele2 = match (r.alts.first(), &r.ghost) {
+            (Some(a), _) => a.clone(),
+            (None, Some(a)) => a.clone(),
+            (None, None) => return Err(format!("{}:{}: the record has no ALT allele; SAIGE reads the first one without looking, from memory that is no longer its own here (undefined behaviour), so there is nothing to reproduce", r.chrom, r.pos)),
+        };
         let info = if self.imputed { r.r2.unwrap_or(1.0f32) as f64 } else { 1.0 };
         let mut alt_counts = 0.0f64;
         let mut missing = Vec::new();
@@ -1152,7 +1173,7 @@ impl Shared {
         } else {
             (alt_counts / 2.0 / self.n as f64, 0.0)
         };
-        Ok(Variant { chr: r.chrom.clone(), pos: r.pos.to_string(), id: r.id.clone(), allele1: r.ref_.clone(), allele2: r.alts[0].clone(),
+        Ok(Variant { chr: r.chrom.clone(), pos: r.pos.to_string(), id: r.id.clone(), allele1: r.ref_.clone(), allele2,
                      alt_freq, alt_counts, missing_rate, info, g, missing })
     }
 }
@@ -1229,7 +1250,7 @@ impl Source for VcfSource {
                 it.rewind();
                 items.truncate(1);
                 let first = &items[0].rec;
-                self.rec = Rec { chrom: first.chrom.clone(), pos: first.pos, id: first.id.clone(), ref_: first.ref_.clone(), alts: first.alts.clone(), r2: first.r2, size: 0, off: Vec::new(), val: Vec::new() };
+                self.rec = Rec { chrom: first.chrom.clone(), pos: first.pos, id: first.id.clone(), ref_: first.ref_.clone(), alts: first.alts.clone(), ghost: first.ghost.clone(), r2: first.r2, size: 0, off: Vec::new(), val: Vec::new() };
                 error = None;
                 loop {
                     if let Err(e) = it.increment(rdr, &mut self.rec) { error = Some(e); it.live = false; }

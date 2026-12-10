@@ -44,10 +44,20 @@ impl Zst {
                     Err(_) => { self.dead = true; return false; }
                 }
             }
-            if !self.dec.is_finished() && self.dec.decode_blocks(&mut self.rd, BlockDecodingStrategy::UptoBytes(1 << 18)).is_err() { self.dead = true; return false; }
+            let mut cut = false;
+            if !self.dec.is_finished() && self.dec.decode_blocks(&mut self.rd, BlockDecodingStrategy::UptoBytes(1 << 18)).is_err() {
+                // A block that cannot be read (the file ends in it) or decoded: zstd, which
+                // savvy reads through in a stream, has given out the blocks before it. The
+                // decoder holds them back until the frame ends, so it is given an end: a last
+                // block without content (and the bytes of a checksum, should it want one).
+                cut = true;
+                let end: [u8; 7] = [1, 0, 0, 0, 0, 0, 0];
+                let _ = self.dec.decode_blocks(&end[..], BlockDecodingStrategy::All);
+            }
             let finished = self.dec.is_finished();
             let got = self.dec.collect();
             if finished { self.in_frame = false; }
+            if cut { self.dead = true; }
             if let Some(v) = got { if !v.is_empty() { self.buf = v; self.off = 0; return true; } }
         }
     }
