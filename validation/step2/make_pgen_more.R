@@ -104,6 +104,20 @@ for (share in c(0, 0.005, 0.02, 0.05, 0.1, 0.105, 0.115, 0.13, 0.2, 0.5, 0.9, 0.
   }
 }
 ds <- ds[sample(length(ds))]
+# behind every third variant one that differs from it in a few samples, so that PLINK 2
+# stores the genotypes of a variant with dosages as differences to the variant before it
+with_copies <- list()
+for (i in seq_along(ds)) {
+  with_copies[[length(with_copies) + 1]] <- ds[[i]]
+  if (i %% 3 == 0) {
+    v <- ds[[i]]
+    k <- sample(0:6, 1)
+    if (k > 0) v$calls[sample(n, k)] <- sample(c("0/0:0", "0|1:1", "1/1:2", "./.:.", "0/1:0.7"), k, replace = TRUE)
+    v$alt <- sample(alts, 1)
+    with_copies[[length(with_copies) + 1]] <- v
+  }
+}
+ds <- with_copies
 chr <- rep("1", length(ds))
 chr[(length(ds) - 15):length(ds)] <- "2"
 write_vcf(ds, file.path(out, "ds.vcf"), chr, positions(ds))

@@ -7,7 +7,7 @@
 //!
 //! A genotype is decoded into one byte per sample of the file (0, 1, 2 copies of the
 //! alternative allele, 3 missing), a dosage into the double `value * 2^-14`.
-use super::source::Source;
+use super::source::{Job, Source};
 use super::{marker_order, BimLine, Opts, Variant};
 use std::collections::HashMap;
 use std::io::{BufReader, Read, Seek, SeekFrom};
@@ -15,7 +15,6 @@ use std::io::{BufReader, Read, Seek, SeekFrom};
 // pgenlib's error codes, as SAIGE prints them ("PgrGet1D() error 6")
 const READ_FAIL: u32 = 4;
 const MALFORMED: u32 = 6;
-const NOT_YET_SUPPORTED: u32 = 63;
 
 const VBLOCK: usize = 65536;
 /// the record type pgenlib gives the records of a PLINK 1 .bed file
@@ -50,10 +49,7 @@ struct Stats {
     main: [u64; 8],
     plink1: u64,
     ld_base_loads: u64,
-    multiallelic_patched: u64,
-    multiallelic_main_only: u64,
-    aux1a: [u64; 3],
-    aux1b: [u64; 3],
+    multiallelic: u64,
     phase_skipped: u64,
     phase_ignored: u64,
     dosage_list: u64,
@@ -78,8 +74,6 @@ struct Pgen {
     const_vrtype: u32,
     const_width: u64,
     const_offset: u64,
-    /// alleles per variant, when the header holds them (SAIGE loads them only then)
-    allele_ct: Vec<u8>,
     /// the record read last
     buf: Vec<u8>,
     /// pgenlib's `fp_vidx`, `ldbase_vidx`, `ldbase_stypes != 0` and the cached genotypes of that variant
@@ -92,8 +86,6 @@ struct Pgen {
     /// the values of a variant with dosages, per sample of the file
     fbuf: Vec<f64>,
     ids: Vec<u32>,
-    idx01: Vec<u32>,
-    idx10: Vec<u32>,
     stats: Stats,
 }
 
@@ -231,8 +223,8 @@ impl Pgen {
         let mode = magic[2] as u32;
         let mut g = Pgen {
             r, fsize, at: 3, n: n0 as usize, m: 0, vrtypes: Vec::new(), fpos: Vec::new(), const_vrtype: 0, const_width: 0, const_offset: 0,
-            allele_ct: Vec::new(), buf: Vec::new(), fp_vidx: 0, ldbase_vidx: u32::MAX, ld_valid: false, ldbase: Vec::new(), codes: Vec::new(),
-            fbuf: Vec::new(), ids: Vec::new(), idx01: Vec::new(), idx10: Vec::new(), stats: Stats::default(),
+            buf: Vec::new(), fp_vidx: 0, ldbase_vidx: u32::MAX, ld_valid: false, ldbase: Vec::new(), codes: Vec::new(),
+            fbuf: Vec::new(), ids: Vec::new(), stats: Stats::default(),
         };
         if mode < 2 {
             if mode == 0 {
@@ -355,7 +347,6 @@ impl Pgen {
         }
         let mut vrtypes: Vec<u8> = Vec::with_capacity(m_us + 1);
         let mut fpos: Vec<u64> = Vec::with_capacity(m_us + 1);
-        let mut allele_ct: Vec<u8> = Vec::new();
         let mut max_width: u64 = 0;
         {
             let hr: &mut BufReader<std::fs::File> = pgi.as_mut().unwrap_or(&mut g.r);
@@ -403,8 +394,11 @@ impl Pgen {
                     if lb == 4 && max_width > MAX_BYTES_PER_VARIANT { return Err(invalid.clone()); }
                 }
                 if alt_allele_ct_bytes != 0 {
-                    take(cnt, &mut buf, &mut consumed)?;
-                    allele_ct.extend_from_slice(&buf);
+                    // The header counts the alleles of every variant. PgenClass::loadPgen tells
+                    // pgenlib that it has loaded these counts already, which it has not, and
+                    // pgenlib compares the file with that memory: SAIGE stops on every such file.
+                    // (PLINK 2 does not write the counts.)
+                    return Err(format!("Loaded allele_idx_offsets do not match values in .pgen{ext} file.\n"));
                 }
                 if nonref_stored { take(cnt.div_ceil(8), &mut buf, &mut consumed)?; }
             }
@@ -414,16 +408,17 @@ impl Pgen {
         // more may stand between the header and the first record, never less
         let header_end = if is_pgi { 3 } else { consumed };
         if header_end > fpos[0] { return Err(invalid); }
-        // PgenClass::loadPgen: the alleles of a variant are only known when the header counts them
-        let multiallelic_found = storage != 8 && storage >= 4 && vrtypes.iter().any(|&t| t & 8 != 0);
-        if allele_ct.is_empty() && multiallelic_found {
+        // PgenClass::loadPgen: without the counts in the header SAIGE takes every variant as one
+        // of two alleles, and refuses the file when a record has the track of further alleles and
+        // the header is of the kind with phase or dosages (in the kind without, pgenlib does not
+        // look, and SAIGE reads the main track: the copies of any alternative allele)
+        if storage != 8 && storage >= 4 && vrtypes.iter().any(|&t| t & 8 != 0) {
             return Err("Multiallelic variants and phase/dosage info simultaneously present; not supported by SAIGE".to_string());
         }
         g.const_vrtype = u32::MAX;
         g.at = if is_pgi { 3 } else { consumed };
         g.vrtypes = vrtypes;
         g.fpos = fpos;
-        g.allele_ct = allele_ct;
         g.finish();
         Ok(g)
     }
@@ -436,9 +431,6 @@ impl Pgen {
     /// `GetPgfiVrtype`
     #[inline]
     fn vrtype(&self, vidx: u32) -> u32 { if self.vrtypes.is_empty() { self.const_vrtype } else { self.vrtypes[vidx as usize] as u32 } }
-
-    #[inline]
-    fn alleles(&self, vidx: u32) -> u32 { if self.allele_ct.is_empty() { 2 } else { self.allele_ct[vidx as usize] as u32 } }
 
     /// `InitReadPtrs`: the record of a variant into `buf`.
     fn read_rec(&mut self, vidx: u32) -> Result<(), u32> {
@@ -549,99 +541,14 @@ impl Pgen {
         Ok(p)
     }
 
-    /// `Get1Multiallelic` for allele 1 after its `ReadRawGenovec`: the patch tracks turn the
-    /// counts of "any alternative allele" into counts of the first alternative allele.
-    fn patch_allele1(&mut self, mut p: usize, allele_ct: u32) -> Result<(), u32> {
-        let Pgen { buf, codes, ids, idx01, idx10, stats, .. } = self;
-        let rec: &[u8] = buf;
-        let n = codes.len();
-        if p >= rec.len() { return Err(MALFORMED); }
-        let first = rec[p];
-        p += 1;
-        let (mode_a, mode_b) = (first & 15, first >> 4);
-        stats.aux1a[match mode_a { 0 => 0, 15 => 2, _ => 1 }] += 1;
-        stats.aux1b[match mode_b { 0 => 0, 15 => 2, _ => 1 }] += 1;
-        // the dense modes number the samples with genotype 1, or 2, of the main track
-        idx01.clear();
-        idx10.clear();
-        if mode_a == 0 || mode_b == 0 {
-            for (i, &c) in codes.iter().enumerate() {
-                if c == 1 { idx01.push(i as u32); } else if c == 2 { idx10.push(i as u32); }
-            }
-        }
-        // aux1a: reference with an alternative allele other than the first; 1 becomes 0
-        let width_a: usize = match allele_ct { 0..=4 => (allele_ct as usize).saturating_sub(3), 5..=6 => 2, 7..=18 => 4, _ => 8 };
-        if mode_a == 0 {
-            let fset = p;
-            let fset_bytes = idx01.len().div_ceil(8);
-            if rec.len() - p < fset_bytes { return Err(MALFORMED); }
-            let rare = if allele_ct > 3 { popcount(&rec[fset..fset + fset_bytes]) } else { 0 };
-            p += fset_bytes;
-            advance(rec, &mut p, (rare * width_a).div_ceil(8))?;
-            for (i, &s) in idx01.iter().enumerate() {
-                if (rec[fset + i / 8] >> (i % 8)) & 1 != 0 { codes[s as usize] ^= 1; }
-            }
-        } else if mode_a != 15 {
-            deltalist(rec, &mut p, n, ids)?;
-            advance(rec, &mut p, (ids.len() * width_a).div_ceil(8))?;
-            for &s in ids.iter() { codes[s as usize] ^= 1; }
-        }
-        // aux1b: two alternative alleles, not both the first; 2 becomes 1 when one of them is the first, else 0
-        let code_width: usize = match allele_ct { 0..=3 => 0, 4..=5 => 2, 6..=17 => 4, _ => 8 };
-        let entry_width: usize = if code_width == 0 { 1 } else { 2 * code_width };
-        // 1 when the lower allele of entry k is the first alternative allele
-        let low_is_alt1 = |fvals: usize, k: usize| -> u8 {
-            let bit = k * entry_width;
-            if code_width == 0 { return ((rec[fvals + bit / 8] >> (bit % 8)) & 1) ^ 1; }
-            let field = if code_width == 8 { rec[fvals + bit / 8] } else { (rec[fvals + bit / 8] >> (bit % 8)) & ((1u8 << code_width) - 1) };
-            (field == 0) as u8
-        };
-        if mode_b == 0 {
-            let fset = p;
-            let fset_bytes = idx10.len().div_ceil(8);
-            if rec.len() - p < fset_bytes { return Err(MALFORMED); }
-            let rare = popcount(&rec[fset..fset + fset_bytes]);
-            p += fset_bytes;
-            let fvals = p;
-            advance(rec, &mut p, (rare * entry_width).div_ceil(8))?;
-            let mut k = 0;
-            for (i, &s) in idx10.iter().enumerate() {
-                if (rec[fset + i / 8] >> (i % 8)) & 1 != 0 {
-                    codes[s as usize] ^= 2 + low_is_alt1(fvals, k);
-                    k += 1;
-                }
-            }
-        } else if mode_b != 15 {
-            deltalist(rec, &mut p, n, ids)?;
-            let fvals = p;
-            advance(rec, &mut p, (ids.len() * entry_width).div_ceil(8))?;
-            for (k, &s) in ids.iter().enumerate() { codes[s as usize] ^= 2 + low_is_alt1(fvals, k); }
-        }
-        Ok(())
-    }
-
     /// `PgenClass::Read`: `PgrGet1D()` for allele 1 and `Dosage16ToDoubles()`. Afterwards the
     /// values of the samples of the file are in `fbuf` (returns true) when the variant has
     /// dosages, else their genotypes are in `codes`.
     fn read(&mut self, vidx: u32) -> Result<bool, u32> {
         let vrtype = self.vrtype(vidx);
-        let allele_ct = self.alleles(vidx);
         let has_dosage = vrtype & 0x60 != 0;
-        if allele_ct != 2 {
-            if has_dosage { return Err(NOT_YET_SUPPORTED); }
-            // IMPLPgrGet1
-            if vrtype & 8 == 0 {
-                self.stats.multiallelic_main_only += 1;
-                if vrtype & 0x10 != 0 { self.stats.phase_ignored += 1; }
-                self.read_main(vidx, false)?;
-                return Ok(false);
-            }
-            let p = self.read_main(vidx, true)?;
-            self.stats.multiallelic_patched += 1;
-            if vrtype & 0x10 != 0 { self.stats.phase_ignored += 1; }
-            self.patch_allele1(p, allele_ct)?;
-            return Ok(false);
-        }
+        // every variant has two alleles for SAIGE (see `open`): IMPLPgrGetD
+        if vrtype & 8 != 0 { self.stats.multiallelic += 1; }
         if !has_dosage {
             // IMPLPgrGetD without dosages: the main track alone
             if vrtype & 0x10 != 0 { self.stats.phase_ignored += 1; }
@@ -654,7 +561,7 @@ impl Pgen {
             p = self.read_main(vidx, false)?;
         } else {
             p = self.read_main(vidx, true)?;
-            // a patch track on a variant of two alleles: not a file PLINK 2 writes
+            // a track of further alleles here: `open` has refused every file that has one
             if vrtype & 8 != 0 { return Err(MALFORMED); }
             // SkipAux2 as ParseAux2Subset does it
             let het_ct = self.codes.iter().filter(|&&c| c == 1).count();
@@ -778,6 +685,9 @@ fn read_psam(path: &str) -> Result<HashMap<String, usize>, String> {
     Ok(map)
 }
 
+/// A marker decoded for the samples of the file: genotypes, or values when it has dosages.
+enum Decoded { Codes(Vec<u8>), Values(Vec<f64>) }
+
 struct PgenSource {
     rows: Vec<Row>,
     /// the markers of every chunk of SAIGE, in SAIGE's order
@@ -786,54 +696,60 @@ struct PgenSource {
     within: usize,
     pgen: Pgen,
     /// for every sample of the model its place in the file
-    pos_sample: Vec<usize>,
+    pos_sample: std::sync::Arc<Vec<usize>>,
     chrom: String,
     stats: bool,
 }
 
 impl PgenSource {
-    /// `PgenClass::getOneMarker`
-    fn marker(&mut self, gi: usize) -> Result<Variant, String> {
+    /// `PgenClass::getOneMarker`. The record is decoded here for the samples of the file, in
+    /// the order SAIGE reads the markers (a record may refer to an earlier one, and pgenlib
+    /// keeps one such variant); the values of the samples of the model, their sum in the
+    /// order of the model and the missing ones are left as a job for the threads of the tests.
+    fn marker(&mut self, gi: usize) -> Result<Job, String> {
         let with_dosage = self.pgen.read(gi as u32).map_err(|code| format!("PgrGet1D() error {code}"))?;
-        let n = self.pos_sample.len();
-        let mut g: Vec<f64> = Vec::with_capacity(n);
-        let mut missing: Vec<usize> = Vec::new();
-        let mut alt_counts = 0.0f64;
-        if with_dosage {
-            let buf = &self.pgen.fbuf;
-            for (i, &s) in self.pos_sample.iter().enumerate() {
-                let x = buf[s];
-                if x.is_nan() { missing.push(i); } else { alt_counts += x; }
-                g.push(x);
-            }
-        } else {
-            const T: [f64; 4] = [0.0, 1.0, 2.0, f64::NAN];
-            let codes = &self.pgen.codes;
-            for (i, &s) in self.pos_sample.iter().enumerate() {
-                let c = codes[s] as usize;
-                if c == 3 { missing.push(i); } else { alt_counts += T[c]; }
-                g.push(T[c]);
-            }
-        }
-        let count = n - missing.len();
-        let missing_rate = missing.len() as f64 / n as f64;
-        let alt_freq = if count > 0 { alt_counts / count as f64 / 2.0 } else { 0.0 };
+        let decoded = if with_dosage { Decoded::Values(std::mem::take(&mut self.pgen.fbuf)) } else { Decoded::Codes(self.pgen.codes.clone()) };
         let row = &self.rows[gi];
-        Ok(Variant {
-            chr: row.chr.clone(), pos: (row.pos as u32).to_string(), id: row.id.clone(), allele1: row.a_ref.clone(), allele2: row.a_alt.clone(),
-            alt_freq, alt_counts, missing_rate, info: 1.0, g, missing,
-        })
+        let (chr, pos, id, allele1, allele2) = (row.chr.clone(), (row.pos as u32).to_string(), row.id.clone(), row.a_ref.clone(), row.a_alt.clone());
+        let pos_sample = self.pos_sample.clone();
+        Ok(Box::new(move || {
+            let n = pos_sample.len();
+            let mut g: Vec<f64> = Vec::with_capacity(n);
+            let mut missing: Vec<usize> = Vec::new();
+            let mut alt_counts = 0.0f64;
+            match decoded {
+                Decoded::Values(buf) => {
+                    for (i, &s) in pos_sample.iter().enumerate() {
+                        let x = buf[s];
+                        if x.is_nan() { missing.push(i); } else { alt_counts += x; }
+                        g.push(x);
+                    }
+                }
+                Decoded::Codes(codes) => {
+                    const T: [f64; 4] = [0.0, 1.0, 2.0, f64::NAN];
+                    for (i, &s) in pos_sample.iter().enumerate() {
+                        let c = codes[s] as usize;
+                        if c == 3 { missing.push(i); } else { alt_counts += T[c]; }
+                        g.push(T[c]);
+                    }
+                }
+            }
+            let count = n - missing.len();
+            let missing_rate = missing.len() as f64 / n as f64;
+            let alt_freq = if count > 0 { alt_counts / count as f64 / 2.0 } else { 0.0 };
+            Ok(Variant { chr, pos, id, allele1, allele2, alt_freq, alt_counts, missing_rate, info: 1.0, g, missing })
+        }))
     }
 
     fn report(&self) {
         let s = &self.pgen.stats;
         eprintln!("PGEN records read: plain 2-bit {}, 1-bit {}, differences to an earlier variant {} (inverted {}), list against 0 {}, all 0 {}, list against 2 {}, list against 3 {}, PLINK 1 {}; earlier variants loaded for them {}",
                   s.main[0], s.main[1], s.main[2], s.main[3], s.main[4], s.main[5], s.main[6], s.main[7], s.plink1, s.ld_base_loads);
-        eprintln!("PGEN tracks: more than two alleles: patched {} (aux1a bit array {}, list {}, none {}; aux1b bit array {}, list {}, none {}), main track only {}; phase skipped before dosages {}, phase not needed {}; dosage list {}, for every sample {}, bit array {}, with dosage phase {}",
-                  s.multiallelic_patched, s.aux1a[0], s.aux1a[1], s.aux1a[2], s.aux1b[0], s.aux1b[1], s.aux1b[2], s.multiallelic_main_only,
+        eprintln!("PGEN tracks: records with further alleles (main track read) {}; phase skipped before dosages {}, phase not needed {}; dosage list {}, for every sample {}, bit array {}, with dosage phase {}",
+                  s.multiallelic,
                   s.phase_skipped, s.phase_ignored, s.dosage_list, s.dosage_all, s.dosage_bits, s.dosage_phase);
         eprintln!("PGEN file: {} samples, {} variants, {}", self.pgen.n, self.pgen.m,
-                  if self.pgen.vrtypes.is_empty() { format!("fixed width {} (record type {})", self.pgen.const_width, self.pgen.const_vrtype) } else { format!("variable width, allele counts {}", if self.pgen.allele_ct.is_empty() { "absent" } else { "present" }) });
+                  if self.pgen.vrtypes.is_empty() { format!("fixed width {} (record type {})", self.pgen.const_width, self.pgen.const_vrtype) } else { "variable width".to_string() });
     }
 }
 
@@ -844,16 +760,19 @@ impl Source for PgenSource {
     }
 
     fn next(&mut self, max: usize) -> Result<Vec<Variant>, String> {
+        self.next_jobs(max)?.into_iter().map(|job| job()).collect()
+    }
+
+    fn next_jobs(&mut self, max: usize) -> Result<Vec<Job>, String> {
         if self.chunk >= self.chunks.len() {
             if self.stats { self.report(); self.stats = false; }
             return Ok(Vec::new());
         }
         if self.within == 0 {
-            // SAIGE writes its results chunk by chunk: what stops it within a chunk and is known
-            // from the header leaves the chunks before it in the result file
+            // SAIGE writes its results chunk by chunk: a variant file with more lines than the
+            // genotype file has variants stops it within a chunk, the chunks before are written
             for &gi in &self.chunks[self.chunk] {
                 if gi as u64 >= self.pgen.m as u64 { return Err(format!("variant_num out of range ({}; must be 1..{})", gi + 1, self.pgen.m)); }
-                if self.pgen.alleles(gi as u32) != 2 && self.pgen.vrtype(gi as u32) & 0x60 != 0 { return Err(format!("PgrGet1D() error {NOT_YET_SUPPORTED}")); }
             }
         }
         let len = self.chunks[self.chunk].len();
@@ -911,7 +830,7 @@ pub fn open(o: &Opts, model_ids: &[String]) -> Result<Box<dyn Source>, String> {
     drop(table);
     let chunks: Vec<Vec<usize>> = groups.iter().flat_map(|(_, list)| list.chunks(o.chunk.max(1)).map(|c| c.to_vec())).collect();
     Ok(Box::new(PgenSource {
-        rows, chunks, chunk: 0, within: 0, pgen, pos_sample, chrom: o.chrom.clone(),
+        rows, chunks, chunk: 0, within: 0, pgen, pos_sample: std::sync::Arc::new(pos_sample), chrom: o.chrom.clone(),
         stats: std::env::var_os("SAIGE_FAST_PGEN_STATS").is_some(),
     }))
 }
