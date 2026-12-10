@@ -368,7 +368,9 @@ the key reaches it. None of it is reported upstream.
 
 The result does not depend on the threads, but what they can do depends on the format.
 BGEN: the worker threads decompress and decode the markers. PLINK 2: a record can refer to
-the one before it, so the records are decoded in order and the rest is done in the workers.
+an earlier one, and pgenlib keeps the genotypes of one such variant, so one thread reads the
+records in order and follows which variant pgenlib would hold; the workers decode the
+records, and a variant that others refer to is decoded once, by the worker that needs it first.
 VCF and SAV: the file is parsed in order by one thread, because a record savvy cannot parse
 ends the stream; the tests run in the workers, so these two formats gain little from
 threads.

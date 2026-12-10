@@ -196,8 +196,8 @@ What to know about each (SAIGE's behaviour, reproduced; the long list is
   not the ID column, and the list must be in order of position; `--rangestoIncludeFile`
   always stops for these formats. Of a record with several alternative alleles the first is
   used. SAV files of format versions 1 and 2 are read.
-* **Threads:** for BGEN the threads decompress and decode the markers; for PLINK 2 the
-  records are decoded in order by one thread and the rest is done on the others; a VCF or
+* **Threads:** for BGEN the threads decompress and decode the markers; for PLINK 2 one
+  thread reads the records in order and the others decode them; a VCF or
   SAV file is parsed in order by one thread and only the tests run on the others, so these
   two gain little from threads.
 

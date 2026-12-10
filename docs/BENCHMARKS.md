@@ -456,8 +456,8 @@ TODO-NUMBERS: the sentences on what the table says (whether the result files are
 bytes at each size, the ratio per format, what the threads bring per format).
 
 What the threads can do differs by format, whatever the numbers: for BGEN the threads
-decompress and decode the markers; for PGEN the records are decoded in order and the rest is
-done on the threads; a VCF or SAV file is parsed in order by one thread and only the tests
+decompress and decode the markers; for PGEN one thread reads the records in order and the threads
+decode them; a VCF or SAV file is parsed in order by one thread and only the tests
 run on the others, so these two gain little from threads.
 
 ### Step 1 with a sparse relationship matrix, 50,000 people
