@@ -357,6 +357,8 @@ pub struct Work {
     x1: Vec<f64>, a1: Vec<f64>, res1: Vec<f64>, b: Vec<f64>, gt: Vec<f64>,
     /// of a marker given as dosages: the carriers, their values, the values of the cases or of the controls
     nonzero: Vec<usize>, g1: Vec<f64>, d: Vec<f64>,
+    /// of a marker that gets the saddlepoint approximation: the genotypes adjusted for the covariates
+    prod: Vec<f64>, adj: Vec<f64>,
 }
 
 /// What a thread keeps between markers.
@@ -470,14 +472,16 @@ impl Ctx<'_> {
     }
 
     /// `getadjGFast`: `g1` are the genotypes of the samples `idx`, everyone else has none of the allele.
-    fn adj_g(&self, g1: &[f64], idx: &[usize]) -> Vec<f64> {
+    /// The result is left in `gt`; `prod` is a vector to work in.
+    fn adj_g(&self, g1: &[f64], idx: &[usize], prod: &mut Vec<f64>, gt: &mut Vec<f64>) {
         let (m, p, n) = (self.m, self.m.p, self.m.n);
         let mut xvg = vec![0.0f64; p];
         for (r, &i) in idx.iter().enumerate() { for j in 0..p { xvg[j] += m.xv[j + i * p] * g1[r]; } }
-        let prod = gemv(false, n, p, &m.xxvx_inv, &xvg);
-        let mut gt: Vec<f64> = prod.iter().map(|&v| 0.0 - v).collect();
+        prod.resize(n, 0.0);
+        gemv_into(false, n, p, &m.xxvx_inv, &xvg, prod);
+        gt.clear();
+        gt.extend(prod.iter().map(|&v| 0.0 - v));
         for (r, &i) in idx.iter().enumerate() { gt[i] = g1[r] - prod[i]; }
-        gt
     }
 
     /// One marker: its raw bytes to the line of the result file, or nothing when a filter drops it.
@@ -650,7 +654,8 @@ impl Ctx<'_> {
         let is_er = (std_stat > o.spa_cutoff || std_stat.is_nan()) && m.binary && er_allowed;
         if !is_er {
             if !std_stat.is_nan() && std_stat > o.spa_cutoff && m.binary {
-                let gt = self.adj_g(g1, nonzero);
+                let (mut prod, mut gt) = (std::mem::take(&mut work.prod), std::mem::take(&mut work.adj));
+                self.adj_g(g1, nonzero, &mut prod, &mut gt);
                 let p_comp = n_zero as f64 / n as f64;
                 let m1 = dot(&m.mu, &gt);
                 let q = sc.tstat / (sc.var1 / sc.var2).sqrt() + m1;
@@ -668,6 +673,7 @@ impl Ctx<'_> {
                     let c = spa::Cgf { mu: &m.mu, g: &gt, na_mu: 0.0, na_sigma: 0.0, fast: false };
                     spa::spa(&c, &gt, q, qinv, sc.pval, self.tol1, sc.islog)
                 };
+                (work.prod, work.adj) = (prod, gt);
                 converged = conv;
                 if converged {
                     let qval = qnorm(spa_p / 2.0, 0.0, 1.0, false, sc.islog).abs();
@@ -773,54 +779,79 @@ pub fn run(a: HashMap<String, String>) -> Result<(), String> {
     let mut at: u64 = 3;
     let (mut tested, mut written) = (0usize, 0usize);
     const BATCH: usize = 2048;
-    let mut raws: Vec<u8> = Vec::new();
-    for (_, list) in &groups {
-        for chunk in list.chunks(o.chunk) {
-            for (bstart, batch) in chunk.chunks(BATCH).enumerate().map(|(k, b)| (k * BATCH, b)) {
-                raws.resize(batch.len() * bpm, 0);
-                for (k, &gi) in batch.iter().enumerate() {
-                    let i = bstart + k;
-                    let g_index = gi as u64;
-                    let prev = if i == 0 { 0 } else { chunk[i - 1] as u64 };
-                    if g_index > 0 {
-                        if prev == 0 {
-                            at = 3 + bpm as u64 * g_index;
-                        } else {
-                            let step = (bpm as u64).wrapping_mul(g_index.wrapping_sub(prev).wrapping_sub(1));
-                            if step > 0 { at = at.wrapping_add(step); }
-                        }
-                    }
-                    if at < 3 || at + bpm as u64 > size { return Err(format!("marker {} cannot be read where SAIGE would read it (the markers of the fileset are not in an order SAIGE handles)", bim[gi].id)); }
-                    bed.seek(SeekFrom::Start(at)).map_err(|e| e.to_string())?;
-                    bed.read_exact(&mut raws[k * bpm..(k + 1) * bpm]).map_err(|e| e.to_string())?;
-                    at += bpm as u64;
-                }
-                let lines: Vec<Result<Option<Line>, String>> = if o.threads > 1 && batch.len() >= 2 * o.threads {
-                    let per = batch.len().div_ceil(o.threads);
-                    let mut parts: Vec<Vec<Result<Option<Line>, String>>> = Vec::new();
-                    std::thread::scope(|sc| {
-                        let handles: Vec<_> = (0..o.threads).map(|t| {
-                            let (ctx, raws, bim) = (&ctx, &raws, &bim);
-                            sc.spawn(move || {
-                                let (lo, hi) = ((t * per).min(batch.len()), ((t + 1) * per).min(batch.len()));
-                                let mut scratch = Scratch::default();
-                                (lo..hi).map(|k| ctx.marker(&raws[k * bpm..(k + 1) * bpm], &bim[batch[k]], &mut scratch)).collect::<Vec<_>>()
-                            })
-                        }).collect();
-                        for h in handles { parts.push(h.join().expect("a worker thread")); }
-                    });
-                    parts.into_iter().flatten().collect()
-                } else {
+    type Lines = Vec<Result<Option<Line>, String>>;
+    /// A part of a batch for a thread: the bytes of the markers of the batch, the markers, which of them.
+    struct Part<'a> { raws: std::sync::Arc<Vec<u8>>, batch: &'a [usize], lo: usize, hi: usize }
+    std::thread::scope(|sc| -> Result<(), String> {
+        // The threads of the tests live as long as the run, and each gets its part of every
+        // batch: what a thread keeps between markers is asked for once, not anew for every batch.
+        let mut to: Vec<std::sync::mpsc::Sender<Part>> = Vec::new();
+        let mut from: Vec<std::sync::mpsc::Receiver<Lines>> = Vec::new();
+        if o.threads > 1 {
+            for _ in 0..o.threads {
+                let (send_part, parts) = std::sync::mpsc::channel::<Part>();
+                let (send_lines, lines) = std::sync::mpsc::channel::<Lines>();
+                let (ctx, bim) = (&ctx, &bim);
+                sc.spawn(move || {
                     let mut scratch = Scratch::default();
-                    (0..batch.len()).map(|k| ctx.marker(&raws[k * bpm..(k + 1) * bpm], &bim[batch[k]], &mut scratch)).collect()
-                };
-                for l in lines {
-                    tested += 1;
-                    if let Some(l) = l? { out.write_all(l.text.as_bytes()).map_err(|e| e.to_string())?; written += 1; }
+                    for Part { raws, batch, lo, hi } in parts {
+                        let lines: Lines = (lo..hi).map(|k| ctx.marker(&raws[k * bpm..(k + 1) * bpm], &bim[batch[k]], &mut scratch)).collect();
+                        // the bytes go back before the lines: they are filled again for the next batch
+                        drop(raws);
+                        if send_lines.send(lines).is_err() { break; }
+                    }
+                });
+                to.push(send_part);
+                from.push(lines);
+            }
+        }
+        let gone = || "a worker thread ended early".to_string();
+        let mut scratch = Scratch::default();
+        let mut shared: std::sync::Arc<Vec<u8>> = std::sync::Arc::new(Vec::new());
+        for (_, list) in &groups {
+            for chunk in list.chunks(o.chunk) {
+                for (bstart, batch) in chunk.chunks(BATCH).enumerate().map(|(k, b)| (k * BATCH, b)) {
+                    if std::sync::Arc::get_mut(&mut shared).is_none() { shared = std::sync::Arc::new(Vec::new()); }
+                    let raws = std::sync::Arc::get_mut(&mut shared).expect("bytes of its own");
+                    raws.resize(batch.len() * bpm, 0);
+                    for (k, &gi) in batch.iter().enumerate() {
+                        let i = bstart + k;
+                        let g_index = gi as u64;
+                        let prev = if i == 0 { 0 } else { chunk[i - 1] as u64 };
+                        if g_index > 0 {
+                            if prev == 0 {
+                                at = 3 + bpm as u64 * g_index;
+                            } else {
+                                let step = (bpm as u64).wrapping_mul(g_index.wrapping_sub(prev).wrapping_sub(1));
+                                if step > 0 { at = at.wrapping_add(step); }
+                            }
+                        }
+                        if at < 3 || at + bpm as u64 > size { return Err(format!("marker {} cannot be read where SAIGE would read it (the markers of the fileset are not in an order SAIGE handles)", bim[gi].id)); }
+                        bed.seek(SeekFrom::Start(at)).map_err(|e| e.to_string())?;
+                        bed.read_exact(&mut raws[k * bpm..(k + 1) * bpm]).map_err(|e| e.to_string())?;
+                        at += bpm as u64;
+                    }
+                    let lines: Lines = if o.threads > 1 && batch.len() >= 2 * o.threads {
+                        let per = batch.len().div_ceil(o.threads);
+                        for (t, send) in to.iter().enumerate() {
+                            let (lo, hi) = ((t * per).min(batch.len()), ((t + 1) * per).min(batch.len()));
+                            send.send(Part { raws: shared.clone(), batch, lo, hi }).map_err(|_| gone())?;
+                        }
+                        let mut lines: Lines = Vec::with_capacity(batch.len());
+                        for r in &from { lines.extend(r.recv().map_err(|_| gone())?); }
+                        lines
+                    } else {
+                        (0..batch.len()).map(|k| ctx.marker(&shared[k * bpm..(k + 1) * bpm], &bim[batch[k]], &mut scratch)).collect()
+                    };
+                    for l in lines {
+                        tested += 1;
+                        if let Some(l) = l? { out.write_all(l.text.as_bytes()).map_err(|e| e.to_string())?; written += 1; }
+                    }
                 }
             }
         }
-    }
+        Ok(())
+    })?;
     out.flush().map_err(|e| e.to_string())?;
     eprintln!("saige_fast {}: {} samples, {} markers read, {} pass the filters and are written, {} thread{}, {:.1} s", env!("CARGO_PKG_VERSION"), m.n, tested, written, o.threads, if o.threads == 1 { "" } else { "s" }, t0.elapsed().as_secs_f64());
     eprintln!("Wrote {}", o.out);
