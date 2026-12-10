@@ -205,8 +205,19 @@ Step 2 reads BGEN, PLINK 2 (PGEN), VCF and SAV files with readers of its own
 (`src/step2/{source,bgen,pgen,vcf,bgzf,sav}.rs`). The reference is the same as in section 6:
 SAIGE 1.5.3 in its image, held to one thread, which reads these files through its own BGEN
 parser, pgenlib and savvy 2.2.0. A case counts as the same when the result file is the same
-bytes, or, where SAIGE stops, when saige_fast stops too with the same exit status and leaves
-the result file in the same state (absent, or with the header only).
+bytes, or, where SAIGE stops with an error, when saige_fast stops too with a non-zero exit
+status.
+
+**What is claimed where SAIGE stops, and what is not.** In the 17 cases of the key below
+where SAIGE stops, the result file was also left in the same state by both (absent, or with
+the header only). That is not claimed in general: SAIGE writes its results a chunk of
+markers at a time and saige_fast line by line, so when a run stops at a marker in the middle
+of a file, the result file of saige_fast can hold the lines of the markers before it where
+SAIGE's holds the header only (seen in the held-out review below, on a BGEN file with one
+haploid sample at the eleventh marker). The claim for a run that stops is the non-zero exit
+status; the partial file is not claimed to be SAIGE's. On damaged BGEN files SAIGE itself
+does not stop in order but crashes (below, "Held-out review"); saige_fast stops with a
+message there.
 
 **The answer key on SAIGE's files** (`validation/step2/cases_formats.txt`, 76 cases):
 
@@ -227,6 +238,17 @@ result files for the 11 cases of `validation/step2/cases_small_formats.txt` in
 every case on one and on three threads: 11 cases, none different. `saige_fast selftest`
 runs one of them (the PLINK 2 fileset with dosages, three threads).
 
+**Files that were cut short, and a record without an alternative allele** (added after the
+held-out review; simulated data, the files of the bundled key; not counted in the README):
+`validation/step2/make_small_cut.py` cuts the VCF and SAV files with dosages of
+`tests/key/step12/fmt` at several points (after 30 and 60 per cent of the bytes, between two
+BGZF blocks, inside the checksum that ends a block, inside the header; for SAV after 30 and
+60 per cent, between two zstd frames, inside the header), each with the index of the whole
+file, and writes a VCF whose sixth record of chromosome 1 has ALT `.`. The 19 cases of
+`validation/step2/cases_small_cut.txt` (10 on cut VCF files, 8 on cut SAV files, 1 on the
+record with ALT `.`) were run through SAIGE and through saige_fast: 19 of 19 the same. Their
+result files are not in the repository; the rerun is below.
+
 *Additional check on simulated data* (not counted in the README): the simulated cohorts of
 `validation/synthetic/cohorts.tsv` in the four formats (`validation/synthetic/make_formats.sh`),
 the result file of saige_fast against SAIGE's with SAIGE's model: TODO-NUMBERS.
@@ -234,8 +256,9 @@ the result file of saige_fast against SAIGE's with SAIGE's model: TODO-NUMBERS.
 **Not reached by any case.** PLINK 2 does not write them, and SAIGE's example data does not
 hold them, so these parts follow the code of SAIGE's readers without a run of SAIGE behind
 them: the fixed-width dosage modes, a separate `.pgi` index and the all-zero record type of
-PLINK 2; phased `GT`, haploid calls and a `.tbi` index read for a query in VCF; the sparse
-and PBWT-sorted vectors of SAV.
+PLINK 2; a `.tbi` index read for a query in VCF; the sparse and PBWT-sorted vectors of SAV.
+(Phased `GT` and haploid calls in VCF were on this list; the held-out set below reaches
+both, and they give SAIGE's file.)
 
 How to repeat it (`s1/` holds SAIGE's models of section 6; `PG` is the directory of the
 PLINK 2 filesets, `PM` that of the simulated ones, by default `$PG/more`):
@@ -250,11 +273,98 @@ bash validation/step2/pgen_contents.sh s1/ pg/big pg/more/ld                   #
 bash validation/step2/make_small_formats.sh tests/key/step12/small fmt/        # needs plink2, bgenix, bcftools, bgzip, python3
 bash validation/step2/make_small_sav.sh fmt/                                   # in SAIGE's image (the sav program of savvy)
 CASES=validation/step2/cases_small_formats.txt PG=fmt bash validation/step2/run_cases.sh original <SAIGE extdata/input> tests/key/step12/s1 out/ 4
+
+# the files that were cut short (from the files of the bundled key)
+python3 validation/step2/make_small_cut.py tests/key/step12/fmt cut/           # needs bgzip and tabix
+CASES=validation/step2/cases_small_cut.txt PG=cut bash validation/step2/run_cases.sh original <SAIGE extdata/input> tests/key/step12/s1 cutout/ 4   # in SAIGE's image
+CASES=validation/step2/cases_small_cut.txt PG=cut bash validation/step2/run_cases.sh fast     <SAIGE extdata/input> tests/key/step12/s1 cutout/ 4
 ```
 
 `run_cases.sh original` writes for every case the result file, the log and the exit status;
 `run_cases.sh fast` prints for every case the two exit statuses and whether the result files
 are the same bytes.
+
+### Held-out review
+
+A review of the genotype formats by a second model on a set of its own, as the
+[`review-port` skill](https://github.com/fast-genetics/skills) of the organisation
+prescribes.
+
+| | |
+|---|---|
+| Date | 2026-12-10 |
+| Directed by | the repository owner |
+| The port | written by Claude Fable 5.2 in Claude Code |
+| The review | Claude Opus 5.5, a subagent in Claude Code. Before it fixed its set it had read only `AGENTS.md`, the recipe of the original, the help of the binary and SAIGE's source: not the port's tests, validation files, other documents or source |
+| The set | `validation/heldout/2026-12-10/`; the SHA-256 of its `manifest.tsv`, `25a90f1cdde8229864cd0a16e78c69c90fbb70f1d9d22d90bfd87abc2e070ae4`, was posted in fast-genetics/skills, issue 86, before the port was run on it |
+| Binary of the first run | commit 218a54e |
+
+**The set.** 128 calls of `SPAtests` on **simulated data**: two cohorts of 800 people from
+the reference simulator (`simulate.py`, seeds 20261210 and 99). The genotype files hold 803
+samples in a shuffled order: 760 of the model, 3 that are in no other file, 40 without a
+phenotype. Two null models from SAIGE's step 1 (a quantitative and a binary trait, with
+covariates and leave-one-chromosome-out). The expected output is that of SAIGE 1.5.3 in the
+pinned image on one thread; 7 calls were run twice through SAIGE and gave the same bytes.
+By the names in `calls.tsv`: 38 calls on VCF, 13 on SAV, 23 on PLINK 2 and 38 on BGEN files,
+and 16 whose options were drawn at random (seed 31337).
+
+*What it covers:* both traits; leave-one-chromosome-out on and off; `DS`, `GT` and files
+with `HDS` only; `--is_imputed_data` with `--minInfo`; `--minMAF`, `--minMAC`,
+`--maxMissing`; the three fills for missing genotypes; the `dosage_zerod` options;
+`--SPAcutoff`, `--max_MAC_for_ER`, `--is_output_moreDetails`; `--markers_per_chunk` of 1000
+and 2000 on 2,500 variants, and values below 1000; lists of IDs that are sorted, unsorted or
+match nothing; range files; a list of IDs for a BGEN file with leave-one-chromosome-out
+across two chunks (SAIGE writes every row twice there; reproduced); sample files of 1, 2 and
+4 columns; chromosomes named `01` and `chr1`; in PLINK 2 ties of position and chromosome 2
+against 10; alleles in lower case; variants of several alleles, phased genotypes, haploid
+calls, the alleles `*` and `<DEL>`, ALT `.`; positions above 250 Mb; BGEN files of layout 1,
+phased, with 16 bits, uncompressed, with ploidy 1; a `.pvar.zst`; a `.psam` with the family
+first; a `.tbi` index; samples missing from the file; files that were cut short; the default
+allele orders.
+
+*Overlap with the porter's key:* about 45 of the 112 calls that were written by hand had a
+counterpart in the key of this section.
+
+*What is compared:* per call the result file byte for byte, or that there is none, and the
+exit status, zero against non-zero. Messages, logs and SAIGE's `.index` file are not
+compared. The comparison was shown to fail: with one byte of one expected file changed it
+reports that call with the line and the column.
+
+*How to run it again:* `validation/heldout/2026-12-10/README.md`. In short, unpack
+`set_small.tgz` (the inputs, the models and SAIGE's result files; 14 MB) into a directory
+and run `SET_DIR=<that directory> SAIGE_FAST_BIN=<binary> bash gen/jobC.sh`, which checks
+the files against `manifest_files.sha256`, runs the 128 calls with 1 and with 8 threads and
+compares.
+
+**The first run: 119 of 128 calls identical**, in the result bytes and in the exit status,
+with 1 and with 8 threads; saige_fast on 1 and on 8 threads gave the same on all 128. None
+of the 9 that differed was a wrong number on a valid file:
+
+| | Call | What differed | What became of it |
+|---:|---|---|---|
+| 1 | `vcf_q_truncated_in_chrom` | a VCF cut inside a BGZF block; both end with exit status 0, SAIGE with 153 results, saige_fast with 144 | fixed: the block that was cut is inflated as far as zlib gets, as SAIGE's reader does |
+| 2 | `sav_q_truncated_in_chrom` | a SAV file that was cut: SAIGE ends with exit status 0 and 116 results, saige_fast stopped with the header only | fixed: the whole blocks of a zstd frame that was cut are given out |
+| 3 | `vcf_q_alt_dot` | a record with ALT `.`: saige_fast refused the file, SAIGE tests the record (`Allele2` is `.`) | fixed: the record is tested. Still refused when the first ALT of the record before it is longer than 15 characters, where SAIGE reads memory it has freed |
+| 4 | `vcf_q_minmac0` | `--minMAC=0`: SAIGE stops in its check of the arguments, saige_fast ran | fixed: the range checks of SAIGE's `checkArgsListNumeric` (`max_missing` 0 to 1, `min_MAC` at least 0.5, `min_MAF` 0 to 0.5, `min_Info` 0 to 1, `SPAcutoff` at least 0.5, `dosage_zerod_cutoff` 0 to 0.5, `max_MAC_use_ER` at least 0), for every genotype format, PLINK 1 included |
+| 5 | `bgen_q_ploidy1` | one sample with ploidy 1 at the eleventh marker: both stop with exit status 1; SAIGE leaves the header only, saige_fast the 10 results before | not changed, documented: SAIGE writes a chunk at a time, saige_fast line by line (the claim of this section was narrowed, see its start) |
+| 6 | `bgen_q_multiallelic_at1500_chunk1000` | SAIGE aborts (status 134) and leaves 968 results and a line that is cut; saige_fast stops with a message and 1,024 lines | not changed: a crash of SAIGE is not reproduced |
+| 7 to 9 | `bgen_q_truncated_in_chrom`, `bgen_q_multiallelic_at30`, `bgen_q_layout1_samplefile` | SAIGE crashes (status 139, a segmentation fault) and leaves an empty file; saige_fast stops with a message, with the header only or without a file | not changed: a crash of SAIGE is not reproduced |
+
+**After the fixes: TODO-HELDOUT of 128 calls identical**, with 1 and with 8 threads; the
+calls that are left are rows 5 to 9 of the table.
+
+**Other findings of the reviewer, and what became of each.**
+
+* What happens on damaged files was in no document. Now in `SAIGE_NOTES.md`, section 10,
+  and in `AGENTS.md`.
+* This section listed phased `GT` and haploid calls in VCF as not reached by any case. The
+  held-out set reaches both and they match; the list was corrected.
+* The reviewer found no test that cannot fail, no special-casing of a test input and no
+  tolerance in a comparison.
+* After the review the cut files and the record with ALT `.` were added to the key (the 19
+  cases of `cases_small_cut.txt` above).
+* One change reaches step 2 as it was released: option values outside SAIGE's ranges
+  (row 4) now stop, as they do in SAIGE, also for a PLINK 1 fileset.
 
 ## The other platforms
 

@@ -1,0 +1,289 @@
+# Held-out set for saige_fast step 2 (BGEN, PGEN, VCF, SAV). Expected = SAIGE 1.5.3, pinned image, one thread.
+# Compared per call: the result file byte for byte (or its absence) and the exit status (zero vs non-zero).
+# Error messages, logs and SAIGE's .index file are not compared. Paths are relative to the set directory.
+# Runner adds: --GMMATmodelFile=model/<model>.rda --varianceRatioFile=model/<model>.varianceRatio.txt --SAIGEOutputFile=out/<id>.txt --nThreads=<n>
+kind	name	sha256	detail
+script	calls.tsv	a52a15db7227eae0bb7822ff470c0523cd5961af7594aeb056beca64bf77c8c7	
+script	gen/calls.py	ca45ed85cc2d9057e01d4b4c3a25dbbdeebc0feaeb1c7f730148a8378e9d511a	
+script	gen/compare.py	00bbfa355c1ad614057cf8a38647ec449559b36690bdd949194e9e44f56c3a1d	
+script	gen/jobA.sh	c8eefc746cd1819b2b0abe19f1caed9ddbf96f0ab72c91ea72e9cd82660f31bf	
+script	gen/jobB.sh	5462e355b30bef96215b112e087423233e145b3d451297bdfd6c4f9d0bef9c57	
+script	gen/jobC.sh	7096b5971a032ec4439d21b11cc1cad444fd54dc93011fa9909c62a8960d3a1f	
+script	gen/jobH.sh	e8c7e79228c8f5b1192f569f1bd061587f9288d11454d72c0ebb1b18c0b65fc0	
+script	gen/make_inputs.py	91c29ce8b1fb02fdc05397eb7f31bcd095044a802d4336c9ba1878298cc354a8	
+script	gen/make_manifest.py	834c5874f6c18a80d32687a285b168d7a0c7a7204b14e730b4b12d6cb34ebc84	
+script	gen/run_calls.sh	0c9c53fdb28cf938a3cadfb20187ff2f6a6bc55e81ffcabd1228d2ff09e3e274	
+script	gen/simulate.py	698c9acb1757472b83fa4b7812b90bfa4196ebb4fa88fd0420f860958fc3c204	
+input	in/README_inputs.txt	b6a220f6678cea18f7bd0634002f60bb8474a0e0ee6706db172999455bfc18e7	
+input	in/b1.bgen	125af2754f2a4b3a6a033ace9b17de51d47ad138f62694707dd452912ccc96b2	
+input	in/b1.bgen.bgi	d40890cfd989d1f0a07ff6c7de3fbf7d241230fa0844a51375603297e559bebe	
+input	in/b_big.bgen	e31f39f05b9896a146fd1cebc7d3abe6f832a5421befc4cfb427266058dd487f	
+input	in/b_big.bgen.bgi	48d4621434146bbad73b850281ee9ad325516a03866ee8eb67ae9cbd9a5f25e2	
+input	in/b_bits16.bgen	90bed35249b967e454f0c8ac79c7c34103fc7f1c2e6b58c75a8619b4c81d6673	
+input	in/b_bits16.bgen.bgi	854b622394add82158caa68018a63ca80cca26677ac4725d2dd4d241c270798a	
+input	in/b_chr01.bgen	038b3268c4f0042c1f153aab8680f0eed568add429de5ea1b446fb953757c4ef	
+input	in/b_chr01.bgen.bgi	f510bec076934d2b72a26e67bdf074ce30edd0ac360b912241dab1d8709cbbfa	
+input	in/b_drop.bgen	390e610e4001757e9f67ccb935dcd5387a449b659c11967c95d2f7ab3d6a0b77	
+input	in/b_drop.bgen.bgi	897dec711550a5f4f0d5c0faaf259429ebccb0a4e4713e2e5f943cf6b55bfe76	
+input	in/b_layout1.bgen	4cfeca86071fc3e7f2b7eede285c53596e0d5765feac03622104590657cd2ebe	
+input	in/b_layout1.bgen.bgi	3e3ecd3369e72c92b41c7b4f49f3304ddb75f4f48a597739319d57cb56d176c3	
+input	in/b_layout1.sample	f00f74db283ad1d3a053753b7764ea90c57cfde1a74d23ae195f53f520cb0f12	
+input	in/b_multi.bgen	ef2609f55ef49195d3c866dc5b424e380152f09a579b1d7722a6f645fa2a5745	
+input	in/b_multi.bgen.bgi	2afb26ef31995f9aa4ef6bfbc41609124de91b0c33aa42f9c5d0f6bd1ce63954	
+input	in/b_multibig.bgen	8393ccff36b1eff37cfb04144cdce53680a555a97a33520e9d37a7ba3a2cb7bf	
+input	in/b_multibig.bgen.bgi	168fbf721646e4f9a637e21243bf91376607747dfd7edcf9f45597e163074e73	
+input	in/b_nocomp.bgen	cbed52bebfbf4596ce3a7221acc1d1818fec9c9229c11b06a5b8e2edc388a6f4	
+input	in/b_nocomp.bgen.bgi	34cd74d2d31fb007e0cad8597be718a7e2e8685709673eefdbc8af478b32454a	
+input	in/b_nocomp_twin.bgen	41004aa8d33d0767c581fdc754aaf2f22a5f014a9bea9fb24d8b9174202863e0	
+input	in/b_nocomp_twin.bgen.bgi	34cd74d2d31fb007e0cad8597be718a7e2e8685709673eefdbc8af478b32454a	
+input	in/b_noids.bgen	3a1713ccd0dae3bf06143c2b4a827641679b872ff41ee312c381d373d84f76c1	
+input	in/b_noids.bgen.bgi	6e42fc1741c28a7a1b96c32b803eeab16c9998c0bf743f972418cb5cabded8cd	
+input	in/b_phased.bgen	d38e05baebcb6ef6c52a71129ee75c2408536a4dc538a6d737903664e6ed1d46	
+input	in/b_phased.bgen.bgi	a6a258fecfba8351d83f23372d32b2f7c00e619500af8a93190646e3909e1389	
+input	in/b_ploidy.bgen	addaf3d2a687777e82107a254e2177ee8aa0c497da28a7dfac69b816aeb02efd	
+input	in/b_ploidy.bgen.bgi	fc33db075c0964147da5f1f09a5932b9a224d444351fa3dee82bb589a4f3e39c	
+input	in/b_trunc.bgen	a7a59a35b5e6811f903b6d323575a9cb2e2a516eacb186cd7e971ba65dd1065b	
+input	in/b_trunc.bgen.bgi	d40890cfd989d1f0a07ff6c7de3fbf7d241230fa0844a51375603297e559bebe	
+input	in/b_trunc30.bgen	1cf1cdbbef3032cf9c8661aeeb2c6459c5ce9ff663ac47b8cb77dbf1b1c31a20	
+input	in/b_trunc30.bgen.bgi	d40890cfd989d1f0a07ff6c7de3fbf7d241230fa0844a51375603297e559bebe	
+input	in/b_uns.bgen	70a978be8def31c3b5afc67bd474c2ef9b929d096233a0c65c075c9843092f2c	
+input	in/b_uns.bgen.bgi	7f02183c735e4aea6a1281a8c88c7924a2c44a430a1f3db631470a6ab90050ab	
+input	in/b_zstd.bgen	8e46dfe2be1439155ae2892a48f06481ebf66cecab73fa23e92706c22d2f66c6	
+input	in/b_zstd.bgen.bgi	5926cf25a5250cb76bfe26a8b4f799b9a09e41c6ecc54d29fc78f1f7d60fcd61	
+input	in/drop_id.txt	b785250363cb37d7b6e786af7d8df8e28ecf8c97c025edee78da85196969a842	
+input	in/fid.fam	9e29d76df0c2083eeda124309e4a22c389fb607d7dd35cbf88b98bc095f56757	
+input	in/grm.bed	68834e051a93203eaf951c46bbd483423da484addb979ef4ad7a495a4469bc43	
+input	in/grm.bim	0b4840672b7e5a448e13f9617b08990871f7665963d418f9c2eed790cba6371f	
+input	in/grm.fam	5e51b2849c85a781be4fc8722206b06c870760bcdfbafda2917a2fd30687eea5	
+input	in/hard.bed	83d40ad97a16e814df5c6092c3fddefd9e11b9d2baa77abfc29c7a9dc4e5a408	
+input	in/hard.bim	32ae66b8a8fff180b5b9c599e1b5da44047101c1768d56b0911bab769ae84b96	
+input	in/hard.fam	af33f6cba73364fa241114990fc0e5d935d2783f9d7c800ffd6b5f9ae559ed78	
+input	in/ids_bgen.txt	54698a9b613751239ae5eb3e020cb394884e4ca46fd20fa517001be1aee30839	
+input	in/ids_big.txt	2cf24831e26f429bdd76c6610453904c8b2d9b5e96df1268056f7ee3cea183ed	
+input	in/ids_none.txt	e0ddcfad71b312ca44de164ab95edf52fa20b21c1e6d91a24f1cc41a2eee0c43	
+input	in/ids_odd.txt	5fd32b659742a1f50d8a2a26740a314bbb034f87eb9041fa5ecaa8a573d528c2	
+input	in/ids_pgen.txt	4392e360a3458351001b3b8653a2a9bbd42aed4a888b68bddfa7893c8bd04752	
+input	in/ids_vcf.txt	0239ae9a5c2694525fc46ae81b22768e3f20876af4ecaa9ee4217a487b4b0ba1	
+input	in/ids_vcf_unsorted.txt	b68feb00784e2869732dfbf164c2484da18a4dc22181b42207906d6ca93225c7	
+input	in/p1.pgen	d1c3b48a4fcf472425c1874f30a3249166db2253c053b3f15a7c9e2cd85aa7c9	
+input	in/p1.psam	798d9d6f509563504f49617622f6b6ccfa598ae1f019930f26d07a88eef752f6	
+input	in/p1.pvar	1c5b85e535f3bf151fbdc2dabe852429c6cc830bb124612df62d1d8822e06ef0	
+input	in/p_big.pgen	59ed97e3e7eb9b74fa5a90fec9e651991b896173cce7b010c1ef344524df3470	
+input	in/p_big.psam	798d9d6f509563504f49617622f6b6ccfa598ae1f019930f26d07a88eef752f6	
+input	in/p_big.pvar	2f20ee1b1a55d160eeea85fc2ae32c69003724aba3a2a93a22f260d057dcd3c8	
+input	in/p_drop.pgen	a11227994068daeb0b461f366a4dcd725d091958e4a9bf5f64d0af0de04c5e4c	
+input	in/p_drop.psam	2467317e812bd1e1fff8a37f20a09edb783de8bb441979f4b78d55642ff48f87	
+input	in/p_drop.pvar	1c5b85e535f3bf151fbdc2dabe852429c6cc830bb124612df62d1d8822e06ef0	
+input	in/p_fid.pgen	cc64c41f4dcb6fdc7668284ffbada63a05c328cd1382feb351b8d52c3bba0a98	
+input	in/p_fid.psam	bf5095c12406a063b96c8e3b5e2c10d0ade576da4f6d8d32295090e7dac2cb3f	
+input	in/p_fid.pvar	e33cbbb34f799a55b7317c73f646771669dfb86b38423089c1044abf1883e80c	
+input	in/p_hard.pgen	cc64c41f4dcb6fdc7668284ffbada63a05c328cd1382feb351b8d52c3bba0a98	
+input	in/p_hard.psam	6ebf03b38486da87ed56ddb1f93ebab8e7b5105ee4a5eb47f93630e58d0ff793	
+input	in/p_hard.pvar	e33cbbb34f799a55b7317c73f646771669dfb86b38423089c1044abf1883e80c	
+input	in/p_lower.pgen	d1c3b48a4fcf472425c1874f30a3249166db2253c053b3f15a7c9e2cd85aa7c9	
+input	in/p_lower.psam	798d9d6f509563504f49617622f6b6ccfa598ae1f019930f26d07a88eef752f6	
+input	in/p_lower.pvar	f7f095a84b8d147207e0eb85fdbd90fb1e7351876585bce0e5d4198e6e52f3ff	
+input	in/p_mixdos-merge.pgen	acdfdfc92687df2042083f6e518fd5c07d121fdbfe72340a3cf565ed4cf32872	
+input	in/p_mixdos-merge.psam	93493b75a1346d46bc7922f5d5cd474290b5588eebabd57d3410923e4036246b	
+input	in/p_mixdos-merge.pvar	6f27bbd506f703a2be81541e4dc194940e8ab30bc04eead2e1bfaa25b3905b3a	
+input	in/p_mixdos.psam	93493b75a1346d46bc7922f5d5cd474290b5588eebabd57d3410923e4036246b	
+input	in/p_mixdos.pvar	6f27bbd506f703a2be81541e4dc194940e8ab30bc04eead2e1bfaa25b3905b3a	
+input	in/p_multi.pgen	bb420a0c3cfef8628be7dfc9ab46ffce81f6339ca26a912dd31d26a3c0ddada8	
+input	in/p_multi.psam	798d9d6f509563504f49617622f6b6ccfa598ae1f019930f26d07a88eef752f6	
+input	in/p_multi.pvar	5058bf3c0992b05d54749956769e6fd10c71e265c5dea745ad84d04fcf3ad05f	
+input	in/p_multiph.pgen	fccc27e8826b81de99f7cfd90ffb9a9b4dcd457cd15fbce771e4f69bf9584db9	
+input	in/p_multiph.psam	798d9d6f509563504f49617622f6b6ccfa598ae1f019930f26d07a88eef752f6	
+input	in/p_multiph.pvar	5058bf3c0992b05d54749956769e6fd10c71e265c5dea745ad84d04fcf3ad05f	
+input	in/p_trunc.pgen	ee0246facb2e41bb6511b823a9ae1b6cced53fc1e7dee41844c0485a59bb7354	
+input	in/p_trunc.psam	798d9d6f509563504f49617622f6b6ccfa598ae1f019930f26d07a88eef752f6	
+input	in/p_trunc.pvar	1c5b85e535f3bf151fbdc2dabe852429c6cc830bb124612df62d1d8822e06ef0	
+input	in/p_uns.pgen	1a15d968c6a40d6799c3a559fc126fe14f20c7221ea58949120ddc0960a3825e	
+input	in/p_uns.psam	798d9d6f509563504f49617622f6b6ccfa598ae1f019930f26d07a88eef752f6	
+input	in/p_uns.pvar	c1dce78ae4dfc8062e7cec5ccf9ac36b8bfd0b42f1585a90dc29196b22145e06	
+input	in/p_zst.pgen	d1c3b48a4fcf472425c1874f30a3249166db2253c053b3f15a7c9e2cd85aa7c9	
+input	in/p_zst.psam	798d9d6f509563504f49617622f6b6ccfa598ae1f019930f26d07a88eef752f6	
+input	in/p_zst.pvar.zst	d2fa3028aee562bc956ac7ccd4154d88d453f51a05f2a03ab55604bd531dc5b9	
+input	in/pheno.txt	73bba7efc1fa4cb4b3aba559e425cc49e7ee8ffe33e4ead36b0050e104eb1b27	
+input	in/r_big.txt	89f110c174ae2a8d3f400e412923459b20f3cdee8a60a7b51c577d7545fa3562	
+input	in/r_c1.txt	1e441dbfe3c2f9d3ff4b1b52014654f807dd96b79f286987d7adcc95df4052e3	
+input	in/r_c2.txt	bedcfd3f195d482e944f0436b3c7a334a44a6801a2152bda490de58e54e61f89	
+input	in/r_multi.txt	6a8e669fadf18f7702d301c90b5085818cf6be97c9c67059dcca11ecfb8e55ed	
+input	in/s1.sav	99abf3d080f7b37601bdcf2ba5c73adea35ffe1f80928f9a70914165cc62df58	
+input	in/s1.sav.s1r	567c7a7b6ce09b0d6e71f2e6beccd67fe7341ea9d2c9a8efd2482b8f90a97ded	
+input	in/s1col.txt	9f49b991ec1c17a7c878f8de9597b842e354cd9e1731bb5b7f008cfb595432e0	
+input	in/s1col_short.txt	9dbec235f4f39ab89ff5585cf6b5dff3649b04db835bd3328a0945163a99d851	
+input	in/s2col.txt	c5aea1dccfbb89a9830cc4e0a998e18a74510aae4698d8b5f04b68ace1a0f393	
+input	in/s4col.sample	092b0d4830da280c538efae85af96aea7b7dcfe1f8d56fd0ad60bd135baa8229	
+input	in/s4col_wrong.sample	abefd9bd223569eea8c50bc32aa1ff1a1eaa6835f16885509574bc022ded0867	
+input	in/s_big.sav	b6b1e378e591bf296a8c875daf085c435823a9067ee1008c520d4b85664c0762	
+input	in/s_big.sav.s1r	d795cdb02c395597cce464e154c32dcbf6dc4f70b8877153ff3bdd12af8317a2	
+input	in/s_odd.sav	2ee7600d17da791756810054e24eb79607f4499a8ad04499cbe7ec95f92a2b16	
+input	in/s_odd.sav.s1r	a6005972226330217213bf3c9b6b251cbbba42f040028a2b724baffe7af1fd21	
+input	in/s_trunc.sav	6143c6fb6fbe7f11647e308fc03807a2c3449b58c7776973f564b0a0483544b1	
+input	in/s_trunc.sav.s1r	567c7a7b6ce09b0d6e71f2e6beccd67fe7341ea9d2c9a8efd2482b8f90a97ded	
+input	in/s_trunc30.sav	1fb7dac61272ff48789950c6f57dceb6c0dd43e559c45587a1be71d40c79b2d8	
+input	in/s_trunc30.sav.s1r	567c7a7b6ce09b0d6e71f2e6beccd67fe7341ea9d2c9a8efd2482b8f90a97ded	
+input	in/v1.vcf	c12bc916ad22076adfe555fe9884be0d628b1e21c192987b58db3a9a2838e72b	
+input	in/v1.vcf.gz	0e019fd7e91c54c69e857f576cdd932431017070b4ed76e7c5a495aed7e0cf38	
+input	in/v1.vcf.gz.csi	9294307f7f3b0136e6bd7a59b8aaec40f8eba898d3070acaecb3206c62d5b7ab	
+input	in/v_altdot.vcf.gz	35730d33aaf54063f348ac56edc66662594414868ce0c7e9f137ff7459b7d80f	
+input	in/v_altdot.vcf.gz.csi	b5b2fecf6ec9099a87efe569e04c46f2f84f2589221100626cb4156685dabe39	
+input	in/v_big.vcf.gz	81996a6dfa64a1d2cffc4a3e83ea0c3711b8ad1e94f076ea7c188023ab5b7c8b	
+input	in/v_big.vcf.gz.csi	5eb5a8d8a3c34b6e3efd5c71ee3cb67ef89fa065f2708e8ed1138168eaccf36f	
+input	in/v_chr.vcf.gz	64241414874f78658913807b8c4c020b4ef41532a8fd45606bf7cb1f1481f7d1	
+input	in/v_chr.vcf.gz.csi	8c914f9bce9e0ce92f44a4315dd0a08506580dfe3cb967982ad4fe5802017777	
+input	in/v_drop.vcf.gz	003dd52717905ec029b0992dcd0d7deb8b0f91c06c36956b2707054663cfc3a1	
+input	in/v_drop.vcf.gz.csi	213a4e462e1c7a478e51da37ae3b8d5fa9a6c9432323e50eadaebbb2e3e4f18b	
+input	in/v_gtonly.vcf.gz	a35388622145a05c13d76a53b8a5847950e709a918d999a6c4d3d2e9c1c8b6dc	
+input	in/v_gtonly.vcf.gz.csi	eda1f74ce5aaa85e1bd6fc423ac3b434422787fb3b6beeeff514c2c539024e68	
+input	in/v_hds.vcf.gz	ef96c0fe324d8b2ef947d546a5fdb1174e40861673ce4b3e229abf5de7cc7174	
+input	in/v_hds.vcf.gz.csi	c0ea4abe6c27ef6b6c03c689a2ab96da5d2c3d51d6a3940b378089653a5f317a	
+input	in/v_multi.vcf.gz	036cec3da669f08c341ecf5b423196464f942b96bdc227691c6d259375471a6f	
+input	in/v_multi.vcf.gz.csi	4f21de30de33b7d7a400a9308c95ca76387ba294a7422ba91d808fab114b8e83	
+input	in/v_multids.vcf.gz	cccf04ac41baf61b8201c8eddebc903498aaaf76efeeb0bcb8741990df20918a	
+input	in/v_multids.vcf.gz.csi	a6584a1fb6ad12c4853a80d8aba761d654bc23cf180fe799c9686648eeee4a3f	
+input	in/v_multiph.vcf.gz	077e306facc5360b4eceb582dc9bcbda2238d1fbaf203d156ed12d8744fe3c10	
+input	in/v_multiph.vcf.gz.csi	086dd20bd82d1ca9b15c1738c2951db6cabbf1a2755562b15fa0c8285ef72269	
+input	in/v_odd.vcf.gz	383915fccdaea03f280809e4d0a6d014f48b575ce819549b9accb8f207e62523	
+input	in/v_odd.vcf.gz.csi	1568e958ef4511272b55b67d4914d8f89eb04f0bbe692524b555371251a5c99b	
+input	in/v_tbi.vcf.gz	0e019fd7e91c54c69e857f576cdd932431017070b4ed76e7c5a495aed7e0cf38	
+input	in/v_tbi.vcf.gz.tbi	1aff84c097521f99d5912cd7f8dd64f44cf853631a7751790eac5eb1523d41ab	
+input	in/v_trunc.vcf.gz	27c37f26c2b028062484b3dfbe871e00ee3f08ea7c4baf0b55043882ff0820e4	
+input	in/v_trunc.vcf.gz.csi	9294307f7f3b0136e6bd7a59b8aaec40f8eba898d3070acaecb3206c62d5b7ab	
+input	in/v_trunc30.vcf.gz	9e43eff2fb637bed00c2046db9eca936fa47eead37da6bf9a6649d2208dfc83f	
+input	in/v_trunc30.vcf.gz.csi	9294307f7f3b0136e6bd7a59b8aaec40f8eba898d3070acaecb3206c62d5b7ab	
+input	in/v_uns.vcf	3f2b3b67f435fe443fd9afa4aacf99ee99c9f89fca2243dacf7ef5719e434187	
+input	model/b.log	c2b7308df71079bc450c2eb766a1151e1e714a300a311b0af2604431db08dea4	
+input	model/b.rda	495ca901d24f87cf3addc79ea26b7577d5d940239ede697ed551c5195bdf72c3	
+input	model/b.varianceRatio.txt	449d24e76a7ff426f0c9f42dc56fc57dc3f2f54d17b1dd5ad8a9f5283ddb71d5	
+input	model/q.log	ccac8bf05396ee5cff4f3fe82c6389843a556649e4d6323bca6e5c8d9d12686c	
+input	model/q.rda	84b3cae70640f93d04f197eda3cdeab4ffae6ddd2b32906f557a1546aee34f71	
+input	model/q.varianceRatio.txt	84fb900371d7247dbb484d5a2adb3cb130717a175b672a753268ff825654e495	
+call	vcf_q_ds_c1	8afba0fe45aa7152bc7e65811c27b91125c291ebeda4f1592fb0c62bc174aa9f	exit=0 (zero); lines=251; model=q; args=--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --vcfField=DS --chrom=1
+call	vcf_b_ds_c2	1bf1a43b25d7b6b2437a937a93e45037e2a0b39fa427bfbc286494281c3da4a8	exit=0 (zero); lines=151; model=b; args=--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --vcfField=DS --chrom=2
+call	vcf_q_gt_c1	d21d11a2c121ecb4cd752543cc0be76e886b0166dc1cc42b4a4c6fb42666514d	exit=0 (zero); lines=162; model=q; args=--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --vcfField=GT --chrom=1
+call	vcf_b_gt_c3_more	bb22f1bf2bdd5ef80aa11605a60b9058f9ff65b87d3c4daedcbf5b937ff24e1c	exit=0 (zero); lines=71; model=b; args=--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --vcfField=GT --chrom=3 --is_output_moreDetails=TRUE
+call	vcf_q_imputed_info	aedb25faba1399a19b3992ec7b6c783b28ea62ac458fd32569c162e12d7cb371	exit=0 (zero); lines=133; model=q; args=--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --chrom=1 --is_imputed_data=TRUE --minInfo=0.6
+call	vcf_b_noloco_c2	a08174e7d8e63762edbcbff85d0b44ca5b064977f068b0fe40c194aa11dcfa08	exit=0 (zero); lines=151; model=b; args=--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --chrom=2 --LOCO=FALSE
+call	vcf_q_noloco_nochrom	df8cd5ff8a660e1c24fc76611ba255a38cb46c4d693607b84064f337d69d0799	exit=1 (nonzero); lines=1; model=q; args=--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --LOCO=FALSE
+call	vcf_q_no_index_arg	8afba0fe45aa7152bc7e65811c27b91125c291ebeda4f1592fb0c62bc174aa9f	exit=0 (zero); lines=251; model=q; args=--vcfFile=in/v1.vcf.gz --chrom=1
+call	vcf_q_tbi_index	ABSENT	exit=1 (nonzero); lines=0; model=q; args=--vcfFile=in/v_tbi.vcf.gz --vcfFileIndex=in/v_tbi.vcf.gz.tbi --chrom=1
+call	vcf_q_ids_sorted	68e3670b52f59935054ef37b6bf2addfa5bb81b9840a76060923a98ffc95f75c	exit=0 (zero); lines=16; model=q; args=--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --chrom=1 --idstoIncludeFile=in/ids_vcf.txt
+call	vcf_q_ids_unsorted	f2bb1b95a9349288e15bdccfe27677a6f3ce501b8e219ff587b106e8e4e633f3	exit=0 (zero); lines=5; model=q; args=--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --chrom=1 --idstoIncludeFile=in/ids_vcf_unsorted.txt
+call	vcf_b_ids_odd	d3f0604a67af100fac6c3456dcddf294a4f06accc2f0ac3c5f14fac07fbb6526	exit=0 (zero); lines=5; model=b; args=--vcfFile=in/v_odd.vcf.gz --vcfFileIndex=in/v_odd.vcf.gz.csi --chrom=1 --idstoIncludeFile=in/ids_odd.txt
+call	vcf_q_ranges	ABSENT	exit=1 (nonzero); lines=0; model=q; args=--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --chrom=1 --rangestoIncludeFile=in/r_c1.txt
+call	vcf_q_ids_nomatch	df8cd5ff8a660e1c24fc76611ba255a38cb46c4d693607b84064f337d69d0799	exit=1 (nonzero); lines=1; model=q; args=--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --chrom=1 --idstoIncludeFile=in/ids_none.txt
+call	vcf_q_chunk7	ABSENT	exit=1 (nonzero); lines=0; model=q; args=--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --chrom=1 --markers_per_chunk=7
+call	vcf_q_big_chunk1000	d8bb852d342f04aab067cc818e58d9f48666d3ac4ec66ff33c0f51dd6ea838bb	exit=0 (zero); lines=2501; model=q; args=--vcfFile=in/v_big.vcf.gz --vcfFileIndex=in/v_big.vcf.gz.csi --chrom=1 --markers_per_chunk=1000
+call	vcf_b_big_ids_chunk1000	f8c8e7840db101a9d6688c0f361a738228239a75e4c87fd1fdc9333c15d0eb57	exit=0 (zero); lines=1201; model=b; args=--vcfFile=in/v_big.vcf.gz --vcfFileIndex=in/v_big.vcf.gz.csi --chrom=1 --idstoIncludeFile=in/ids_big.txt --markers_per_chunk=1000
+call	vcf_q_truncated_in_chrom	ccdc8778f65031cb1dbb972beba178d15413bf24ff6e8d0b301b1563259b711c	exit=0 (zero); lines=154; model=q; args=--vcfFile=in/v_trunc30.vcf.gz --vcfFileIndex=in/v_trunc30.vcf.gz.csi --chrom=1
+call	vcf_b_minmac5_er2	2b67f5826f3ba6afc75a62859b03346f661ebf0e7348d454185c66b7b6ea7f77	exit=0 (zero); lines=251; model=b; args=--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --chrom=1 --minMAC=5 --max_MAC_for_ER=2
+call	vcf_q_gt_maf_maxmiss	416456e3f38d3807f5574f295eece258ea1220024e85a8561d96e422a2d7e4c0	exit=0 (zero); lines=8; model=q; args=--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --vcfField=GT --chrom=2 --minMAF=0.02 --maxMissing=0.005
+call	vcf_q_gt_impmean	516e5d4004a08c9ca3f843f39ae21472e7f77ea0c0dee4b1577343e7baa06a91	exit=0 (zero); lines=162; model=q; args=--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --vcfField=GT --chrom=1 --impute_method=mean
+call	vcf_b_impminor_zerod	dc1e14a2f3d5b7e7d0b3094b6116e7af68bda514573d9d6fa0a9058b4f429eb9	exit=0 (zero); lines=251; model=b; args=--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --chrom=1 --impute_method=minor --dosage_zerod_cutoff=0.3 --dosage_zerod_MAC_cutoff=20
+call	vcf_q_chrname	86e1ae385f6afa7365b515a0137d20fad6e84b036df874a3b4aee1a03da153c9	exit=0 (zero); lines=251; model=q; args=--vcfFile=in/v_chr.vcf.gz --vcfFileIndex=in/v_chr.vcf.gz.csi --chrom=chr1
+call	vcf_q_chrname_mismatch	df8cd5ff8a660e1c24fc76611ba255a38cb46c4d693607b84064f337d69d0799	exit=1 (nonzero); lines=1; model=q; args=--vcfFile=in/v_chr.vcf.gz --vcfFileIndex=in/v_chr.vcf.gz.csi --chrom=1
+call	vcf_q_gtonly_field_ds	df8cd5ff8a660e1c24fc76611ba255a38cb46c4d693607b84064f337d69d0799	exit=0 (zero); lines=1; model=q; args=--vcfFile=in/v_gtonly.vcf.gz --vcfFileIndex=in/v_gtonly.vcf.gz.csi --vcfField=DS --chrom=1
+call	vcf_q_gtonly_field_gt	d21d11a2c121ecb4cd752543cc0be76e886b0166dc1cc42b4a4c6fb42666514d	exit=0 (zero); lines=162; model=q; args=--vcfFile=in/v_gtonly.vcf.gz --vcfFileIndex=in/v_gtonly.vcf.gz.csi --vcfField=GT --chrom=1
+call	vcf_q_hds_only	03bb83030a2bf3eee1dbc39f45dbf3b5b84f60ba52e0db81f0479ffbb75d870d	exit=0 (zero); lines=251; model=q; args=--vcfFile=in/v_hds.vcf.gz --vcfFileIndex=in/v_hds.vcf.gz.csi --vcfField=DS --chrom=1
+call	vcf_q_odd_ds	06d6828ee7fe38b192f69a0b224a97c4696ec475d14b8e5218201c0e8182cb88	exit=0 (zero); lines=16; model=q; args=--vcfFile=in/v_odd.vcf.gz --vcfFileIndex=in/v_odd.vcf.gz.csi --vcfField=DS --chrom=1
+call	vcf_b_odd_gt	0c391dd851aa68b81fe72786141ad7f7e3659decf6715456dc9e404e0993f762	exit=0 (zero); lines=16; model=b; args=--vcfFile=in/v_odd.vcf.gz --vcfFileIndex=in/v_odd.vcf.gz.csi --vcfField=GT --chrom=1
+call	vcf_q_odd_gt_noloco	be01b1d801d390eddf23f534e4847fa2530860b0d048bb1d16f989ce76981d35	exit=0 (zero); lines=16; model=q; args=--vcfFile=in/v_odd.vcf.gz --vcfFileIndex=in/v_odd.vcf.gz.csi --vcfField=GT --chrom=1 --LOCO=FALSE
+call	vcf_q_minmac0	ABSENT	exit=1 (nonzero); lines=0; model=q; args=--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --chrom=1 --minMAC=0
+call	vcf_q_alt_dot	206ab16bef9860910db53c30e450eed8577b3348abbab09eedaf8af16e196e5c	exit=0 (zero); lines=20; model=q; args=--vcfFile=in/v_altdot.vcf.gz --vcfFileIndex=in/v_altdot.vcf.gz.csi --chrom=1
+call	vcf_q_truncated	8afba0fe45aa7152bc7e65811c27b91125c291ebeda4f1592fb0c62bc174aa9f	exit=0 (zero); lines=251; model=q; args=--vcfFile=in/v_trunc.vcf.gz --vcfFileIndex=in/v_trunc.vcf.gz.csi --chrom=1
+call	vcf_q_plain_text	ABSENT	exit=1 (nonzero); lines=0; model=q; args=--vcfFile=in/v1.vcf --chrom=1
+call	vcf_q_sample_missing	ABSENT	exit=1 (nonzero); lines=0; model=q; args=--vcfFile=in/v_drop.vcf.gz --vcfFileIndex=in/v_drop.vcf.gz.csi --chrom=1
+call	vcf_q_field_gp	ABSENT	exit=1 (nonzero); lines=0; model=q; args=--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --vcfField=GP --chrom=1
+call	vcf_b_spacut05	d84742a9faabbf32c673faaeb28d285f187e60fd98daf41e658cd6d295dbdddc	exit=0 (zero); lines=151; model=b; args=--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --chrom=2 --SPAcutoff=0.5
+call	vcf_b_multi_gt	6cebff75e058c98c4a30be905f58a81738f99f44a24a78d4bb6b9260c6b39864	exit=0 (zero); lines=21; model=b; args=--vcfFile=in/v_multi.vcf.gz --vcfFileIndex=in/v_multi.vcf.gz.csi --vcfField=GT --chrom=1
+call	sav_q_ds_c1	8afba0fe45aa7152bc7e65811c27b91125c291ebeda4f1592fb0c62bc174aa9f	exit=0 (zero); lines=251; model=q; args=--savFile=in/s1.sav --savFileIndex=in/s1.sav.s1r --vcfField=DS --chrom=1
+call	sav_b_gt_c2	5f0a670b533c7feb9aea993b7d11379c396fc3a61b5b27a16c20b05045a91bb8	exit=0 (zero); lines=104; model=b; args=--savFile=in/s1.sav --savFileIndex=in/s1.sav.s1r --vcfField=GT --chrom=2
+call	sav_q_no_index_arg	8afba0fe45aa7152bc7e65811c27b91125c291ebeda4f1592fb0c62bc174aa9f	exit=0 (zero); lines=251; model=q; args=--savFile=in/s1.sav --chrom=1
+call	sav_q_wrong_index	ABSENT	exit=1 (nonzero); lines=0; model=q; args=--savFile=in/s1.sav --savFileIndex=in/s_odd.sav.s1r --chrom=1
+call	sav_b_odd_ds	25900de5500462c382bfdd22f5c1c92bd0760380f83e5c114b587d6eb04aaa1d	exit=0 (zero); lines=16; model=b; args=--savFile=in/s_odd.sav --savFileIndex=in/s_odd.sav.s1r --vcfField=DS --chrom=1
+call	sav_q_odd_gt	363d2a82d472767bca8fcbea616b54da2813e0bd5e77e07f058d9841ed3bd142	exit=0 (zero); lines=16; model=q; args=--savFile=in/s_odd.sav --savFileIndex=in/s_odd.sav.s1r --vcfField=GT --chrom=1
+call	sav_q_ids	68e3670b52f59935054ef37b6bf2addfa5bb81b9840a76060923a98ffc95f75c	exit=0 (zero); lines=16; model=q; args=--savFile=in/s1.sav --savFileIndex=in/s1.sav.s1r --chrom=1 --idstoIncludeFile=in/ids_vcf.txt
+call	sav_q_imputed_info	5a7c0de8e01125988efd72ba1b0781a3d81e800dafa276d42a29f3982695f97f	exit=0 (zero); lines=175; model=q; args=--savFile=in/s1.sav --savFileIndex=in/s1.sav.s1r --chrom=1 --is_imputed_data=TRUE --minInfo=0.5
+call	sav_q_big_chunk1000	d8bb852d342f04aab067cc818e58d9f48666d3ac4ec66ff33c0f51dd6ea838bb	exit=0 (zero); lines=2501; model=q; args=--savFile=in/s_big.sav --savFileIndex=in/s_big.sav.s1r --chrom=1 --markers_per_chunk=1000
+call	sav_q_truncated_in_chrom	b548697e88ebce46eee9667d3dde1c4414873f78ae4a11d0556aa8a0c406780f	exit=0 (zero); lines=117; model=q; args=--savFile=in/s_trunc30.sav --savFileIndex=in/s_trunc30.sav.s1r --chrom=1
+call	sav_q_ranges	ABSENT	exit=1 (nonzero); lines=0; model=q; args=--savFile=in/s1.sav --savFileIndex=in/s1.sav.s1r --chrom=1 --rangestoIncludeFile=in/r_c1.txt
+call	sav_q_truncated	8afba0fe45aa7152bc7e65811c27b91125c291ebeda4f1592fb0c62bc174aa9f	exit=0 (zero); lines=251; model=q; args=--savFile=in/s_trunc.sav --savFileIndex=in/s_trunc.sav.s1r --chrom=1
+call	sav_b_noloco_more	28f9db712b72087122e4a13f4414b2ead637687fcd463e1f8781e3dcd1cf1411	exit=0 (zero); lines=101; model=b; args=--savFile=in/s1.sav --savFileIndex=in/s1.sav.s1r --chrom=3 --LOCO=FALSE --is_output_moreDetails=TRUE
+call	pgen_q_ds_c1	80a0a06e492bb532654a0da74a4cf4a6ecd94e12fc26e796462b334eb3faedce	exit=0 (zero); lines=251; model=q; args=--pgenPrefix=in/p1 --AlleleOrder=ref-first --chrom=1
+call	pgen_b_ds_c2_more	f07637a859131f4e9efe14872ac66b59fc7881280faf3b4899f8b3cba0070e4b	exit=0 (zero); lines=151; model=b; args=--pgenPrefix=in/p1 --AlleleOrder=ref-first --chrom=2 --is_output_moreDetails=TRUE
+call	pgen_q_hard_c1	d21d11a2c121ecb4cd752543cc0be76e886b0166dc1cc42b4a4c6fb42666514d	exit=0 (zero); lines=162; model=q; args=--pgenPrefix=in/p_hard --AlleleOrder=ref-first --chrom=1
+call	pgen_b_hard_noloco_all	d7250d5bf95dca0ae8164b568d275802081dfc012ecc91e12528f805f16531e3	exit=0 (zero); lines=335; model=b; args=--pgenPrefix=in/p_hard --AlleleOrder=ref-first --LOCO=FALSE
+call	pgen_q_allele_order_default	ABSENT	exit=1 (nonzero); lines=0; model=q; args=--pgenPrefix=in/p1 --chrom=1
+call	pgen_q_alt_first	ABSENT	exit=1 (nonzero); lines=0; model=q; args=--pgenPrefix=in/p1 --AlleleOrder=alt-first --chrom=1
+call	pgen_q_psam_fid	ABSENT	exit=1 (nonzero); lines=0; model=q; args=--pgenPrefix=in/p_fid --AlleleOrder=ref-first --chrom=1
+call	pgen_q_ids	df8cd5ff8a660e1c24fc76611ba255a38cb46c4d693607b84064f337d69d0799	exit=1 (nonzero); lines=1; model=q; args=--pgenPrefix=in/p1 --AlleleOrder=ref-first --chrom=1 --idstoIncludeFile=in/ids_pgen.txt
+call	pgen_q_ranges	df8cd5ff8a660e1c24fc76611ba255a38cb46c4d693607b84064f337d69d0799	exit=1 (nonzero); lines=1; model=q; args=--pgenPrefix=in/p1 --AlleleOrder=ref-first --chrom=1 --rangestoIncludeFile=in/r_c1.txt
+call	pgen_q_unsorted_noloco	aa57ad1adb8deeed1ce3be1e94a4f44fe3971715153373e849ff3810f34cafbd	exit=0 (zero); lines=41; model=q; args=--pgenPrefix=in/p_uns --AlleleOrder=ref-first --LOCO=FALSE
+call	pgen_q_unsorted_c2	c651ed0c3cf17399b5840eec879e41ef62fc39fc72a45748df293d9f9ca7859e	exit=0 (zero); lines=27; model=q; args=--pgenPrefix=in/p_uns --AlleleOrder=ref-first --chrom=2
+call	pgen_b_multi_c1	bfb3710c116c41f523ade13e8e3538c4801c4a28f95e4dcd41c81bec805ee12f	exit=0 (zero); lines=21; model=b; args=--pgenPrefix=in/p_multi --AlleleOrder=ref-first --chrom=1
+call	pgen_q_multi_phased	ABSENT	exit=1 (nonzero); lines=0; model=q; args=--pgenPrefix=in/p_multiph --AlleleOrder=ref-first --chrom=1
+call	pgen_q_multi_with_dosage	ABSENT	exit=1 (nonzero); lines=0; model=q; args=--pgenPrefix=in/p_mixdos --AlleleOrder=ref-first --LOCO=FALSE
+call	pgen_q_lowercase_alleles	57a54489db11e834e13ce04535835898063f0175bd263c5fa72b7e99633bb3aa	exit=0 (zero); lines=251; model=q; args=--pgenPrefix=in/p_lower --AlleleOrder=ref-first --chrom=1
+call	pgen_q_pvar_zst_only	ABSENT	exit=1 (nonzero); lines=0; model=q; args=--pgenPrefix=in/p_zst --AlleleOrder=ref-first --chrom=1
+call	pgen_q_truncated	df8cd5ff8a660e1c24fc76611ba255a38cb46c4d693607b84064f337d69d0799	exit=1 (nonzero); lines=1; model=q; args=--pgenPrefix=in/p_trunc --AlleleOrder=ref-first --chrom=1
+call	pgen_q_imputed_flag	a0c322b82cb7d058b3c8c0b1146ce3f71da922a7132275eb5bce0983602f077e	exit=0 (zero); lines=251; model=q; args=--pgenPrefix=in/p1 --AlleleOrder=ref-first --chrom=1 --is_imputed_data=TRUE --minInfo=0.5
+call	pgen_b_big_chunk1000_er10	9020f9a331b58aae4b73d81d469f1914763a73bd7a9bcfd28824274315cc565c	exit=0 (zero); lines=2501; model=b; args=--pgenPrefix=in/p_big --AlleleOrder=ref-first --chrom=1 --markers_per_chunk=1000 --max_MAC_for_ER=10
+call	pgen_q_big_noloco_chunk1000	ee53273cc6227af1b160bd63672540f39cd9445723d5ae1fd0de3ad19268f9d0	exit=0 (zero); lines=2501; model=q; args=--pgenPrefix=in/p_big --AlleleOrder=ref-first --LOCO=FALSE --markers_per_chunk=1000
+call	pgen_q_sample_missing	ABSENT	exit=1 (nonzero); lines=0; model=q; args=--pgenPrefix=in/p_drop --AlleleOrder=ref-first --chrom=1
+call	pgen_q_hard_maxmiss	c69eed7af2fb494f0575a96ad54f22b6483d56050af03195c4557b907a067f28	exit=0 (zero); lines=31; model=q; args=--pgenPrefix=in/p_hard --AlleleOrder=ref-first --chrom=2 --maxMissing=0.009
+call	pgen_q_c3_minmaf	3e542ee8c321ab64f883c8b821745c077079d3907ad580d164dc394b6a14252d	exit=0 (zero); lines=97; model=q; args=--pgenPrefix=in/p1 --AlleleOrder=ref-first --chrom=3 --minMAF=0.01
+call	bgen_q_c1	a78649ae4d258595e4411522faf5ccc3bf632169e969c37cd5886c1a4301e33e	exit=0 (zero); lines=251; model=q; args=--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --AlleleOrder=ref-first --chrom=1
+call	bgen_b_c2_more	def19d59b34c84a9877b733287fb7c07847a410fff3d320cf9dd77bda4895108	exit=0 (zero); lines=151; model=b; args=--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --AlleleOrder=ref-first --chrom=2 --is_output_moreDetails=TRUE
+call	bgen_q_zstd_c3	0c40ec4d858e439253d5b8f8645d60b807bd9e860330b8787b17a1ab8e0d25bd	exit=0 (zero); lines=101; model=q; args=--bgenFile=in/b_zstd.bgen --bgenFileIndex=in/b_zstd.bgen.bgi --AlleleOrder=ref-first --chrom=3
+call	bgen_q_allele_order_default	ABSENT	exit=1 (nonzero); lines=0; model=q; args=--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --chrom=1
+call	bgen_q_noloco_all	bb5a39d183d19a66ea033fae3296d9df0c538a86c08e670fa63e5a2c7be05655	exit=0 (zero); lines=501; model=q; args=--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --AlleleOrder=ref-first --LOCO=FALSE
+call	bgen_q_unsorted_noloco	fe578f116be193ead7514d8f3c4f76d0f5033aa2fb3b7f1b31637b7d2ea2e39c	exit=0 (zero); lines=41; model=q; args=--bgenFile=in/b_uns.bgen --bgenFileIndex=in/b_uns.bgen.bgi --AlleleOrder=ref-first --LOCO=FALSE
+call	bgen_q_unsorted_c2	f2565d0b2e59473bbb8ebda363e7d40c75dd711917aa9dfb7c6591904d342736	exit=0 (zero); lines=27; model=q; args=--bgenFile=in/b_uns.bgen --bgenFileIndex=in/b_uns.bgen.bgi --AlleleOrder=ref-first --chrom=2
+call	bgen_q_noids_samplefile	a78649ae4d258595e4411522faf5ccc3bf632169e969c37cd5886c1a4301e33e	exit=0 (zero); lines=251; model=q; args=--bgenFile=in/b_noids.bgen --bgenFileIndex=in/b_noids.bgen.bgi --AlleleOrder=ref-first --sampleFile=in/s1col.txt --chrom=1
+call	bgen_q_noids_no_samplefile	ABSENT	exit=1 (nonzero); lines=0; model=q; args=--bgenFile=in/b_noids.bgen --bgenFileIndex=in/b_noids.bgen.bgi --AlleleOrder=ref-first --chrom=1
+call	bgen_q_samplefile_4col	a78649ae4d258595e4411522faf5ccc3bf632169e969c37cd5886c1a4301e33e	exit=0 (zero); lines=251; model=q; args=--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --AlleleOrder=ref-first --sampleFile=in/s4col.sample --chrom=1
+call	bgen_q_samplefile_4col_id2	ABSENT	exit=1 (nonzero); lines=0; model=q; args=--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --AlleleOrder=ref-first --sampleFile=in/s4col_wrong.sample --chrom=1
+call	bgen_q_samplefile_2col	ABSENT	exit=1 (nonzero); lines=0; model=q; args=--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --AlleleOrder=ref-first --sampleFile=in/s2col.txt --chrom=1
+call	bgen_q_samplefile_short	ABSENT	exit=1 (nonzero); lines=0; model=q; args=--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --AlleleOrder=ref-first --sampleFile=in/s1col_short.txt --chrom=1
+call	bgen_q_chr01_chrom1	df8cd5ff8a660e1c24fc76611ba255a38cb46c4d693607b84064f337d69d0799	exit=1 (nonzero); lines=1; model=q; args=--bgenFile=in/b_chr01.bgen --bgenFileIndex=in/b_chr01.bgen.bgi --AlleleOrder=ref-first --chrom=1
+call	bgen_q_chr01_chrom01	7891df2b180c1a663010f139e6410460b5928d20ffa2b014030390f33d646587	exit=0 (zero); lines=251; model=q; args=--bgenFile=in/b_chr01.bgen --bgenFileIndex=in/b_chr01.bgen.bgi --AlleleOrder=ref-first --chrom=01
+call	bgen_q_ids_loco	96ad9f9c81439170e1f1d52c30d5534229a5531d7400968043bad284140b6f0a	exit=0 (zero); lines=13; model=q; args=--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --AlleleOrder=ref-first --chrom=1 --idstoIncludeFile=in/ids_bgen.txt
+call	bgen_q_big_ids_loco_chunk1000	1874af6f5cb7ab9d26a0dd4978fddd4b2e2ab877e84967843e108428431a4f53	exit=0 (zero); lines=2401; model=q; args=--bgenFile=in/b_big.bgen --bgenFileIndex=in/b_big.bgen.bgi --AlleleOrder=ref-first --chrom=1 --idstoIncludeFile=in/ids_big.txt --markers_per_chunk=1000
+call	bgen_q_big_ids_noloco_chunk1000	06385b3d86231b6020cab8f4fe7ff0c7a236d85e5fccb911e4eb22e17b634126	exit=0 (zero); lines=1201; model=q; args=--bgenFile=in/b_big.bgen --bgenFileIndex=in/b_big.bgen.bgi --AlleleOrder=ref-first --LOCO=FALSE --idstoIncludeFile=in/ids_big.txt --markers_per_chunk=1000
+call	bgen_b_big_chunk1000	94d448c8b779c5243f486156f3c627a046d5898f0e26d6a091dcc8dacac11a30	exit=0 (zero); lines=2501; model=b; args=--bgenFile=in/b_big.bgen --bgenFileIndex=in/b_big.bgen.bgi --AlleleOrder=ref-first --chrom=1 --markers_per_chunk=1000
+call	bgen_q_big_ranges_noloco_chunk1000	df7e86ef1fa267e8224d42ff52f001776ecfcde4bbce1237398a252a412755af	exit=0 (zero); lines=1502; model=q; args=--bgenFile=in/b_big.bgen --bgenFileIndex=in/b_big.bgen.bgi --AlleleOrder=ref-first --LOCO=FALSE --rangestoIncludeFile=in/r_big.txt --markers_per_chunk=1000
+call	bgen_q_truncated_in_chrom	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	exit=139 (nonzero); lines=0; model=q; args=--bgenFile=in/b_trunc30.bgen --bgenFileIndex=in/b_trunc30.bgen.bgi --AlleleOrder=ref-first --chrom=1
+call	bgen_q_layout1_samplefile	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	exit=139 (nonzero); lines=0; model=q; args=--bgenFile=in/b_layout1.bgen --bgenFileIndex=in/b_layout1.bgen.bgi --AlleleOrder=ref-first --sampleFile=in/b_layout1.sample --chrom=1
+call	bgen_q_ids_noloco	22cd3dac0797b4f487819e8200d115ce02b6c87891dd6cba721d8335e61810fc	exit=0 (zero); lines=14; model=q; args=--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --AlleleOrder=ref-first --LOCO=FALSE --idstoIncludeFile=in/ids_bgen.txt
+call	bgen_q_ranges_loco	e6376c750378ff19400868b288c25702131b6c84f667de624412dc70b461513a	exit=0 (zero); lines=37; model=q; args=--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --AlleleOrder=ref-first --chrom=1 --rangestoIncludeFile=in/r_c1.txt
+call	bgen_q_ranges_two_lines_noloco	80bb029d3605976168522afe6eb94b000a785c79ef02fcc0f75d443a5af9161c	exit=0 (zero); lines=32; model=q; args=--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --AlleleOrder=ref-first --LOCO=FALSE --rangestoIncludeFile=in/r_multi.txt
+call	bgen_q_ranges_other_chrom	df8cd5ff8a660e1c24fc76611ba255a38cb46c4d693607b84064f337d69d0799	exit=1 (nonzero); lines=1; model=q; args=--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --AlleleOrder=ref-first --chrom=1 --rangestoIncludeFile=in/r_c2.txt
+call	bgen_q_imputed_info	2ffb7a72dbadf48bf637c21becb463ed94969755c06f4e2d2cbe9559f2ef00df	exit=0 (zero); lines=105; model=q; args=--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --AlleleOrder=ref-first --chrom=1 --is_imputed_data=TRUE --minInfo=0.7
+call	bgen_b_chunk9	ABSENT	exit=1 (nonzero); lines=0; model=b; args=--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --AlleleOrder=ref-first --chrom=1 --markers_per_chunk=9
+call	bgen_q_layout1	ABSENT	exit=1 (nonzero); lines=0; model=q; args=--bgenFile=in/b_layout1.bgen --bgenFileIndex=in/b_layout1.bgen.bgi --AlleleOrder=ref-first --chrom=1
+call	bgen_q_phased	df8cd5ff8a660e1c24fc76611ba255a38cb46c4d693607b84064f337d69d0799	exit=1 (nonzero); lines=1; model=q; args=--bgenFile=in/b_phased.bgen --bgenFileIndex=in/b_phased.bgen.bgi --AlleleOrder=ref-first --chrom=1
+call	bgen_q_bits16	df8cd5ff8a660e1c24fc76611ba255a38cb46c4d693607b84064f337d69d0799	exit=1 (nonzero); lines=1; model=q; args=--bgenFile=in/b_bits16.bgen --bgenFileIndex=in/b_bits16.bgen.bgi --AlleleOrder=ref-first --chrom=1
+call	bgen_q_multiallelic_at30	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	exit=139 (nonzero); lines=0; model=q; args=--bgenFile=in/b_multi.bgen --bgenFileIndex=in/b_multi.bgen.bgi --AlleleOrder=ref-first --chrom=1
+call	bgen_q_multiallelic_at1500_chunk1000	23b326fd7a6d13ae5994c2e4c01f124a4cc5782ecf97979ca0bb1ffe12db113d	exit=134 (nonzero); lines=969; model=q; args=--bgenFile=in/b_multibig.bgen --bgenFileIndex=in/b_multibig.bgen.bgi --AlleleOrder=ref-first --chrom=1 --markers_per_chunk=1000
+call	bgen_q_ploidy1	df8cd5ff8a660e1c24fc76611ba255a38cb46c4d693607b84064f337d69d0799	exit=1 (nonzero); lines=1; model=q; args=--bgenFile=in/b_ploidy.bgen --bgenFileIndex=in/b_ploidy.bgen.bgi --AlleleOrder=ref-first --chrom=1
+call	bgen_q_uncompressed	ABSENT	exit=1 (nonzero); lines=0; model=q; args=--bgenFile=in/b_nocomp.bgen --bgenFileIndex=in/b_nocomp.bgen.bgi --AlleleOrder=ref-first --chrom=1
+call	bgen_q_truncated	a78649ae4d258595e4411522faf5ccc3bf632169e969c37cd5886c1a4301e33e	exit=0 (zero); lines=251; model=q; args=--bgenFile=in/b_trunc.bgen --bgenFileIndex=in/b_trunc.bgen.bgi --AlleleOrder=ref-first --chrom=1
+call	bgen_q_sample_missing	ABSENT	exit=1 (nonzero); lines=0; model=q; args=--bgenFile=in/b_drop.bgen --bgenFileIndex=in/b_drop.bgen.bgi --AlleleOrder=ref-first --chrom=1
+call	bgen_b_zerod_mean	9164978564acc480cba4eb8f592752d3c26083d1231a384ff96800124637166e	exit=0 (zero); lines=251; model=b; args=--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --AlleleOrder=ref-first --chrom=1 --dosage_zerod_cutoff=0.35 --dosage_zerod_MAC_cutoff=15 --impute_method=mean
+call	rnd01_vcf_q	806f7a2f853acb79aebc340d663cf2c6800adfee99012c15b15e36c64947c966	exit=0 (zero); lines=32; model=q; args=--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --chrom=3 --vcfField=DS --dosage_zerod_MAC_cutoff=40 --impute_method=mean --markers_per_chunk=2000 --maxMissing=0.5 --minMAF=0.05
+call	rnd02_vcf_q	a85e2bcb06829bb128168e50f41eea1ff84e95d28a72c7a0e946e0bc4b1fec18	exit=0 (zero); lines=136; model=q; args=--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --chrom=1 --vcfField=GT --minMAC=10
+call	rnd03_vcf_b	d3e04e5e62df390b79d8604db97dea59d7a3ae1dc7d8104d528a77568e9c3e7f	exit=0 (zero); lines=31; model=b; args=--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --chrom=3 --vcfField=GT --LOCO=FALSE --is_imputed_data=TRUE --maxMissing=0.5 --max_MAC_for_ER=0 --minMAF=0.05
+call	rnd04_vcf_b	50bd538fce565e650783c264de4bf3070b5f0e24cfeff87f2c7c06980f213019	exit=0 (zero); lines=71; model=b; args=--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --chrom=3 --vcfField=GT --maxMissing=0.5
+call	rnd05_sav_q	662db0e43c93ec30d2f1146a3fc995a7644fd52316e24adc9834c6dbdb7899de	exit=0 (zero); lines=128; model=q; args=--savFile=in/s1.sav --savFileIndex=in/s1.sav.s1r --chrom=1 --vcfField=DS --LOCO=FALSE --SPAcutoff=3 --is_output_moreDetails=TRUE --maxMissing=0.01 --max_MAC_for_ER=8
+call	rnd06_sav_q	cad8b5c2b1a229bb66945373eca9a2f8cf6b92249f588a429a4fa9ace47c7d5a	exit=0 (zero); lines=251; model=q; args=--savFile=in/s1.sav --savFileIndex=in/s1.sav.s1r --chrom=1 --vcfField=DS --is_imputed_data=TRUE
+call	rnd07_sav_b	248fed827ce4742fcd11eb3e97ef0d491132f15fbdd544819991702438604ff1	exit=0 (zero); lines=162; model=b; args=--savFile=in/s1.sav --savFileIndex=in/s1.sav.s1r --chrom=1 --vcfField=GT --dosage_zerod_cutoff=0
+call	rnd08_sav_b	001c075785fc24339a3125b9fe3850c2375b3bddebcd4c52d8c087f93b30c81a	exit=0 (zero); lines=70; model=b; args=--savFile=in/s1.sav --savFileIndex=in/s1.sav.s1r --chrom=1 --vcfField=GT --impute_method=mean --is_output_moreDetails=TRUE --markers_per_chunk=1000 --maxMissing=0.01 --minMAF=0.005
+call	rnd09_pgen_q	5a3a71f2966bfb9adea3fdd74c4e47b9a43a6aae1c471968d139ca88a46f2d1d	exit=0 (zero); lines=151; model=q; args=--pgenPrefix=in/p1 --AlleleOrder=ref-first --chrom=2 --SPAcutoff=3 --dosage_zerod_MAC_cutoff=40 --impute_method=mean
+call	rnd10_pgen_q	4095cad18d23020ebf624c23dcc34e00f8a5caabff72c4635fbab63fcc0979b5	exit=0 (zero); lines=101; model=q; args=--pgenPrefix=in/p1 --AlleleOrder=ref-first --chrom=3 --LOCO=FALSE --markers_per_chunk=2000 --minMAC=10
+call	rnd11_pgen_b	aa1ef3dfa19d0d40500437d73b6d13cc719517baaeab4a3ce1f3095cbf264ea0	exit=0 (zero); lines=52; model=b; args=--pgenPrefix=in/p1 --AlleleOrder=ref-first --chrom=3 --LOCO=FALSE --is_output_moreDetails=TRUE --maxMissing=0.01 --minInfo=0.8 --minMAC=3
+call	rnd12_pgen_b	ca5422566b357217d71ac1d37cc44af0d10eef8df40d7bc04e3e4fecddd472de	exit=0 (zero); lines=162; model=b; args=--pgenPrefix=in/p_hard --AlleleOrder=ref-first --chrom=1 --SPAcutoff=1 --impute_method=mean --is_output_moreDetails=TRUE
+call	rnd13_bgen_q	6c9c41201a1d12ae432dd8df53d5543ee639d596bf88cd19159bbf42036db211	exit=0 (zero); lines=151; model=q; args=--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --AlleleOrder=ref-first --chrom=2 --is_imputed_data=TRUE
+call	rnd14_bgen_q	c1e2348a8eea3f2250d7b3eb13fd81d873232fd39f490e283a76bd299510a1e4	exit=0 (zero); lines=101; model=q; args=--bgenFile=in/b_zstd.bgen --bgenFileIndex=in/b_zstd.bgen.bgi --AlleleOrder=ref-first --chrom=3 --SPAcutoff=3 --impute_method=mean --markers_per_chunk=2000 --minInfo=0.8 --minMAC=10
+call	rnd15_bgen_b	f9d97aca7abe57494cf7fdee222b1b287685fdbd4238758c171fdc9d648b587a	exit=0 (zero); lines=101; model=b; args=--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --AlleleOrder=ref-first --chrom=3 --SPAcutoff=3 --dosage_zerod_MAC_cutoff=3 --is_imputed_data=TRUE --max_MAC_for_ER=8 --minMAC=3
+call	rnd16_bgen_b	5c47374dc2f8bf60faf23e40806c730f42d57fe5630d408424c4de20c5f6018c	exit=0 (zero); lines=251; model=b; args=--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --AlleleOrder=ref-first --chrom=1 --SPAcutoff=3 --is_imputed_data=TRUE --markers_per_chunk=2000

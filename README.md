@@ -95,8 +95,8 @@ stops and the behaviour that surprises ([docs/SAIGE_NOTES.md](docs/SAIGE_NOTES.m
 10). Compared with SAIGE 1.5.3 on its example files and on PLINK 2 filesets made from them:
 47 result files with the same bytes, and 10 cases where SAIGE stops and saige_fast stops
 too; 11 more cases are in the bundled key ([docs/VALIDATION.md](docs/VALIDATION.md),
-section 7). BGEN and PLINK 2 files are decoded on the threads; a VCF or SAV file is parsed
-by one thread and only the tests run on the others, so it gains less from threads. Not
+section 7). The threads also share the reading: BGEN markers are decompressed and decoded
+on them, and the sample columns of a VCF are parsed on them. Not
 read: BCF, and VCF files that are not compressed with bgzip.
 
 ## Install
@@ -263,6 +263,15 @@ reproduced: missing genotypes are filled with the most likely genotype; a marker
 the frequency limit counts for the values but is never drawn; the file of sample IDs is
 written even when the run stops.
 
+The genotype formats of step 2 were also reviewed by a second model on a held-out set of its
+own, 128 calls on simulated data, fixed before the port was run on it: in the first run 119
+of 128 calls gave SAIGE's result bytes and exit status. Of the 9 others none was a wrong
+number on a valid file: two files that were cut short, a VCF record without an alternative
+allele and an option value outside SAIGE's range (all four fixed), a run that stops in the
+middle of a BGEN file and leaves more lines than SAIGE, and four damaged or unusual BGEN
+files on which SAIGE itself crashes
+([docs/VALIDATION.md](docs/VALIDATION.md#held-out-review)).
+
 </details>
 
 <details>
@@ -354,8 +363,10 @@ saige_fast on SAIGE's own model gave SAIGE's result file byte for byte. Details:
   not compressed; a VCF index named `<file>.csi`. Parts of the formats that no file of the
   answer key holds follow the code of SAIGE's readers and were not checked against a run of
   SAIGE: the fixed-width dosage modes, a separate `.pgi` index and the all-zero record type
-  of PLINK 2; phased genotypes and haploid calls of VCF; the sparse and PBWT-sorted vectors
-  of SAV.
+  of PLINK 2; the sparse and PBWT-sorted vectors of SAV.
+* A VCF or SAV file that lost its end is read up to the cut without an error, as SAIGE
+  reads it. When a run stops at a marker in the middle of a file, the exit status is
+  non-zero as in SAIGE, but the partial result file can hold more lines than SAIGE's.
 * Steps 1 and 2 give SAIGE's result on one thread on a processor with AVX2 and without
   AVX-512, with the sample IDs ordered as R orders them in SAIGE's image; SAIGE itself gives
   slightly different numbers with several threads.

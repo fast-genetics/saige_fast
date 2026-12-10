@@ -311,6 +311,14 @@ the key reaches it. None of it is reported upstream.
   error of R (`argument "filetype" is missing, with no default`); saige_fast stops there too
   and says what is missing.
 * **`--dosage_zerod_cutoff` and `--dosage_zerod_MAC_cutoff`** are honoured.
+* **On some BGEN files SAIGE does not stop but crashes.** In the held-out review
+  (VALIDATION.md, section 7) SAIGE 1.5.3 ended with a segmentation fault (status 139) and an
+  empty result file on a BGEN file that was cut short, on one with a variant of more than
+  two alleles among its first markers, and on a file of layout 1 given with a sample file;
+  with a variant of more than two alleles further into the file it aborted (status 134)
+  after 968 results and a line that was cut. A crash is not reproduced: saige_fast stops on
+  these files with a message and a non-zero exit status, and its result file (the header,
+  the lines before the marker, or no file) is not SAIGE's there.
 
 ### 10.2 PLINK 2 (`--pgenPrefix`)
 
@@ -372,14 +380,30 @@ the key reaches it. None of it is reported upstream.
 * **SAV** files of format versions 1 and 2 are both read.
 * **Refused here with a message of saige_fast's own:** BCF files, VCF files that are not
   compressed with bgzip.
-* **Not reached by any case** (read from the code only): phased `GT`, haploid calls, a
-  `.tbi` index, the sparse and PBWT-sorted vectors of SAV.
+* **Not reached by any case of the key** (read from the code only): a `.tbi` index, the
+  sparse and PBWT-sorted vectors of SAV. Phased `GT` and haploid calls are reached by the
+  held-out set (VALIDATION.md, section 7) and give SAIGE's file.
 
 ### 10.4 The threads
 
 The result does not depend on the threads, but what they can do depends on the format.
-BGEN: the worker threads decompress and decode the markers. PLINK 2: a record can refer to
-the one before it, so the records are decoded in order and the rest is done in the workers.
-VCF and SAV: the file is parsed in order by one thread, because a record savvy cannot parse
-ends the stream; the tests run in the workers, so these two formats gain little from
-threads.
+BGEN: the worker threads decompress and decode the markers. PLINK 2: TODO-PGEN-THREADS.
+VCF: one thread cuts the file into records, in order, because a record savvy cannot parse
+ends the stream; the columns of the samples are parsed in the workers, and the BGZF blocks
+are inflated ahead in parallel. SAV: the zstd frames are decoded in order, and the vectors
+of a record are expanded in the workers. A batch of VCF or SAV records holds at most 256 MB.
+
+### 10.5 The option ranges, and how the result file is written
+
+* **SAIGE checks the ranges of its numeric options before it reads anything**
+  (`checkArgsListNumeric`): `max_missing` 0 to 1, `min_MAC` at least 0.5, `min_MAF` 0 to
+  0.5, `min_Info` 0 to 1, `SPAcutoff` at least 0.5, `dosage_zerod_cutoff` 0 to 0.5,
+  `dosage_zerod_MAC_cutoff` from `dosage_zerod_cutoff` to 100, `max_MAC_use_ER` at least 0.
+  So `--minMAC=0` stops. saige_fast makes the same checks, for every genotype format, a
+  PLINK 1 fileset included.
+* **SAIGE writes the result file a chunk of markers at a time** (`--markers_per_chunk`),
+  saige_fast line by line. A run that ends well gives the same file. When a run stops at a
+  marker, SAIGE's file holds the chunks that were finished (the header only when the marker
+  is in the first chunk), and the file of saige_fast can hold the lines of the markers
+  before the stop as well. Both end with a non-zero exit status; the partial file is not
+  claimed to be SAIGE's.

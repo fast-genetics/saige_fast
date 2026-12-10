@@ -198,10 +198,27 @@ What to know about each (SAIGE's behaviour, reproduced; the long list is
   used; a VCF record without one (ALT `.`) is tested like any other and has `.` as
   `Allele2`. A file that was cut short is read as far as SAIGE reads it, without an error:
   the records before the cut. SAV files of format versions 1 and 2 are read.
-* **Threads:** for BGEN the threads decompress and decode the markers; for PLINK 2 the
-  records are decoded in order by one thread and the rest is done on the others; a VCF or
-  SAV file is parsed in order by one thread and only the tests run on the others, so these
-  two gain little from threads.
+* **Threads:** the result is the same with any number. BGEN: the threads decompress and
+  decode the markers. PLINK 2: TODO-PGEN-THREADS. VCF: one thread cuts the file into
+  records, the columns of the samples are parsed on the worker threads, and the BGZF blocks
+  are inflated ahead in parallel. SAV: the zstd frames are decoded in order, and the vectors
+  of a record are expanded in the workers. A batch of VCF or SAV records holds at most
+  256 MB.
+* **Damaged files.** A VCF or SAV file that lost its end is not an error for SAIGE, and not
+  here: the records before the cut are tested and the exit status is 0, so check the number
+  of lines of the result. A BGEN file that is cut short, has a variant of more than two
+  alleles, or is of layout 1 stops saige_fast with a message and a non-zero exit status; on
+  such files SAIGE itself crashed in the held-out review (a segmentation fault or an abort).
+* **A run that stops at a marker** (a BGEN marker with a haploid sample, for instance) ends
+  with a non-zero exit status in both programs, but the result file is not SAIGE's then:
+  SAIGE writes a chunk of markers at a time, saige_fast line by line, so the file here can
+  hold the lines of the markers before the stop where SAIGE's holds the header only.
+
+Stops as in SAIGE, before anything is read, for every genotype format: an option value
+outside SAIGE's range (`--maxMissing` 0 to 1, `--minMAC` at least 0.5, `--minMAF` 0 to 0.5,
+`--minInfo` 0 to 1, `--SPAcutoff` at least 0.5, `--dosage_zerod_cutoff` 0 to 0.5,
+`--dosage_zerod_MAC_cutoff` from `--dosage_zerod_cutoff` to 100, `--max_MAC_for_ER` at
+least 0), `--markers_per_chunk` below 1000.
 
 Refused with a message: BCF files, VCF files that are not compressed with bgzip, `--vcfFilters`, `--groupFile` (set-based tests), a
 sparse matrix, `--condition`, `--is_Firth_beta=TRUE`, `--is_fastTest=TRUE`,
@@ -351,6 +368,8 @@ Steps 1 and 2:
 | `src/step2/sav.rs` | SAV: the zstd frames, the S1R index, the records of format versions 1 and 2 (sparse vectors, the positional Burrows-Wheeler transform undone) |
 | `tests/step12.rs`, `tests/key/step12/` | the bundled answer key of both steps (SAIGE 1.5.3 on 240 simulated people); `fmt/` the same fileset in the other formats, `s2f/` SAIGE's results on them |
 | `validation/step2/cases_formats.txt`, `cases_small_formats.txt` | the step 2 cases on the other formats (SAIGE's example files; the bundled key) |
+| `validation/step2/cases_small_cut.txt`, `make_small_cut.py` | the cases on VCF and SAV files that were cut short and on a record with ALT `.`, and what makes their files |
+| `validation/heldout/2026-12-10/` | the held-out set of the review of the genotype formats (128 calls on simulated data, with its manifest; `docs/VALIDATION.md`, "Held-out review"); not to be changed |
 | `validation/step2/make_pgen_inputs.sh`, `make_pgen_more.R`, `pgen_add_allele_counts.R`, `pgen_contents.sh` | the PLINK 2 filesets of the cases, and which record types they hold |
 | `validation/step2/make_small_formats.sh`, `make_small_sav.sh`, `add_dosage.py` | the files of `tests/key/step12/fmt` |
 | `validation/bench_formats.sh`, `validation/synthetic/make_formats.sh` | the benchmark of step 2 on the formats; a simulated cohort in the formats |
