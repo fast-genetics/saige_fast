@@ -5,12 +5,19 @@
 //! and what `PgrGet1D()` + `Dosage16ToDoubles()` of pgenlib (plink-ng 2.0.0-a.6.16) do for
 //! one variant, allele 1 and all samples of the file.
 //!
-//! A genotype is decoded into one byte per sample of the file (0, 1, 2 copies of the
-//! alternative allele, 3 missing), a dosage into the double `value * 2^-14`.
-use super::source::{Job, Source};
+//! The genotypes of a variant are two bits per sample of the file, as pgenlib holds them (0, 1,
+//! 2 copies of the alternative allele, 3 missing); a dosage is the double `value * 2^-14`.
+//!
+//! One thread reads the records in SAIGE's order and keeps what pgenlib keeps between two
+//! variants: where the file stands and which variant its one-variant cache holds. The bytes of
+//! a record are decoded by the threads of the tests. A record that refers to an earlier
+//! variant is handed over with that variant, which is decoded once, by whoever needs it first.
+use super::source::{spare_values, Job, Source};
 use super::{marker_order, BimLine, Opts, Variant};
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::io::{BufReader, Read, Seek, SeekFrom};
+use std::sync::{Arc, OnceLock};
 
 // pgenlib's error codes, as SAIGE prints them ("PgrGet1D() error 6")
 const READ_FAIL: u32 = 4;
@@ -25,20 +32,40 @@ const MAX_BYTES_PER_VARIANT: u64 = 0xfffd_ffc0;
 /// entries of an exception list between two full sample numbers
 const GROUP: usize = 64;
 
-/// The four genotypes of a byte of a 2-bit track.
-static NYPS: [[u8; 4]; 256] = {
-    let mut t = [[0u8; 4]; 256];
+/// The eight samples of a byte of a 1-bit track, each on the lower of its two bits.
+static SPREAD: [u16; 256] = {
+    let mut t = [0u16; 256];
     let mut b = 0;
     while b < 256 {
         let mut k = 0;
-        while k < 4 {
-            t[b][k] = ((b >> (2 * k)) & 3) as u8;
+        while k < 8 {
+            t[b] |= (((b >> k) & 1) as u16) << (2 * k);
             k += 1;
         }
         b += 1;
     }
     t
 };
+
+/// `PgrPlink1ToPlink2InplaceUnsafe`: the four genotypes of a byte of a PLINK 1 file as PLINK 2 codes them.
+static FROM_PLINK1: [u8; 256] = {
+    const T: [u8; 4] = [2, 3, 1, 0];
+    let mut t = [0u8; 256];
+    let mut b = 0;
+    while b < 256 {
+        let mut k = 0;
+        while k < 4 {
+            t[b] |= T[(b >> (2 * k)) & 3] << (2 * k);
+            k += 1;
+        }
+        b += 1;
+    }
+    t
+};
+
+/// The genotype of a sample in a 2-bit track.
+#[inline(always)]
+fn code(geno: &[u8], s: usize) -> usize { ((geno[s >> 2] >> ((s & 3) * 2)) & 3) as usize }
 
 /// A line of the variant file as `PgenClass::readPvarFile` keeps it.
 struct Row { chr: String, id: String, pos: i64, a_ref: String, a_alt: String }
@@ -74,18 +101,11 @@ struct Pgen {
     const_vrtype: u32,
     const_width: u64,
     const_offset: u64,
-    /// the record read last
-    buf: Vec<u8>,
-    /// pgenlib's `fp_vidx`, `ldbase_vidx`, `ldbase_stypes != 0` and the cached genotypes of that variant
+    /// pgenlib's `fp_vidx`, `ldbase_vidx`, `ldbase_stypes != 0` and the variant whose genotypes its cache holds
     fp_vidx: u32,
     ldbase_vidx: u32,
     ld_valid: bool,
-    ldbase: Vec<u8>,
-    /// the genotypes of the variant read last, one byte per sample of the file
-    codes: Vec<u8>,
-    /// the values of a variant with dosages, per sample of the file
-    fbuf: Vec<f64>,
-    ids: Vec<u32>,
+    cache: Option<Arc<Base>>,
     stats: Stats,
 }
 
@@ -153,11 +173,16 @@ fn list_ids(rec: &[u8], p: &mut usize, n: usize, len: usize, group_info: usize, 
     Ok(())
 }
 
-/// `ParseAndApplyDifflist`: the samples whose genotype differs, and their genotypes.
-fn apply_difflist(rec: &[u8], p: &mut usize, codes: &mut [u8]) -> Result<(), u32> {
-    let n = codes.len();
+/// `ParseAndApplyDifflist`: the samples whose genotype differs, and their genotypes, into
+/// the 2-bit genotypes of the `n` samples.
+fn apply_difflist(rec: &[u8], p: &mut usize, n: usize, geno: &mut [u8]) -> Result<(), u32> {
     let (len, group_info, raregeno) = list_header(rec, p, n, true)?;
-    list_ids(rec, p, n, len, group_info, |i, id| { codes[id] = (rec[raregeno + i / 4] >> (2 * (i % 4))) & 3; })
+    list_ids(rec, p, n, len, group_info, |i, id| {
+        let c = (rec[raregeno + i / 4] >> (2 * (i % 4))) & 3;
+        let shift = (id & 3) * 2;
+        let b = &mut geno[id >> 2];
+        *b = (*b & !(3 << shift)) | (c << shift);
+    })
 }
 
 /// `ParseAndSaveDeltalist`: a list of samples without genotypes.
@@ -167,46 +192,101 @@ fn deltalist(rec: &[u8], p: &mut usize, n: usize, ids: &mut Vec<u32>) -> Result<
     list_ids(rec, p, n, len, group_info, |_, id| ids.push(id as u32))
 }
 
-/// `Parse1or2bitGenoarrUnsafe`: the plain 2-bit track, or one bit per sample between two
-/// genotypes followed by a list of exceptions.
-fn parse_1or2bit(vrtype: u32, rec: &[u8], p: &mut usize, codes: &mut [u8]) -> Result<(), u32> {
-    let n = codes.len();
-    if vrtype & 3 != 0 {
-        let start = *p;
-        advance(rec, p, (n + 15) / 8)?;
-        let common2 = rec[start];
-        let lo = common2 / 4;
-        let hi = lo.wrapping_add(common2 & 3);
-        let bits = &rec[start + 1..];
-        for (k, chunk) in codes.chunks_mut(8).enumerate() {
-            let b = bits[k];
-            for (j, c) in chunk.iter_mut().enumerate() { *c = (if (b >> j) & 1 != 0 { hi } else { lo }) & 3; }
+/// `ParseNonLdGenovecSubsetUnsafe` without a subset of the samples: the main track of a record
+/// that does not refer to another variant, as 2-bit genotypes, and where the track ends. The
+/// plain 2-bit track is returned as it stands in the record; the others are written to `out`:
+/// one bit per sample between two genotypes followed by a list of exceptions, or one genotype
+/// for everyone followed by a list of exceptions. `vrtype` is the main type, or that of PLINK 1.
+fn parse_nonld<'a>(vrtype: u32, rec: &'a [u8], n: usize, out: &'a mut Vec<u8>) -> Result<(&'a [u8], usize), u32> {
+    let nb = n.div_ceil(4);
+    let mut p = 0;
+    out.clear();
+    if vrtype & 4 != 0 {
+        let low2 = (vrtype & 3) as u8;
+        if low2 == 1 {
+            out.resize(nb, 0);
+            return Ok((&out[..], 0));
         }
-        return apply_difflist(rec, p, codes);
+        out.resize(nb, low2 * 0x55);
+        apply_difflist(rec, &mut p, n, out)?;
+        return Ok((&out[..], p));
     }
-    let start = *p;
-    advance(rec, p, n.div_ceil(4))?;
-    let bytes = &rec[start..];
-    for (k, chunk) in codes.chunks_mut(4).enumerate() {
-        let t = &NYPS[bytes[k] as usize];
-        chunk.copy_from_slice(&t[..chunk.len()]);
+    if vrtype & 3 != 0 {
+        // Parse1or2bitGenoarrUnsafe, one bit per sample
+        advance(rec, &mut p, (n + 15) / 8)?;
+        let common2 = rec[0];
+        let lo = (common2 / 4) & 3;
+        let hi = (common2 / 4).wrapping_add(common2 & 3) & 3;
+        let (low, diff) = (lo as u16 * 0x5555, (lo ^ hi) as u16);
+        out.reserve(nb + 1);
+        for &b in &rec[1..1 + n.div_ceil(8)] { out.extend_from_slice(&(low ^ (SPREAD[b as usize] * diff)).to_le_bytes()); }
+        out.truncate(nb);
+        apply_difflist(rec, &mut p, n, out)?;
+        return Ok((&out[..], p));
     }
-    Ok(())
-}
-
-/// `ParseNonLdGenovecSubsetUnsafe` without a subset of the samples.
-fn parse_nonld(vrtype: u32, rec: &[u8], p: &mut usize, codes: &mut [u8]) -> Result<(), u32> {
-    if vrtype & 4 == 0 { return parse_1or2bit(vrtype, rec, p, codes); }
-    let low2 = (vrtype & 3) as u8;
-    if low2 == 1 {
-        codes.fill(0);
-        return Ok(());
+    advance(rec, &mut p, nb)?;
+    if vrtype == VRTYPE_PLINK1 {
+        out.extend(rec[..nb].iter().map(|&b| FROM_PLINK1[b as usize]));
+        return Ok((&out[..], p));
     }
-    codes.fill(low2);
-    apply_difflist(rec, p, codes)
+    Ok((&rec[..nb], p))
 }
 
 fn popcount(bytes: &[u8]) -> usize { bytes.iter().map(|b| b.count_ones() as usize).sum() }
+
+/// The samples with one copy of the alternative allele among the `n` of a 2-bit track.
+fn het_count(geno: &[u8], n: usize) -> usize {
+    let hets = |b: u8| (b & !(b >> 1) & 0x55).count_ones() as usize;
+    let full = n / 4;
+    let mut ct: usize = geno[..full].iter().map(|&b| hets(b)).sum();
+    if n % 4 != 0 { ct += hets(geno[full] & ((1u8 << (2 * (n % 4))) - 1)); }
+    ct
+}
+
+/// A variant that later records may refer to: its record, and its genotypes once somebody
+/// has needed them (pgenlib's cache of one variant holds the genotypes themselves).
+struct Base {
+    rec: Vec<u8>,
+    vrtype: u32,
+    /// loaded by `LdLoadAndCopyRawGenovec` for a record with a list of exceptions: pgenlib
+    /// then reads a list also where the record type says that there is none (type 5)
+    raw_ld: bool,
+    n: usize,
+    geno: OnceLock<Result<(Vec<u8>, usize), u32>>,
+}
+
+impl Base {
+    fn new(rec: Vec<u8>, vrtype: u32, raw_ld: bool, n: usize) -> Arc<Base> { Arc::new(Base { rec, vrtype, raw_ld, n, geno: OnceLock::new() }) }
+
+    /// The 2-bit genotypes and where the main track of the record ends.
+    fn geno(&self) -> Result<(&[u8], usize), u32> {
+        let nb = self.n.div_ceil(4);
+        if !self.raw_ld && self.vrtype & 7 == 0 {
+            if self.rec.len() < nb { return Err(MALFORMED); }
+            return Ok((&self.rec[..nb], nb));
+        }
+        let decoded = self.geno.get_or_init(|| {
+            let mut v: Vec<u8> = Vec::new();
+            let mut p = 0;
+            if self.raw_ld {
+                v.resize(nb, (self.vrtype & 3) as u8 * 0x55);
+                apply_difflist(&self.rec, &mut p, self.n, &mut v)?;
+            } else {
+                p = parse_nonld(self.vrtype & 7, &self.rec, self.n, &mut v)?.1;
+            }
+            Ok((v, p))
+        });
+        match decoded {
+            Ok((v, p)) => Ok((v, *p)),
+            Err(code) => Err(*code),
+        }
+    }
+}
+
+/// A record as it is handed to a thread: its type, where its bytes are in the block of the
+/// records read together (not for a record kept as a `Base`), and the variant it refers to
+/// or, for a record that does not refer to another, the record itself when a later one may refer to it.
+struct Plan { vrtype: u32, at: (usize, usize), base: Option<Arc<Base>> }
 
 impl Pgen {
     /// `PgenClass::loadPgen`: the header, with pgenlib's and SAIGE's refusals.
@@ -223,8 +303,7 @@ impl Pgen {
         let mode = magic[2] as u32;
         let mut g = Pgen {
             r, fsize, at: 3, n: n0 as usize, m: 0, vrtypes: Vec::new(), fpos: Vec::new(), const_vrtype: 0, const_width: 0, const_offset: 0,
-            buf: Vec::new(), fp_vidx: 0, ldbase_vidx: u32::MAX, ld_valid: false, ldbase: Vec::new(), codes: Vec::new(),
-            fbuf: Vec::new(), ids: Vec::new(), stats: Stats::default(),
+            fp_vidx: 0, ldbase_vidx: u32::MAX, ld_valid: false, cache: None, stats: Stats::default(),
         };
         if mode < 2 {
             if mode == 0 {
@@ -239,7 +318,6 @@ impl Pgen {
             g.const_offset = 3;
             g.const_vrtype = VRTYPE_PLINK1;
             g.const_width = width;
-            g.finish();
             return Ok(g);
         }
         // the header: in the file itself, or in an index file beside it
@@ -300,7 +378,6 @@ impl Pgen {
             if expected != fsize { return Err(format!("Unexpected .pgen file size (expected {expected} bytes).\n")); }
             g.const_width = width;
             g.at = 12;
-            g.finish();
             return Ok(g);
         }
         if mode >= 0x12 && !is_pgi { return Err(unsupported_mode); }
@@ -419,21 +496,15 @@ impl Pgen {
         g.at = if is_pgi { 3 } else { consumed };
         g.vrtypes = vrtypes;
         g.fpos = fpos;
-        g.finish();
         Ok(g)
-    }
-
-    fn finish(&mut self) {
-        self.codes = vec![0; self.n];
-        self.ldbase = vec![0; self.n];
     }
 
     /// `GetPgfiVrtype`
     #[inline]
     fn vrtype(&self, vidx: u32) -> u32 { if self.vrtypes.is_empty() { self.const_vrtype } else { self.vrtypes[vidx as usize] as u32 } }
 
-    /// `InitReadPtrs`: the record of a variant into `buf`.
-    fn read_rec(&mut self, vidx: u32) -> Result<(), u32> {
+    /// `InitReadPtrs`: the record of a variant, appended to `out`; returns where it stands there.
+    fn read_rec(&mut self, vidx: u32, out: &mut Vec<u8>) -> Result<(usize, usize), u32> {
         let (start, width) = if self.fpos.is_empty() {
             (self.const_offset + self.const_width * vidx as u64, self.const_width)
         } else {
@@ -448,11 +519,12 @@ impl Pgen {
                 self.r.seek(SeekFrom::Start(start)).map_err(|_| READ_FAIL)?;
             }
         }
-        self.buf.resize(width as usize, 0);
-        self.r.read_exact(&mut self.buf).map_err(|_| READ_FAIL)?;
+        let begin = out.len();
+        out.resize(begin + width as usize, 0);
+        self.r.read_exact(&mut out[begin..]).map_err(|_| READ_FAIL)?;
         self.at = start + width;
         self.fp_vidx = vidx.wrapping_add(1);
-        Ok(())
+        Ok((begin, width as usize))
     }
 
     /// `GetLdbaseVidx`: the last variant before this one whose record does not refer to another.
@@ -466,145 +538,175 @@ impl Pgen {
         Err(MALFORMED)
     }
 
-    /// `LdLoadAndCopyGenovecSubset` and `LdLoadAndCopyRawGenovec`: the genotypes of the variant
-    /// a record refers to, from pgenlib's one-variant cache when pgenlib takes them from there.
-    fn ld_load(&mut self, vidx: u32, raw: bool) -> Result<(), u32> {
-        // LdLoadNecessary
-        let necessary = if self.ld_valid && vidx == self.fp_vidx {
-            false
-        } else {
-            let old = self.ldbase_vidx;
-            self.ldbase_vidx = self.ldbase_of(vidx)?;
-            self.ldbase_vidx != old
-        };
-        if necessary {
-            let base = self.ldbase_vidx;
-            self.read_rec(base)?;
-            self.stats.ld_base_loads += 1;
-            let vrtype = self.vrtypes[base as usize] as u32;
-            self.ld_valid = true;
-            let mut p = 0;
-            let res = if !raw || vrtype & 4 == 0 {
-                parse_nonld(vrtype, &self.buf, &mut p, &mut self.codes)
-            } else {
-                self.codes.fill((vrtype & 3) as u8);
-                apply_difflist(&self.buf, &mut p, &mut self.codes)
-            };
-            self.ldbase.copy_from_slice(&self.codes);
-            return res;
-        }
-        self.codes.copy_from_slice(&self.ldbase);
-        Ok(())
-    }
-
-    /// `ReadGenovecSubsetUnsafe`, or `ReadRawGenovec` (`raw`), for all samples: the main track
-    /// of a variant into `codes`. The record stays in `buf`; returns where the main track ends.
-    fn read_main(&mut self, vidx: u32, raw: bool) -> Result<usize, u32> {
+    /// What `PgenClass::Read` (`PgrGet1D()` for allele 1) does to the reader for one variant,
+    /// without the decoding: the record is read into `block`, or kept by itself when a later
+    /// record may refer to it, and pgenlib's cache of one variant moves as it moves in
+    /// `ReadGenovecSubsetUnsafe`, `ReadRawGenovec` and `LdLoadAndCopy...`.
+    fn plan(&mut self, vidx: u32, block: &mut Vec<u8>) -> Result<Plan, u32> {
         let vrtype = self.vrtype(vidx);
         let main = vrtype & 7;
-        if vrtype == VRTYPE_PLINK1 { self.stats.plink1 += 1; } else { self.stats.main[main as usize] += 1; }
+        let has_dosage = vrtype & 0x60 != 0;
+        // with dosages and a phase track pgenlib reads the genotypes with ReadRawGenovec
+        let raw = has_dosage && vrtype & 0x18 != 0;
+        let s = &mut self.stats;
+        if vrtype == VRTYPE_PLINK1 { s.plink1 += 1; } else { s.main[main as usize] += 1; }
+        if vrtype & 8 != 0 { s.multiallelic += 1; }
+        if has_dosage {
+            if raw { s.phase_skipped += 1; }
+            match vrtype & 0x60 { 0x20 => s.dosage_list += 1, 0x40 => s.dosage_all += 1, _ => s.dosage_bits += 1 }
+            if vrtype & 0x80 != 0 { s.dosage_phase += 1; }
+        } else if vrtype & 0x10 != 0 {
+            s.phase_ignored += 1;
+        }
         if main & 6 == 2 {
-            // the differences to an earlier variant
-            self.ld_load(vidx, raw)?;
-            self.read_rec(vidx)?;
-            let mut p = 0;
-            apply_difflist(&self.buf, &mut p, &mut self.codes)?;
-            if main == 3 {
-                // GenovecInvertUnsafe
-                for c in self.codes.iter_mut() { if *c & 1 == 0 { *c ^= 2; } }
+            // the differences to an earlier variant: LdLoadNecessary
+            let necessary = if self.ld_valid && vidx == self.fp_vidx {
+                false
+            } else {
+                let old = self.ldbase_vidx;
+                self.ldbase_vidx = self.ldbase_of(vidx)?;
+                self.ldbase_vidx != old
+            };
+            if necessary {
+                let b = self.ldbase_vidx;
+                let mut rec = Vec::new();
+                self.read_rec(b, &mut rec)?;
+                self.stats.ld_base_loads += 1;
+                let base_type = self.vrtypes[b as usize] as u32;
+                self.ld_valid = true;
+                self.cache = Some(Base::new(rec, base_type, raw && base_type & 4 != 0, self.n));
             }
-            return Ok(p);
+            let base = self.cache.clone().ok_or(MALFORMED)?;
+            let at = self.read_rec(vidx, block)?;
+            return Ok(Plan { vrtype, at, base: Some(base) });
         }
-        self.read_rec(vidx)?;
-        let mut p = 0;
-        if raw && vrtype & 4 != 0 {
-            let low2 = (vrtype & 3) as u8;
-            if low2 == 1 {
-                self.codes.fill(0);
-                return Ok(0);
-            }
-            self.codes.fill(low2);
-            apply_difflist(&self.buf, &mut p, &mut self.codes)?;
-        } else {
-            parse_nonld(main, &self.buf, &mut p, &mut self.codes)?;
-        }
-        if vrtype == VRTYPE_PLINK1 {
-            // PgrPlink1ToPlink2InplaceUnsafe
-            const T: [u8; 4] = [2, 3, 1, 0];
-            for c in self.codes.iter_mut() { *c = T[*c as usize]; }
-        } else if !self.vrtypes.is_empty() && self.vrtypes[vidx as usize + 1] & 6 == 2 {
-            // the next variant refers to this one
-            self.ldbase.copy_from_slice(&self.codes);
+        if vrtype != VRTYPE_PLINK1 && !self.vrtypes.is_empty() && self.vrtypes[vidx as usize + 1] & 6 == 2 {
+            // the next variant refers to this one: pgenlib keeps its genotypes
+            let mut rec = Vec::new();
+            self.read_rec(vidx, &mut rec)?;
+            let base = Base::new(rec, vrtype, false, self.n);
+            self.cache = Some(base.clone());
             self.ldbase_vidx = vidx;
             self.ld_valid = true;
+            return Ok(Plan { vrtype, at: (0, 0), base: Some(base) });
         }
-        Ok(p)
+        let at = self.read_rec(vidx, block)?;
+        Ok(Plan { vrtype, at, base: None })
+    }
+}
+
+/// What a thread keeps between markers: 2-bit genotypes, the values of the samples of the
+/// file of a variant with dosages, a list of samples.
+#[derive(Default)]
+struct Scratch { geno: Vec<u8>, values: Vec<f64>, ids: Vec<u32> }
+
+thread_local! {
+    static SCRATCH: RefCell<Scratch> = RefCell::new(Scratch::default());
+}
+
+/// What the threads need of the fileset.
+struct Shared {
+    rows: Vec<Row>,
+    /// samples of the file
+    n: usize,
+    /// for every sample of the model its place in the file
+    pos_sample: Vec<u32>,
+}
+
+impl Shared {
+    /// `PgenClass::getOneMarker` for a record that was read: `PgrGet1D()` for allele 1,
+    /// `Dosage16ToDoubles()`, and the values, the sum and the missing ones of the samples of the model.
+    fn variant(&self, gi: usize, plan: &Plan, block: &[u8]) -> Result<Variant, String> {
+        let (g, missing, alt_counts) = SCRATCH.with(|s| self.decode(plan, block, &mut s.borrow_mut())).map_err(|code| format!("PgrGet1D() error {code}"))?;
+        let n = self.pos_sample.len();
+        let count = n - missing.len();
+        let missing_rate = missing.len() as f64 / n as f64;
+        let alt_freq = if count > 0 { alt_counts / count as f64 / 2.0 } else { 0.0 };
+        let row = &self.rows[gi];
+        Ok(Variant { chr: row.chr.clone(), pos: (row.pos as u32).to_string(), id: row.id.clone(), allele1: row.a_ref.clone(), allele2: row.a_alt.clone(),
+                     alt_freq, alt_counts, missing_rate, info: 1.0, g, missing })
     }
 
-    /// `PgenClass::Read`: `PgrGet1D()` for allele 1 and `Dosage16ToDoubles()`. Afterwards the
-    /// values of the samples of the file are in `fbuf` (returns true) when the variant has
-    /// dosages, else their genotypes are in `codes`.
-    fn read(&mut self, vidx: u32) -> Result<bool, u32> {
-        let vrtype = self.vrtype(vidx);
-        let has_dosage = vrtype & 0x60 != 0;
-        // every variant has two alleles for SAIGE (see `open`): IMPLPgrGetD
-        if vrtype & 8 != 0 { self.stats.multiallelic += 1; }
-        if !has_dosage {
-            // IMPLPgrGetD without dosages: the main track alone
-            if vrtype & 0x10 != 0 { self.stats.phase_ignored += 1; }
-            self.read_main(vidx, false)?;
-            return Ok(false);
-        }
-        // ReadGenovecHphaseSubsetUnsafe: the genotypes, and past the phase track
-        let mut p;
-        if vrtype & 0x18 == 0 {
-            p = self.read_main(vidx, false)?;
+    fn decode(&self, plan: &Plan, block: &[u8], scratch: &mut Scratch) -> Result<(Vec<f64>, Vec<usize>, f64), u32> {
+        let Scratch { geno: own, values, ids } = scratch;
+        let (n, vrtype) = (self.n, plan.vrtype);
+        let main = vrtype & 7;
+        // every variant has two alleles for SAIGE (see `Pgen::open`): the main track
+        let (rec, geno, mut p): (&[u8], &[u8], usize) = if main & 6 == 2 {
+            // the genotypes of the earlier variant, and the samples that differ
+            let rec = &block[plan.at.0..plan.at.0 + plan.at.1];
+            let base = plan.base.as_ref().ok_or(MALFORMED)?;
+            own.clear();
+            own.extend_from_slice(base.geno()?.0);
+            let mut p = 0;
+            apply_difflist(rec, &mut p, n, own)?;
+            if main == 3 {
+                // GenovecInvertUnsafe: no copy and two copies change places
+                for b in own.iter_mut() { *b ^= (!*b & 0x55) << 1; }
+            }
+            (rec, &own[..], p)
+        } else if let Some(base) = &plan.base {
+            let (geno, p) = base.geno()?;
+            (&base.rec[..], geno, p)
         } else {
-            p = self.read_main(vidx, true)?;
-            // a track of further alleles here: `open` has refused every file that has one
+            let rec = &block[plan.at.0..plan.at.0 + plan.at.1];
+            let (geno, p) = parse_nonld(if vrtype == VRTYPE_PLINK1 { vrtype } else { main }, rec, n, own)?;
+            (rec, geno, p)
+        };
+        let pos = &self.pos_sample;
+        let mut g = spare_values();
+        g.clear();
+        let mut missing: Vec<usize> = Vec::new();
+        const T: [f64; 4] = [0.0, 1.0, 2.0, f64::NAN];
+        if vrtype & 0x60 == 0 {
+            // IMPLPgrGetD without dosages: the genotypes of the samples of the model. Their sum
+            // is one of whole numbers, exact in any order: it is taken from the counts.
+            let mut counts = [0usize; 4];
+            g.extend(pos.iter().enumerate().map(|(i, &s)| {
+                let c = code(geno, s as usize);
+                counts[c] += 1;
+                if c == 3 { missing.push(i); }
+                T[c]
+            }));
+            return Ok((g, missing, (counts[1] + 2 * counts[2]) as f64));
+        }
+        if vrtype & 0x18 != 0 {
+            // ReadGenovecHphaseSubsetUnsafe: past the phase track.
+            // A track of further alleles here: `Pgen::open` has refused every file that has one.
             if vrtype & 8 != 0 { return Err(MALFORMED); }
             // SkipAux2 as ParseAux2Subset does it
-            let het_ct = self.codes.iter().filter(|&&c| c == 1).count();
+            let het_ct = het_count(geno, n);
             if het_ct == 0 { return Err(MALFORMED); }
             let start = p;
             let first_part = 1 + het_ct / 8;
-            advance(&self.buf, &mut p, first_part)?;
-            if self.buf[start] & 1 != 0 {
-                let present = popcount(&self.buf[start..start + first_part]) - 1;
+            advance(rec, &mut p, first_part)?;
+            if rec[start] & 1 != 0 {
+                let present = popcount(&rec[start..start + first_part]) - 1;
                 if present == 0 { return Err(MALFORMED); }
-                advance(&self.buf, &mut p, present.div_ceil(8))?;
+                advance(rec, &mut p, present.div_ceil(8))?;
             }
-            self.stats.phase_skipped += 1;
         }
         // Dosage16ToDoubles: the genotypes, then the dosages over them
-        let Pgen { buf, codes, fbuf, ids, stats, .. } = self;
-        let rec: &[u8] = buf;
-        let n = codes.len();
-        const T: [f64; 4] = [0.0, 1.0, 2.0, f64::NAN];
-        fbuf.clear();
-        fbuf.extend(codes.iter().map(|&c| T[c as usize]));
-        if vrtype & 0x80 != 0 { stats.dosage_phase += 1; }
+        values.clear();
+        values.extend((0..n).map(|s| T[code(geno, s)]));
         let value = |at: usize| -> f64 { u16::from_le_bytes([rec[at], rec[at + 1]]) as f64 * 0.00006103515625 };
         match vrtype & 0x60 {
             0x20 => {
                 // the samples with a dosage as a list
-                stats.dosage_list += 1;
                 deltalist(rec, &mut p, n, ids)?;
                 if rec.len() - p < 2 * ids.len() { return Err(MALFORMED); }
-                for (k, &s) in ids.iter().enumerate() { fbuf[s as usize] = value(p + 2 * k); }
+                for (k, &s) in ids.iter().enumerate() { values[s as usize] = value(p + 2 * k); }
             }
             0x40 => {
                 // a dosage for every sample; 65535 is none
-                stats.dosage_all += 1;
                 if rec.len() - p < 2 * n { return Err(MALFORMED); }
-                for (s, x) in fbuf.iter_mut().enumerate() {
+                for (s, x) in values.iter_mut().enumerate() {
                     let at = p + 2 * s;
                     if rec[at] != 0xff || rec[at + 1] != 0xff { *x = value(at); }
                 }
             }
             _ => {
                 // one bit per sample
-                stats.dosage_bits += 1;
                 let bits = p;
                 advance(rec, &mut p, n.div_ceil(8))?;
                 let ct = popcount(&rec[bits..p]);
@@ -612,14 +714,21 @@ impl Pgen {
                 let mut k = 0;
                 for s in 0..n {
                     if (rec[bits + s / 8] >> (s % 8)) & 1 != 0 {
-                        fbuf[s] = value(p + 2 * k);
+                        values[s] = value(p + 2 * k);
                         k += 1;
                     }
                 }
                 if k != ct { return Err(MALFORMED); }
             }
         }
-        Ok(true)
+        // the sum in the order of the samples of the model
+        let mut alt_counts = 0.0f64;
+        g.extend(pos.iter().enumerate().map(|(i, &s)| {
+            let x = values[s as usize];
+            if x.is_nan() { missing.push(i); } else { alt_counts += x; }
+            x
+        }));
+        Ok((g, missing, alt_counts))
     }
 }
 
@@ -685,62 +794,20 @@ fn read_psam(path: &str) -> Result<HashMap<String, usize>, String> {
     Ok(map)
 }
 
-/// A marker decoded for the samples of the file: genotypes, or values when it has dosages.
-enum Decoded { Codes(Vec<u8>), Values(Vec<f64>) }
-
 struct PgenSource {
-    rows: Vec<Row>,
+    shared: Arc<Shared>,
     /// the markers of every chunk of SAIGE, in SAIGE's order
     chunks: Vec<Vec<usize>>,
     chunk: usize,
     within: usize,
     pgen: Pgen,
-    /// for every sample of the model its place in the file
-    pos_sample: std::sync::Arc<Vec<usize>>,
+    /// the records handed over last, to be filled again when the threads are done with them
+    block: Arc<Vec<u8>>,
     chrom: String,
     stats: bool,
 }
 
 impl PgenSource {
-    /// `PgenClass::getOneMarker`. The record is decoded here for the samples of the file, in
-    /// the order SAIGE reads the markers (a record may refer to an earlier one, and pgenlib
-    /// keeps one such variant); the values of the samples of the model, their sum in the
-    /// order of the model and the missing ones are left as a job for the threads of the tests.
-    fn marker(&mut self, gi: usize) -> Result<Job, String> {
-        let with_dosage = self.pgen.read(gi as u32).map_err(|code| format!("PgrGet1D() error {code}"))?;
-        let decoded = if with_dosage { Decoded::Values(std::mem::take(&mut self.pgen.fbuf)) } else { Decoded::Codes(self.pgen.codes.clone()) };
-        let row = &self.rows[gi];
-        let (chr, pos, id, allele1, allele2) = (row.chr.clone(), (row.pos as u32).to_string(), row.id.clone(), row.a_ref.clone(), row.a_alt.clone());
-        let pos_sample = self.pos_sample.clone();
-        Ok(Box::new(move || {
-            let n = pos_sample.len();
-            let mut g: Vec<f64> = Vec::with_capacity(n);
-            let mut missing: Vec<usize> = Vec::new();
-            let mut alt_counts = 0.0f64;
-            match decoded {
-                Decoded::Values(buf) => {
-                    for (i, &s) in pos_sample.iter().enumerate() {
-                        let x = buf[s];
-                        if x.is_nan() { missing.push(i); } else { alt_counts += x; }
-                        g.push(x);
-                    }
-                }
-                Decoded::Codes(codes) => {
-                    const T: [f64; 4] = [0.0, 1.0, 2.0, f64::NAN];
-                    for (i, &s) in pos_sample.iter().enumerate() {
-                        let c = codes[s] as usize;
-                        if c == 3 { missing.push(i); } else { alt_counts += T[c]; }
-                        g.push(T[c]);
-                    }
-                }
-            }
-            let count = n - missing.len();
-            let missing_rate = missing.len() as f64 / n as f64;
-            let alt_freq = if count > 0 { alt_counts / count as f64 / 2.0 } else { 0.0 };
-            Ok(Variant { chr, pos, id, allele1, allele2, alt_freq, alt_counts, missing_rate, info: 1.0, g, missing })
-        }))
-    }
-
     fn report(&self) {
         let s = &self.pgen.stats;
         eprintln!("PGEN records read: plain 2-bit {}, 1-bit {}, differences to an earlier variant {} (inverted {}), list against 0 {}, all 0 {}, list against 2 {}, list against 3 {}, PLINK 1 {}; earlier variants loaded for them {}",
@@ -763,6 +830,7 @@ impl Source for PgenSource {
         self.next_jobs(max)?.into_iter().map(|job| job()).collect()
     }
 
+    /// The records are read here in the order SAIGE reads the markers, and decoded by the jobs.
     fn next_jobs(&mut self, max: usize) -> Result<Vec<Job>, String> {
         if self.chunk >= self.chunks.len() {
             if self.stats { self.report(); self.stats = false; }
@@ -777,10 +845,31 @@ impl Source for PgenSource {
         }
         let len = self.chunks[self.chunk].len();
         let end = (self.within + max.max(1)).min(len);
-        let mut out = Vec::with_capacity(end - self.within);
+        // the block of the last call again, unless a job of it is still somewhere
+        let mut block = std::mem::take(&mut self.block);
+        if Arc::get_mut(&mut block).is_none() { block = Arc::new(Vec::new()); }
+        let bytes = Arc::get_mut(&mut block).expect("a block of its own");
+        bytes.clear();
+        let mut plans: Vec<(usize, Plan)> = Vec::with_capacity(end - self.within);
+        let mut failed: Option<u32> = None;
         for k in self.within..end {
             let gi = self.chunks[self.chunk][k];
-            out.push(self.marker(gi)?);
+            match self.pgen.plan(gi as u32, bytes) {
+                Ok(plan) => plans.push((gi, plan)),
+                Err(code) => { failed = Some(code); break; }
+            }
+        }
+        self.block = block.clone();
+        let mut out: Vec<Job> = Vec::with_capacity(plans.len() + 1);
+        for (gi, plan) in plans {
+            let (shared, block) = (self.shared.clone(), block.clone());
+            out.push(Box::new(move || shared.variant(gi, &plan, &block)));
+        }
+        if let Some(code) = failed {
+            // a record that cannot be read ends the run, after the markers before it
+            out.push(Box::new(move || Err(format!("PgrGet1D() error {code}"))));
+            self.chunk = self.chunks.len();
+            return Ok(out);
         }
         self.within = end;
         if end == len {
@@ -807,16 +896,17 @@ pub fn open(o: &Opts, model_ids: &[String]) -> Result<Box<dyn Source>, String> {
     }).collect();
     // PgenClass: the variants (above), the samples, the samples of the model among them, the genotype file
     let in_psam = read_psam(&psam_file)?;
-    let mut pos_sample: Vec<usize> = Vec::with_capacity(model_ids.len());
+    let mut pos_sample: Vec<u32> = Vec::with_capacity(model_ids.len());
     for s in model_ids {
         match in_psam.get(s.as_str()) {
-            Some(&i) => pos_sample.push(i),
+            // fewer than 2^31 samples: `Pgen::open` refuses more
+            Some(&i) => pos_sample.push(u32::try_from(i).unwrap_or(u32::MAX)),
             None => return Err(format!("At least one subject requested is not in pvar file({s}).")),
         }
     }
     let pgen = Pgen::open(&pgen_file, in_psam.len())?;
     // the places SAIGE read from must exist in the file
-    if pos_sample.iter().any(|&i| i >= pgen.n) { return Err(format!("{psam_file} repeats samples: SAIGE reads past the genotypes of {} samples", pgen.n)); }
+    if pos_sample.iter().any(|&i| i as usize >= pgen.n) { return Err(format!("{psam_file} repeats samples: SAIGE reads past the genotypes of {} samples", pgen.n)); }
     // a list of markers or of ranges selects nothing for a PGEN fileset (the selection is made
     // for PLINK and VCF input only), and SAIGE is left without markers
     let mut groups: Vec<(String, Vec<usize>)> = Vec::new();
@@ -829,8 +919,9 @@ pub fn open(o: &Opts, model_ids: &[String]) -> Result<Box<dyn Source>, String> {
     }
     drop(table);
     let chunks: Vec<Vec<usize>> = groups.iter().flat_map(|(_, list)| list.chunks(o.chunk.max(1)).map(|c| c.to_vec())).collect();
+    let shared = Arc::new(Shared { rows, n: pgen.n, pos_sample });
     Ok(Box::new(PgenSource {
-        rows, chunks, chunk: 0, within: 0, pgen, pos_sample: std::sync::Arc::new(pos_sample), chrom: o.chrom.clone(),
+        shared, chunks, chunk: 0, within: 0, pgen, block: Arc::new(Vec::new()), chrom: o.chrom.clone(),
         stats: std::env::var_os("SAIGE_FAST_PGEN_STATS").is_some(),
     }))
 }

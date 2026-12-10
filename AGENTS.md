@@ -199,7 +199,7 @@ What to know about each (SAIGE's behaviour, reproduced; the long list is
   `Allele2`. A file that was cut short is read as far as SAIGE reads it, without an error:
   the records before the cut. SAV files of format versions 1 and 2 are read.
 * **Threads:** the result is the same with any number. BGEN: the threads decompress and
-  decode the markers. PLINK 2: TODO-PGEN-THREADS. VCF: one thread cuts the file into
+  decode the markers. PLINK 2: one thread reads the records in order and the others decode them. VCF: one thread cuts the file into
   records, the columns of the samples are parsed on the worker threads, and the BGZF blocks
   are inflated ahead in parallel. SAV: the zstd frames are decoded in order, and the vectors
   of a record are expanded in the workers. A batch of VCF or SAV records holds at most

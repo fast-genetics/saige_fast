@@ -23,6 +23,18 @@ pub trait Source: Send {
 /// A marker still to be decoded.
 pub type Job = Box<dyn FnOnce() -> Result<Variant, String> + Send>;
 
+thread_local! {
+    /// the values of the marker this thread tested last
+    static SPARE: std::cell::RefCell<Vec<f64>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// A vector for the values of a marker (`Variant::g`), with any content: the one of the
+/// marker this thread tested last when there was one, so that a job that decodes marker after
+/// marker on a thread does not ask for new memory for each.
+pub fn spare_values() -> Vec<f64> { SPARE.with(|s| std::mem::take(&mut *s.borrow_mut())) }
+
+fn keep_values(g: Vec<f64>) { SPARE.with(|s| *s.borrow_mut() = g); }
+
 /// `setGenoInput()` for the formats other than PLINK: which reader, with SAIGE's checks.
 pub fn open(o: &Opts, m: &Model) -> Result<Box<dyn Source>, String> {
     if !o.pgen.is_empty() { return super::pgen::open(o, &m.sample_ids); }
@@ -43,33 +55,60 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, t0: std::ti
     out.flush().map_err(|e| e.to_string())?;
     src.begin()?;
     let (mut read, mut written) = (0usize, 0usize);
-    loop {
-        let batch = src.next_jobs(512.max(64 * o.threads))?;
-        if batch.is_empty() { break; }
-        let one = |job: Job, w: &mut Work| -> Result<Option<Line>, String> { let v = job()?; ctx.marker_dosage(&v, w) };
-        let lines: Vec<Result<Option<Line>, String>> = if o.threads > 1 && batch.len() >= 2 * o.threads {
-            let per = batch.len().div_ceil(o.threads);
-            let mut pieces: Vec<Vec<Job>> = Vec::new();
-            let mut it = batch.into_iter().peekable();
-            while it.peek().is_some() { pieces.push(it.by_ref().take(per).collect()); }
-            let mut parts: Vec<Vec<Result<Option<Line>, String>>> = Vec::new();
-            std::thread::scope(|sc| {
-                let handles: Vec<_> = pieces.into_iter().map(|part| {
-                    let one = &one;
-                    sc.spawn(move || { let mut w = Work::default(); part.into_iter().map(|job| one(job, &mut w)).collect::<Vec<_>>() })
-                }).collect();
-                for h in handles { parts.push(h.join().expect("a worker thread")); }
-            });
-            parts.into_iter().flatten().collect()
-        } else {
-            let mut w = Work::default();
-            batch.into_iter().map(|job| one(job, &mut w)).collect()
-        };
-        for l in lines {
-            read += 1;
-            if let Some(l) = l? { out.write_all(l.text.as_bytes()).map_err(|e| e.to_string())?; written += 1; }
+    let one = |job: Job, w: &mut Work| -> Result<Option<Line>, String> {
+        let mut v = job()?;
+        let line = ctx.marker_dosage(&mut v, w);
+        keep_values(std::mem::take(&mut v.g));
+        line
+    };
+    type Lines = Vec<Result<Option<Line>, String>>;
+    std::thread::scope(|sc| -> Result<(), String> {
+        // The threads of the tests live as long as the run, and each gets its part of every
+        // batch: what a thread keeps between markers (the vectors of the tests, of a reader's
+        // decoding) is asked for once, not anew for every batch.
+        let mut to: Vec<std::sync::mpsc::Sender<Vec<Job>>> = Vec::new();
+        let mut from: Vec<std::sync::mpsc::Receiver<Lines>> = Vec::new();
+        if o.threads > 1 {
+            for _ in 0..o.threads {
+                let (send_part, parts) = std::sync::mpsc::channel::<Vec<Job>>();
+                let (send_lines, lines) = std::sync::mpsc::channel::<Lines>();
+                let one = &one;
+                sc.spawn(move || {
+                    let mut w = Work::default();
+                    for part in parts {
+                        if send_lines.send(part.into_iter().map(|job| one(job, &mut w)).collect()).is_err() { break; }
+                    }
+                });
+                to.push(send_part);
+                from.push(lines);
+            }
         }
-    }
+        let gone = || "a worker thread ended early".to_string();
+        let mut w = Work::default();
+        loop {
+            let batch = src.next_jobs(512.max(64 * o.threads))?;
+            if batch.is_empty() { break; }
+            let lines: Lines = if o.threads > 1 && batch.len() >= 2 * o.threads {
+                let per = batch.len().div_ceil(o.threads);
+                let mut it = batch.into_iter().peekable();
+                let mut used = 0;
+                while it.peek().is_some() {
+                    to[used].send(it.by_ref().take(per).collect()).map_err(|_| gone())?;
+                    used += 1;
+                }
+                let mut lines: Lines = Vec::new();
+                for r in &from[..used] { lines.extend(r.recv().map_err(|_| gone())?); }
+                lines
+            } else {
+                batch.into_iter().map(|job| one(job, &mut w)).collect()
+            };
+            for l in lines {
+                read += 1;
+                if let Some(l) = l? { out.write_all(l.text.as_bytes()).map_err(|e| e.to_string())?; written += 1; }
+            }
+        }
+        Ok(())
+    })?;
     out.flush().map_err(|e| e.to_string())?;
     eprintln!("saige_fast {}: {} samples, {} markers read, {} pass the filters and are written, {} thread{}, {:.1} s", env!("CARGO_PKG_VERSION"), m.n, read, written, o.threads, if o.threads == 1 { "" } else { "s" }, t0.elapsed().as_secs_f64());
     eprintln!("Wrote {}", o.out);

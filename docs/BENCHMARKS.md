@@ -456,7 +456,7 @@ TODO-NUMBERS: the sentences on what the table says (whether the result files are
 bytes at each size, the ratio per format, what the threads bring per format).
 
 What the threads can do differs by format, whatever the numbers: for BGEN the threads
-decompress and decode the markers; for PGEN TODO-PGEN-THREADS; for VCF one thread cuts the
+decompress and decode the markers; for PGEN one thread reads the records in order and the threads decode them; for VCF one thread cuts the
 file into records, the columns of the samples are parsed on the worker threads and the BGZF
 blocks are inflated ahead in parallel; for SAV the zstd frames are decoded in order and the
 vectors of a record are expanded in the workers.

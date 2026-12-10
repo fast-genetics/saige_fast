@@ -387,7 +387,7 @@ the key reaches it. None of it is reported upstream.
 ### 10.4 The threads
 
 The result does not depend on the threads, but what they can do depends on the format.
-BGEN: the worker threads decompress and decode the markers. PLINK 2: TODO-PGEN-THREADS.
+BGEN: the worker threads decompress and decode the markers. PLINK 2: a record can refer to an earlier one, and pgenlib keeps the genotypes of one such variant, so one thread reads the records in order and follows which variant pgenlib would hold; the workers decode the records, and a variant that others refer to is decoded once, by the worker that needs it first.
 VCF: one thread cuts the file into records, in order, because a record savvy cannot parse
 ends the stream; the columns of the samples are parsed in the workers, and the BGZF blocks
 are inflated ahead in parallel. SAV: the zstd frames are decoded in order, and the vectors

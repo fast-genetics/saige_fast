@@ -353,7 +353,11 @@ struct Groups { case_mean: f64, ctrl_mean: f64, case_hom: f64, case_het: f64, ct
 
 /// Vectors of the score test, kept between markers.
 #[derive(Default)]
-pub struct Work { x1: Vec<f64>, a1: Vec<f64>, res1: Vec<f64>, b: Vec<f64>, gt: Vec<f64> }
+pub struct Work {
+    x1: Vec<f64>, a1: Vec<f64>, res1: Vec<f64>, b: Vec<f64>, gt: Vec<f64>,
+    /// of a marker given as dosages: the carriers, their values, the values of the cases or of the controls
+    nonzero: Vec<usize>, g1: Vec<f64>, d: Vec<f64>,
+}
 
 /// What a thread keeps between markers.
 #[derive(Default)]
@@ -416,7 +420,7 @@ impl Ctx<'_> {
     /// `scoreTestFast`
     fn score_fast(&self, g1: &[f64], idx: &[usize], ratio: f64, w: &mut Work) -> Score {
         let (m, k, p, n) = (self.m, idx.len(), self.m.p, self.m.n);
-        let Work { x1, a1, res1, b, gt } = w;
+        let Work { x1, a1, res1, b, gt, .. } = w;
         x1.resize(k * p, 0.0);
         a1.resize(k * p, 0.0);
         res1.resize(k, 0.0);
@@ -566,10 +570,11 @@ impl Ctx<'_> {
     }
 
     /// One marker given as dosages (BGEN, VCF, SAV, PGEN): `imputeGenoAndFlip` and the sums over
-    /// all samples in SAIGE's order, then the tests.
-    pub fn marker_dosage(&self, v: &Variant, work: &mut Work) -> Result<Option<Line>, String> {
+    /// all samples in SAIGE's order, then the tests. The values of the marker (`v.g`) are
+    /// changed in place: flipped to the minor allele, the missing ones filled.
+    pub fn marker_dosage(&self, v: &mut Variant, work: &mut Work) -> Result<Option<Line>, String> {
         let (m, o, n) = (self.m, self.o, self.m.n);
-        let mut g = v.g.clone();
+        let g: &mut Vec<f64> = &mut v.g;
         let num_missing = v.missing.len();
         let (missing_rate, info) = (v.missing_rate, v.info);
         let mut alt_freq = v.alt_freq;
@@ -591,7 +596,8 @@ impl Ctx<'_> {
         if o.zerod_cutoff > 0.0 && mac <= o.zerod_mac_cutoff {
             for x in g.iter_mut() { if x.abs() <= o.zerod_cutoff { *x = 0.0; } }
         }
-        let mut alt_counts = accu(&g);
+        let g: &[f64] = g;
+        let mut alt_counts = accu(g);
         alt_freq = alt_counts / (2 * n) as f64;
         if flip {
             alt_freq = 1.0 - alt_freq;
@@ -600,18 +606,30 @@ impl Ctx<'_> {
         mac = alt_counts.min((2 * n) as f64 - alt_counts);
         maf = alt_freq.min(1.0 - alt_freq);
         if maf < o.min_maf || mac < o.min_mac { return Ok(None); }
-        let nonzero: Vec<usize> = (0..n).filter(|&i| g[i] != 0.0).collect();
-        let g1: Vec<f64> = nonzero.iter().map(|&i| g[i]).collect();
+        // the carriers and their values, in vectors the thread keeps between markers
+        let (mut nonzero, mut g1, mut d) = (std::mem::take(&mut work.nonzero), std::mem::take(&mut work.g1), std::mem::take(&mut work.d));
+        nonzero.clear();
+        nonzero.extend((0..n).filter(|&i| g[i] != 0.0));
+        g1.clear();
+        g1.extend(nonzero.iter().map(|&i| g[i]));
         let zero = || -> Vec<usize> { (0..n).filter(|&i| g[i] == 0.0).collect() };
         let groups = if m.binary {
-            let d_case: Vec<f64> = m.case_idx.iter().map(|&i| g[i]).collect();
-            let d_ctrl: Vec<f64> = m.ctrl_idx.iter().map(|&i| g[i]).collect();
-            let hom = |d: &[f64]| d.iter().filter(|&&x| x <= 2.0 && x >= 1.5).count() as f64;
-            let het = |d: &[f64]| d.iter().filter(|&&x| x < 1.5 && x >= 0.5).count() as f64;
-            Some(Groups { case_mean: mean(&d_case), ctrl_mean: mean(&d_ctrl), case_hom: hom(&d_case), case_het: het(&d_case), ctrl_hom: hom(&d_ctrl), ctrl_het: het(&d_ctrl) })
+            // the mean and the genotype counts of a group: (mean, two copies, one copy)
+            let mut of = |idx: &[usize]| -> (f64, f64, f64) {
+                d.clear();
+                d.extend(idx.iter().map(|&i| g[i]));
+                let hom = d.iter().filter(|&&x| x <= 2.0 && x >= 1.5).count() as f64;
+                let het = d.iter().filter(|&&x| x < 1.5 && x >= 0.5).count() as f64;
+                (mean(&d), hom, het)
+            };
+            let (case_mean, case_hom, case_het) = of(&m.case_idx);
+            let (ctrl_mean, ctrl_hom, ctrl_het) = of(&m.ctrl_idx);
+            Some(Groups { case_mean, ctrl_mean, case_hom, case_het, ctrl_hom, ctrl_het })
         } else { None };
         let meta = Meta { chr: &v.chr, pos: &v.pos, id: &v.id, allele1: &v.allele1, allele2: &v.allele2 };
-        self.tail(&meta, &g1, &nonzero, &zero, flip, alt_counts, alt_freq, missing_rate, info, mac, groups, work)
+        let line = self.tail(&meta, &g1, &nonzero, &zero, flip, alt_counts, alt_freq, missing_rate, info, mac, groups, work);
+        (work.nonzero, work.g1, work.d) = (nonzero, g1, d);
+        line
     }
 
     /// The tests of one marker and its line (`getMarkerPval` and what `mainMarkerInCPP` writes):
