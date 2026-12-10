@@ -6,6 +6,7 @@
 pub mod bgen;
 pub mod er;
 pub mod num;
+pub mod pgen;
 pub mod source;
 pub mod spa;
 pub mod vcf;
@@ -152,6 +153,8 @@ pub struct Opts {
     pub vcf_field: String,
     pub sav: String,
     pub sav_index: String,
+    /// `--pgenPrefix`: the PLINK 2 fileset without its extensions
+    pub pgen: String,
     pub bim: String,
     pub fam: String,
     pub alt_first: bool,
@@ -189,7 +192,8 @@ pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
     let (bgen, bgen_index, sample_file) = (take("bgenFile").unwrap_or_default(), take("bgenFileIndex").unwrap_or_default(), take("sampleFile").unwrap_or_default());
     let (vcf, vcf_index, vcf_field) = (take("vcfFile").unwrap_or_default(), take("vcfFileIndex").unwrap_or_default(), take("vcfField").unwrap_or_else(|| "DS".to_string()));
     let (sav, sav_index) = (take("savFile").unwrap_or_default(), take("savFileIndex").unwrap_or_default());
-    for k in ["pgenPrefix", "groupFile", "sparseGRMFile", "sparseGRMSampleIDFile",
+    let pgen = take("pgenPrefix").unwrap_or_default();
+    for k in ["groupFile", "sparseGRMFile", "sparseGRMSampleIDFile",
               "condition", "subSampleFile", "sampleFile_male", "X_PARregion"] {
         if let Some(v) = take(k) { if !v.is_empty() { return Err(format!("--{k} is not ported yet: step 2 reads a PLINK binary fileset and makes the single-variant tests")); } }
     }
@@ -201,7 +205,7 @@ pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
     for k in ["minGroupMAC_in_BurdenTest", "groups_per_chunk", "maxMAF_in_groupTest", "maxMAC_in_groupTest", "annotation_in_groupTest", "relatednessCutoff",
               "MACCutoff_to_CollapseUltraRare", "markers_per_chunk_in_groupTest", "pCutoffforFirth", "weights.beta"] { let _ = take(k); }
     let bed = take("bedFile").unwrap_or_default();
-    if bed.is_empty() && bgen.is_empty() && vcf.is_empty() && sav.is_empty() { return Err("a genotype file is required: --bedFile, --bgenFile, --vcfFile or --savFile".to_string()); }
+    if bed.is_empty() && bgen.is_empty() && vcf.is_empty() && sav.is_empty() && pgen.is_empty() { return Err("a genotype file is required: --bedFile, --pgenPrefix, --bgenFile, --vcfFile or --savFile".to_string()); }
     let swap = |ext: &str| -> String { match bed.strip_suffix("bed") { Some(s) => format!("{s}{ext}"), None => bed.clone() } };
     let bim = take("bimFile").filter(|s| !s.is_empty()).unwrap_or_else(|| swap("bim"));
     let fam = take("famFile").filter(|s| !s.is_empty()).unwrap_or_else(|| swap("fam"));
@@ -213,7 +217,7 @@ pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
     let impute = take("impute_method").unwrap_or_else(|| "best_guess".to_string());
     if !matches!(impute.as_str(), "best_guess" | "mean" | "minor") { return Err("impute_method should be 'best_guess', 'mean' or 'minor'.".to_string()); }
     let o = Opts {
-        bed, bim, fam, alt_first, bgen, bgen_index, sample_file, vcf, vcf_index, vcf_field, sav, sav_index,
+        bed, bim, fam, alt_first, bgen, bgen_index, sample_file, vcf, vcf_index, vcf_field, sav, sav_index, pgen,
         chrom: take("chrom").unwrap_or_default(),
         loco: flag(take("LOCO"), "LOCO", true)?,
         min_maf: num(take("minMAF"), "minMAF", 0.0)?,
@@ -242,6 +246,9 @@ pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
         cate_min: list(take("cateVarRatioMinMACVecExclude"), "cateVarRatioMinMACVecExclude", vec![10.5, 20.5])?,
         cate_max: list(take("cateVarRatioMaxMACVecInclude"), "cateVarRatioMaxMACVecInclude", vec![20.5])?,
     };
+    // checkArgsListNumeric: checkArgNumeric(dosage_zerod_MAC_cutoff, ..., dosage_zerod_cutoff, 100)
+    if o.zerod_mac_cutoff < o.zerod_cutoff { return Err(format!("dosage_zerod_MAC_cutoff should be a numeric value greater than or equal to {}\n", o.zerod_cutoff)); }
+    if o.zerod_mac_cutoff > 100.0 { return Err("dosage_zerod_MAC_cutoff should be a numeric value less than or equal to 100\n".to_string()); }
     if let Some(k) = a.keys().next() { return Err(format!("unknown option: --{k}")); }
     Ok(o)
 }

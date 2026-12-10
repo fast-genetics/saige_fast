@@ -1,0 +1,14 @@
+# Step 2 cases on the small simulated fileset of the bundled answer key in the other genotype
+# formats ($PG: the files of make_small_formats.sh and make_small_sav.sh): a name, the step 1
+# case whose model is used, then the options. g: hard calls, d: made-up dosages.
+sf_pgen_b	sb_default	--pgenPrefix=$PG/g --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --is_output_moreDetails=TRUE
+sf_pgen_ds_q	sq_default	--pgenPrefix=$PG/d --AlleleOrder=ref-first --chrom=2 --minMAF=0 --minMAC=0.5 --is_imputed_data=TRUE
+sf_pgen_noloco	sb_noloco_nocov	--pgenPrefix=$PG/d --AlleleOrder=ref-first --LOCO=FALSE --minMAF=0 --minMAC=0.5
+sf_bgen_b	sb_default	--bgenFile=$PG/g.bgen --bgenFileIndex=$PG/g.bgen.bgi --sampleFile=$PG/g.ids --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --is_output_moreDetails=TRUE
+sf_bgen_ds_q	sq_default	--bgenFile=$PG/d.bgen --bgenFileIndex=$PG/d.bgen.bgi --AlleleOrder=ref-first --chrom=2 --minMAF=0 --minMAC=0.5 --is_imputed_data=TRUE
+sf_bgen_noloco	sq_raw_noloco	--bgenFile=$PG/d.bgen --bgenFileIndex=$PG/d.bgen.bgi --sampleFile=$PG/g.ids --AlleleOrder=ref-first --LOCO=FALSE --minMAF=0 --minMAC=0.5
+sf_vcf_gt_b	sb_default	--vcfFile=$PG/g.vcf.gz --vcfFileIndex=$PG/g.vcf.gz.csi --vcfField=GT --chrom=1 --minMAF=0 --minMAC=0.5 --is_output_moreDetails=TRUE
+sf_vcf_ds_q	sq_default	--vcfFile=$PG/d.vcf.gz --vcfFileIndex=$PG/d.vcf.gz.csi --vcfField=DS --chrom=2 --minMAF=0 --minMAC=0.5 --is_imputed_data=TRUE
+sf_vcf_ds_noloco	sb_noloco_nocov	--vcfFile=$PG/d.vcf.gz --vcfFileIndex=$PG/d.vcf.gz.csi --vcfField=DS --chrom=1 --LOCO=FALSE --minMAF=0 --minMAC=0.5
+sf_sav_gt_b	sb_default	--savFile=$PG/g.sav --savFileIndex=$PG/g.sav.s1r --vcfField=GT --chrom=1 --minMAF=0 --minMAC=0.5
+sf_sav_ds_q	sq_default	--savFile=$PG/d.sav --savFileIndex=$PG/d.sav.s1r --vcfField=DS --chrom=2 --minMAF=0 --minMAC=0.5 --is_imputed_data=TRUE
