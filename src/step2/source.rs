@@ -85,6 +85,9 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, t0: std::ti
         }
         let gone = || "a worker thread ended early".to_string();
         let mut w = Work::default();
+        // SAIGE writes its result file a chunk of markers at a time (--markers_per_chunk): the
+        // lines of a chunk in which a marker stops the run are never written.
+        let mut pending = String::new();
         loop {
             let batch = src.next_jobs(512.max(64 * o.threads))?;
             if batch.is_empty() { break; }
@@ -104,9 +107,11 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, t0: std::ti
             };
             for l in lines {
                 read += 1;
-                if let Some(l) = l? { out.write_all(l.text.as_bytes()).map_err(|e| e.to_string())?; written += 1; }
+                if let Some(l) = l? { pending.push_str(&l.text); written += 1; }
+                if read % o.chunk == 0 { out.write_all(pending.as_bytes()).map_err(|e| e.to_string())?; pending.clear(); }
             }
         }
+        out.write_all(pending.as_bytes()).map_err(|e| e.to_string())?;
         Ok(())
     })?;
     out.flush().map_err(|e| e.to_string())?;
