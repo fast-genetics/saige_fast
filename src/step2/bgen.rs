@@ -7,10 +7,11 @@
 //! What SAIGE's parser reads: layout 2, zlib or zstd, two alleles, every sample diploid,
 //! unphased, 8 bits per probability. Everything else stops, with SAIGE's text where SAIGE
 //! has one.
-use super::source::Source;
+use super::source::{Job, Source};
 use super::{Opts, Variant};
 use std::collections::{HashMap, HashSet};
 use std::io::{BufReader, Read, Seek, SeekFrom};
+use std::sync::Arc;
 
 /// The file format of SQLite, read only: enough to walk the tables of a bgenix index.
 mod sqlite {
@@ -309,10 +310,9 @@ fn read_header(path: &str) -> Result<Header, String> {
     Ok(Header { offset, header_len, markers, samples, flags, has_sample_ids: flags >> 31 == 1 })
 }
 
-struct Bgen {
-    file: BufReader<std::fs::File>,
+/// What `Parse2` needs: shared by the threads that decompress and read the markers.
+struct Decode {
     path: String,
-    index: String,
     zstd: bool,
     /// samples in the BGEN file
     n0: usize,
@@ -322,6 +322,15 @@ struct Bgen {
     n: usize,
     lut: [f64; 256],
     imputed: bool,
+}
+
+/// A marker as it lies in the file: its texts and its compressed probabilities.
+struct Raw { chr: String, position: u32, id: String, first_allele: String, second_allele: String, d: usize, z: Vec<u8> }
+
+struct Bgen {
+    file: BufReader<std::fs::File>,
+    dec: Arc<Decode>,
+    index: String,
     chrom: String,
     loco: bool,
     markers_per_chunk: usize,
@@ -333,8 +342,6 @@ struct Bgen {
     limited: bool,
     chunk: usize,
     at: usize,
-    zbuf: Vec<u8>,
-    buf: Vec<u8>,
 }
 
 /// `setGenoInput()` for a BGEN file, up to and with `setBGENobjInCPP()`.
@@ -372,10 +379,10 @@ pub fn open(o: &Opts, model_ids: &[String]) -> Result<Box<dyn Source>, String> {
     file.seek(SeekFrom::Start(head.offset as u64 + 4)).map_err(|e| e.to_string())?;
     let mut lut = [0f64; 256];
     for (i, l) in lut.iter_mut().enumerate() { *l = i as f64 / 255.0; }
+    let dec = Arc::new(Decode { path: o.bgen.clone(), zstd: compression == 2, n0: samples.len(), pos_in_model, n: model_ids.len(), lut, imputed: o.imputed });
     Ok(Box::new(Bgen {
-        file, path: o.bgen.clone(), index: o.bgen_index.clone(), zstd: compression == 2, n0: samples.len(), pos_in_model, n: model_ids.len(), lut,
-        imputed: o.imputed, chrom: o.chrom.clone(), loco: o.loco, markers_per_chunk: o.chunk, include,
-        rows: Vec::new(), chunks: 0, limited: true, chunk: 0, at: 0, zbuf: Vec::new(), buf: Vec::new(),
+        file, dec, index: o.bgen_index.clone(), chrom: o.chrom.clone(), loco: o.loco, markers_per_chunk: o.chunk, include,
+        rows: Vec::new(), chunks: 0, limited: true, chunk: 0, at: 0,
     }))
 }
 
@@ -403,9 +410,16 @@ impl Bgen {
     }
 
     /// `getOneMarker` after its seek: the marker at the place of the file, `None` at the end of the file.
+    #[cfg(test)]
     fn marker(&mut self) -> Result<Option<Variant>, String> {
-        let path = self.path.clone();
-        let path = path.as_str();
+        match self.fetch()? { Some(raw) => self.dec.variant(raw).map(Some), None => Ok(None) }
+    }
+
+    /// The part of `getOneMarker` that moves in the file: the texts of the marker and its
+    /// compressed block.
+    fn fetch(&mut self) -> Result<Option<Raw>, String> {
+        let dec = self.dec.clone();
+        let path = dec.path.as_str();
         let cut = |_: std::io::Error| format!("bgenFile {path}: the file ends within a marker");
         let mut b2 = [0u8; 2];
         let mut b4 = [0u8; 4];
@@ -440,24 +454,41 @@ impl Bgen {
         self.file.read_exact(&mut b4).map_err(cut)?;
         let d = u32::from_le_bytes(b4) as usize;
         if c < 4 { return Err(format!("bgenFile {path}: {id} has a probability block of {c} bytes")); }
-        self.zbuf.resize(c - 4, 0);
-        self.file.read_exact(&mut self.zbuf).map_err(cut)?;
-        // Parse2
-        self.buf.clear();
+        let mut z = vec![0u8; c - 4];
+        self.file.read_exact(&mut z).map_err(cut)?;
+        Ok(Some(Raw { chr, position, id, first_allele, second_allele, d, z }))
+    }
+}
+
+thread_local! {
+    /// the decompressed block of the marker a thread is reading
+    static BLOCK: std::cell::RefCell<Vec<u8>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+impl Decode {
+    /// `Parse2` and the rest of `getOneMarker`: the dosages of the samples of the model.
+    fn variant(&self, raw: Raw) -> Result<Variant, String> {
+        BLOCK.with(|b| self.variant_with(raw, &mut b.borrow_mut()))
+    }
+
+    fn variant_with(&self, raw: Raw, buf: &mut Vec<u8>) -> Result<Variant, String> {
+        let Raw { chr, position, id, first_allele, second_allele, d, z } = raw;
+        let path = self.path.as_str();
+        buf.clear();
         if self.zstd {
             // ZSTD_decompressDCtx: every frame of the input
-            let mut src: &[u8] = &self.zbuf;
+            let mut src: &[u8] = &z;
             while !src.is_empty() {
                 let mut dec = ruzstd::decoding::StreamingDecoder::new(&mut src).map_err(|e| format!("bgenFile {path}: {id}: Decompression failed: {e}"))?;
-                dec.read_to_end(&mut self.buf).map_err(|e| format!("bgenFile {path}: {id}: Decompression failed: {e}"))?;
+                dec.read_to_end(buf).map_err(|e| format!("bgenFile {path}: {id}: Decompression failed: {e}"))?;
             }
-            if self.buf.len() > d { return Err(format!("bgenFile {path}: {id}: Decompression failed: Destination buffer is too small")); }
+            if buf.len() > d { return Err(format!("bgenFile {path}: {id}: Decompression failed: Destination buffer is too small")); }
         } else {
-            let mut dec = flate2::read::ZlibDecoder::new(&self.zbuf[..]);
-            dec.read_to_end(&mut self.buf).map_err(|e| format!("bgenFile {path}: {id}: inflate failed ({e})"))?;
-            if self.buf.len() > d { return Err(format!("bgenFile {path}: {id}: inflate failed (more than the {d} bytes its block announces)")); }
+            let mut dec = flate2::read::ZlibDecoder::new(&z[..]);
+            dec.read_to_end(buf).map_err(|e| format!("bgenFile {path}: {id}: inflate failed ({e})"))?;
+            if buf.len() > d { return Err(format!("bgenFile {path}: {id}: inflate failed (more than the {d} bytes its block announces)")); }
         }
-        let buf = &self.buf;
+        let buf = &buf[..];
         let short = || format!("bgenFile {path}: {id}: the probability block is shorter than its samples need");
         if buf.len() < 8 { return Err(short()); }
         let n_block = u32::from_le_bytes([buf[0], buf[1], buf[2], buf[3]]) as usize;
@@ -513,7 +544,7 @@ impl Bgen {
         missing.sort_unstable();
         missing.dedup();
         // ref-first: the first allele is the reference (Allele1), the second is counted (Allele2)
-        Ok(Some(Variant { chr, pos: position.to_string(), id, allele1: first_allele, allele2: second_allele, alt_freq: af, alt_counts: ac, missing_rate, info, g, missing }))
+        Ok(Variant { chr, pos: position.to_string(), id, allele1: first_allele, allele2: second_allele, alt_freq: af, alt_counts: ac, missing_rate, info, g, missing })
     }
 }
 
@@ -551,6 +582,20 @@ impl Source for Bgen {
     }
 
     fn next(&mut self, max: usize) -> Result<Vec<Variant>, String> {
+        let dec = self.dec.clone();
+        self.next_raw(max)?.into_iter().map(|raw| dec.variant(raw)).collect()
+    }
+
+    /// The markers are taken from the file here, in SAIGE's order; the threads of the tests
+    /// decompress and read them.
+    fn next_jobs(&mut self, max: usize) -> Result<Vec<Job>, String> {
+        let raws = self.next_raw(max)?;
+        Ok(raws.into_iter().map(|raw| { let dec = self.dec.clone(); Box::new(move || dec.variant(raw)) as Job }).collect())
+    }
+}
+
+impl Bgen {
+    fn next_raw(&mut self, max: usize) -> Result<Vec<Raw>, String> {
         let mut out = Vec::new();
         while out.len() < max && self.chunk < self.chunks {
             let (from, to) = if self.limited {
@@ -570,7 +615,7 @@ impl Source for Bgen {
                     let _ = self.file.seek(SeekFrom::Start(g_index));
                 }
             }
-            match self.marker()? {
+            match self.fetch()? {
                 Some(v) => { out.push(v); self.at += 1; }
                 // the end of the file ends the chunk
                 None => { self.chunk += 1; self.at = 0; }
@@ -613,9 +658,9 @@ mod tests {
         let mut lut = [0f64; 256];
         for (i, l) in lut.iter_mut().enumerate() { *l = i as f64 / 255.0; }
         // the model holds the samples 4, 1 and 3 of the file, in this order
-        Bgen { file, path: "test".to_string(), index: String::new(), zstd, n0: 4, pos_in_model: vec![1, -1, 2, 0], n: 3, lut, imputed: true,
-               chrom: String::new(), loco: false, markers_per_chunk: 1000, include: Include::All, rows: Vec::new(), chunks: 0, limited: true,
-               chunk: 0, at: 0, zbuf: Vec::new(), buf: Vec::new() }
+        let dec = Arc::new(Decode { path: "test".to_string(), zstd, n0: 4, pos_in_model: vec![1, -1, 2, 0], n: 3, lut, imputed: true });
+        Bgen { file, dec, index: String::new(), chrom: String::new(), loco: false, markers_per_chunk: 1000, include: Include::All, rows: Vec::new(), chunks: 0, limited: true,
+               chunk: 0, at: 0 }
     }
 
     #[test]
