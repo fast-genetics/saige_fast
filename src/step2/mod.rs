@@ -246,6 +246,9 @@ pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
         cate_min: list(take("cateVarRatioMinMACVecExclude"), "cateVarRatioMinMACVecExclude", vec![10.5, 20.5])?,
         cate_max: list(take("cateVarRatioMaxMACVecInclude"), "cateVarRatioMaxMACVecInclude", vec![20.5])?,
     };
+    // checkArgsListNumeric: checkArgNumeric(dosage_zerod_MAC_cutoff, ..., dosage_zerod_cutoff, 100)
+    if o.zerod_mac_cutoff < o.zerod_cutoff { return Err(format!("dosage_zerod_MAC_cutoff should be a numeric value greater than or equal to {}\n", o.zerod_cutoff)); }
+    if o.zerod_mac_cutoff > 100.0 { return Err("dosage_zerod_MAC_cutoff should be a numeric value less than or equal to 100\n".to_string()); }
     if let Some(k) = a.keys().next() { return Err(format!("unknown option: --{k}")); }
     Ok(o)
 }

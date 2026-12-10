@@ -133,3 +133,32 @@ fn step2_gives_the_file_of_saige() {
     let _ = std::fs::remove_dir_all(&dir);
     assert!(bad.is_empty(), "different from SAIGE 1.5.3: {bad:?}");
 }
+
+/// Step 2 on the other genotype formats: the small fileset as PLINK 2, BGEN, VCF and SAV
+/// files, hard calls and made-up dosages (tests/key/step12/fmt, made by
+/// validation/step2/make_small_formats.sh and make_small_sav.sh), with SAIGE's models.
+#[test]
+fn step2_on_the_other_formats_gives_the_file_of_saige() {
+    let dir = scratch("s2f");
+    let mut bad = Vec::new();
+    for c in cases("step2/cases_small_formats.txt") {
+        let (name, model) = (&c[0], &c[1]);
+        let want = bytes_of(&format!("{KEY}/s2f/{name}.txt"));
+        let words: Vec<String> = c[2..].iter().map(|w| w.replace("$PG", &format!("{KEY}/fmt"))).collect();
+        for threads in [1, 3] {
+            let mut a = options(&words);
+            a.entry("LOCO".into()).or_insert("TRUE".into());
+            a.insert("GMMATmodelFile".into(), format!("{KEY}/s1/{model}.rda"));
+            a.insert("varianceRatioFile".into(), format!("{KEY}/s1/{model}.varianceRatio.txt"));
+            a.insert("nThreads".into(), threads.to_string());
+            let out = format!("{dir}/{name}.txt");
+            a.insert("SAIGEOutputFile".into(), out.clone());
+            match saige_fast::step2::run(a) {
+                Ok(()) => if bytes_of(&out) != want { bad.push(format!("{name}, {threads} thread(s)")); },
+                Err(e) => bad.push(format!("{name}, {threads} thread(s): {e}")),
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(bad.is_empty(), "different from SAIGE 1.5.3: {bad:?}");
+}
