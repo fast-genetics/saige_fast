@@ -1,0 +1,40 @@
+# Step 2 cases for the other genotype formats (BGEN, VCF, SAV) on SAIGE's example data: a name,
+# the step 1 case whose model is used, then the options. $IN is SAIGE's extdata/input.
+bgen_b	b_default	--bgenFile=$IN/genotype_100markers.bgen --bgenFileIndex=$IN/genotype_100markers.bgen.bgi --sampleFile=$IN/samplelist.txt --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --is_output_moreDetails=TRUE
+bgen_q	q_default	--bgenFile=$IN/genotype_100markers.bgen --bgenFileIndex=$IN/genotype_100markers.bgen.bgi --sampleFile=$IN/samplelist.txt --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5
+bgen_imputed	b_default	--bgenFile=$IN/genotype_100markers.bgen --bgenFileIndex=$IN/genotype_100markers.bgen.bgi --sampleFile=$IN/samplelist.txt --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --is_imputed_data=TRUE --minInfo=0.3
+bgen_altfirst	b_default	--bgenFile=$IN/genotype_100markers.bgen --bgenFileIndex=$IN/genotype_100markers.bgen.bgi --sampleFile=$IN/samplelist.txt --AlleleOrder=alt-first --chrom=1 --minMAF=0 --minMAC=0.5
+bgen_samplefmt	b_default	--bgenFile=$IN/genotype_100markers.bgen --bgenFileIndex=$IN/genotype_100markers.bgen.bgi --sampleFile=$IN/genotype_100markers.bgen.samples --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5
+bgen_nosample	b_default	--bgenFile=$IN/genotype_100markers.bgen --bgenFileIndex=$IN/genotype_100markers.bgen.bgi --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5
+bgen_ids	b_default	--bgenFile=$IN/genotype_100markers.bgen --bgenFileIndex=$IN/genotype_100markers.bgen.bgi --sampleFile=$IN/samplelist.txt --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --idstoIncludeFile=$IN/includeID.list_1
+bgen_range	b_default	--bgenFile=$IN/genotype_100markers.bgen --bgenFileIndex=$IN/genotype_100markers.bgen.bgi --sampleFile=$IN/samplelist.txt --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --rangestoIncludeFile=$IN/includerange_oneline.txt
+bgen_ranges3	b_default	--bgenFile=$IN/genotype_100markers.bgen --bgenFileIndex=$IN/genotype_100markers.bgen.bgi --sampleFile=$IN/samplelist.txt --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --rangestoIncludeFile=$IN/includerange.txt
+bgen_noloco	b_noloco	--bgenFile=$IN/genotype_100markers.bgen --bgenFileIndex=$IN/genotype_100markers.bgen.bgi --sampleFile=$IN/samplelist.txt --AlleleOrder=ref-first --LOCO=FALSE --minMAF=0 --minMAC=0.5
+bgen_noloco_chrom	b_noloco	--bgenFile=$IN/genotype_100markers.bgen --bgenFileIndex=$IN/genotype_100markers.bgen.bgi --sampleFile=$IN/samplelist.txt --AlleleOrder=ref-first --LOCO=FALSE --chrom=1 --minMAF=0.05 --minMAC=20
+bgen_2chr	b_default	--bgenFile=$IN/genotype_100markers_2chr.bgen --bgenFileIndex=$IN/genotype_100markers_2chr.bgen.bgi --sampleFile=$IN/genotype_100markers_2chr.sample --AlleleOrder=ref-first --chrom=2 --minMAF=0 --minMAC=0.5
+bgen_2chr_noloco	q_noloco	--bgenFile=$IN/genotype_100markers_2chr.bgen --bgenFileIndex=$IN/genotype_100markers_2chr.bgen.bgi --sampleFile=$IN/genotype_100markers_2chr.sample --AlleleOrder=ref-first --LOCO=FALSE --minMAF=0 --minMAC=0.5 --markers_per_chunk=30
+bgen_mean	q_default	--bgenFile=$IN/genotype_100markers.bgen --bgenFileIndex=$IN/genotype_100markers.bgen.bgi --sampleFile=$IN/samplelist.txt --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --impute_method=mean --dosage_zerod_MAC_cutoff=0
+bgen_include	b_include	--bgenFile=$IN/genotype_100markers.bgen --bgenFileIndex=$IN/genotype_100markers.bgen.bgi --sampleFile=$IN/samplelist.txt --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5
+vcf_gt_b	b_default	--vcfFile=$IN/genotype_100markers.vcf.gz --vcfFileIndex=$IN/genotype_100markers.vcf.gz.csi --vcfField=GT --chrom=1 --minMAF=0 --minMAC=0.5 --is_output_moreDetails=TRUE
+vcf_gt_q	q_default	--vcfFile=$IN/genotype_100markers.vcf.gz --vcfFileIndex=$IN/genotype_100markers.vcf.gz.csi --vcfField=GT --chrom=1 --minMAF=0 --minMAC=0.5
+vcf_gt_noloco	b_noloco	--vcfFile=$IN/genotype_100markers.vcf.gz --vcfFileIndex=$IN/genotype_100markers.vcf.gz.csi --vcfField=GT --LOCO=FALSE --chrom=1 --minMAF=0 --minMAC=0.5
+vcf_gt_nochrom	b_noloco	--vcfFile=$IN/genotype_100markers.vcf.gz --vcfFileIndex=$IN/genotype_100markers.vcf.gz.csi --vcfField=GT --LOCO=FALSE --minMAF=0 --minMAC=0.5
+vcf_gt_range	b_default	--vcfFile=$IN/genotype_100markers.vcf.gz --vcfFileIndex=$IN/genotype_100markers.vcf.gz.csi --vcfField=GT --chrom=1 --minMAF=0 --minMAC=0.5 --rangestoIncludeFile=$IN/includerange_oneline.txt
+vcf_gt_ids	b_default	--vcfFile=$IN/genotype_100markers.vcf.gz --vcfFileIndex=$IN/genotype_100markers.vcf.gz.csi --vcfField=GT --chrom=1 --minMAF=0 --minMAC=0.5 --idstoIncludeFile=$IN/includeID.list_1
+vcf_gt_chunk	q_default	--vcfFile=$IN/genotype_100markers.vcf.gz --vcfFileIndex=$IN/genotype_100markers.vcf.gz.csi --vcfField=GT --chrom=1 --minMAF=0 --minMAC=0.5 --markers_per_chunk=30
+vcf_2chr	b_default	--vcfFile=$IN/genotype_100markers_2chr.vcf.gz --vcfFileIndex=$IN/genotype_100markers_2chr.vcf.gz.csi --vcfField=GT --chrom=2 --minMAF=0 --minMAC=0.5
+vcf_ds	q_default	--vcfFile=$IN/dosage_10markers.vcf.gz --vcfFileIndex=$IN/dosage_10markers.vcf.gz.csi --vcfField=DS --chrom=1 --minMAF=0 --minMAC=0.5
+vcf_ds_imputed	b_default	--vcfFile=$IN/dosage_10markers.vcf.gz --vcfFileIndex=$IN/dosage_10markers.vcf.gz.csi --vcfField=DS --chrom=1 --minMAF=0 --minMAC=0.5 --is_imputed_data=TRUE
+vcf_ds_asgt	b_default	--vcfFile=$IN/dosage_10markers.vcf.gz --vcfFileIndex=$IN/dosage_10markers.vcf.gz.csi --vcfField=GT --chrom=1 --minMAF=0 --minMAC=0.5
+vcf_missgt	b_default	--vcfFile=$IN/genotype_100markers_missGT.vcf.bgz --vcfFileIndex=$IN/genotype_100markers_missGT.vcf.bgz.csi --vcfField=GT --chrom=1 --minMAF=0 --minMAC=0.5 --is_output_moreDetails=TRUE
+vcf_missgt_mean	q_default	--vcfFile=$IN/genotype_100markers_missGT.vcf.bgz --vcfFileIndex=$IN/genotype_100markers_missGT.vcf.bgz.csi --vcfField=GT --chrom=1 --minMAF=0 --minMAC=0.5 --impute_method=mean
+vcf_missgt_minor	b_default	--vcfFile=$IN/genotype_100markers_missGT.vcf.bgz --vcfFileIndex=$IN/genotype_100markers_missGT.vcf.bgz.csi --vcfField=GT --chrom=1 --minMAF=0 --minMAC=0.5 --impute_method=minor --maxMissing=0.5
+vcf_withchr	b_default	--vcfFile=$IN/genotype_100markers_missGT.withchr.vcf.gz --vcfFileIndex=$IN/genotype_100markers_missGT.withchr.vcf.gz.csi --vcfField=GT --chrom=chr1 --minMAF=0 --minMAC=0.5
+vcf_10	b_default	--vcfFile=$IN/genotype_10markers.vcf.gz --vcfFileIndex=$IN/genotype_10markers.vcf.gz.csi --vcfField=GT --chrom=1 --minMAF=0 --minMAC=0.5
+vcf_10_miss	q_default	--vcfFile=$IN/genotype_10markers.missingness.vcf.gz --vcfFileIndex=$IN/genotype_10markers.missingness.vcf.gz.csi --vcfField=GT --chrom=1 --minMAF=0 --minMAC=0.5
+vcf_triallelic	b_default	--vcfFile=$IN/genotype_10markers_triallelic.vcf.gz --vcfFileIndex=$IN/genotype_10markers_triallelic.vcf.gz.csi --vcfField=GT --chrom=1 --minMAF=0 --minMAC=0.5
+vcf_triallelic_miss	b_default	--vcfFile=$IN/genotype_10markers_triallelic.missing.vcf.gz --vcfFileIndex=$IN/genotype_10markers_triallelic.missing.vcf.gz.csi --vcfField=GT --chrom=1 --minMAF=0 --minMAC=0.5
+vcf_allmissing	b_default	--vcfFile=$IN/genotype_10markers_triallelic.missing.withVarianceallMissing.vcf.gz --vcfFileIndex=$IN/genotype_10markers_triallelic.missing.withVarianceallMissing.vcf.gz.csi --vcfField=GT --chrom=1 --minMAF=0 --minMAC=0.5
+vcf_tbi	b_default	--vcfFile=$IN/genotype_100markers.vcf.gz --vcfFileIndex=$IN/genotype_100markers.vcf.gz.tbi --vcfField=GT --chrom=1 --minMAF=0 --minMAC=0.5
+sav_ds	q_default	--savFile=$IN/dosage_10markers.sav --savFileIndex=$IN/dosage_10markers.sav.s1r --vcfField=DS --chrom=1 --minMAF=0 --minMAC=0.5
+sav_ds_b	b_default	--savFile=$IN/dosage_10markers.sav --savFileIndex=$IN/dosage_10markers.sav.s1r --vcfField=DS --chrom=1 --minMAF=0 --minMAC=0.5 --is_imputed_data=TRUE

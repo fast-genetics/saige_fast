@@ -275,17 +275,41 @@ fn marker_order(bim: &[BimLine], o: &Opts) -> Result<Vec<(String, Vec<usize>)>, 
 }
 
 /// What the tests of one marker write.
-struct Line { text: String }
+pub struct Line { pub text: String }
+
+/// One marker as a reader of dosages hands it over: what SAIGE's `getOneMarker` returns.
+pub struct Variant {
+    pub chr: String,
+    /// the position as SAIGE prints it
+    pub pos: String,
+    pub id: String,
+    /// the two alleles in the order of the columns Allele1 and Allele2
+    pub allele1: String,
+    pub allele2: String,
+    /// frequency and count of Allele2 over the samples with a genotype, as the reader computes them
+    pub alt_freq: f64,
+    pub alt_counts: f64,
+    pub missing_rate: f64,
+    /// the imputation information of the marker (1 where the format has none)
+    pub info: f64,
+    /// the dosage of Allele2 of every sample of the model, in the order of the model
+    pub g: Vec<f64>,
+    /// the samples without a genotype (places in `g`, ascending)
+    pub missing: Vec<usize>,
+}
+
+struct Meta<'a> { chr: &'a str, pos: &'a str, id: &'a str, allele1: &'a str, allele2: &'a str }
+struct Groups { case_mean: f64, ctrl_mean: f64, case_hom: f64, case_het: f64, ctrl_hom: f64, ctrl_het: f64 }
 
 /// Vectors of the score test, kept between markers.
 #[derive(Default)]
-struct Work { x1: Vec<f64>, a1: Vec<f64>, res1: Vec<f64>, b: Vec<f64>, gt: Vec<f64> }
+pub struct Work { x1: Vec<f64>, a1: Vec<f64>, res1: Vec<f64>, b: Vec<f64>, gt: Vec<f64> }
 
 /// What a thread keeps between markers.
 #[derive(Default)]
 struct Scratch { codes: Vec<u8>, nonzero: Vec<usize>, g1: Vec<f64>, work: Work }
 
-struct Ctx<'a> {
+pub struct Ctx<'a> {
     m: &'a Model,
     o: &'a Opts,
     ratios: &'a Ratios,
@@ -475,6 +499,77 @@ impl Ctx<'_> {
             (&nonzero[..], &g1[..])
         };
         let is_carrier: [bool; 4] = std::array::from_fn(|c| val[c] != 0.0);
+        let codes: &[u8] = codes;
+        let zero = || -> Vec<usize> { codes.iter().enumerate().filter(|(_, &c)| !is_carrier[c as usize]).map(|(i, _)| i).collect() };
+        // the mean dosage and the genotype counts of the cases and of the controls (group 1 and group 0)
+        let groups = if m.binary {
+            let mean_of = |grp: usize, idx: &[usize]| -> f64 {
+                if whole { sum_of(&by[grp]) / idx.len() as f64 } else { mean(&idx.iter().map(|&i| val[codes[i] as usize]).collect::<Vec<f64>>()) }
+            };
+            let hom = |grp: usize| (0..4).filter(|&c| val[c] <= 2.0 && val[c] >= 1.5).map(|c| by[grp][c]).sum::<usize>() as f64;
+            let het = |grp: usize| (0..4).filter(|&c| val[c] < 1.5 && val[c] >= 0.5).map(|c| by[grp][c]).sum::<usize>() as f64;
+            Some(Groups { case_mean: mean_of(1, &m.case_idx), ctrl_mean: mean_of(0, &m.ctrl_idx), case_hom: hom(1), case_het: het(1), ctrl_hom: hom(0), ctrl_het: het(0) })
+        } else { None };
+        let pos = b.pos.to_string();
+        let meta = Meta { chr: &b.chr, pos: &pos, id: &b.id, allele1: t_ref, allele2: t_alt };
+        self.tail(&meta, g1, nonzero, &zero, flip, alt_counts, alt_freq, missing_rate, info, mac, groups, work)
+    }
+
+    /// One marker given as dosages (BGEN, VCF, SAV, PGEN): `imputeGenoAndFlip` and the sums over
+    /// all samples in SAIGE's order, then the tests.
+    pub fn marker_dosage(&self, v: &Variant, work: &mut Work) -> Result<Option<Line>, String> {
+        let (m, o, n) = (self.m, self.o, self.m.n);
+        let mut g = v.g.clone();
+        let num_missing = v.missing.len();
+        let (missing_rate, info) = (v.missing_rate, v.info);
+        let mut alt_freq = v.alt_freq;
+        let mut maf = alt_freq.min(1.0 - alt_freq);
+        let mut mac = maf * n as f64 * (1.0 - missing_rate) * 2.0;
+        if missing_rate > o.max_missing || maf < o.min_maf || mac < o.min_mac || info < o.min_info { return Ok(None); }
+        // imputeGenoAndFlip
+        let mut flip = false;
+        if alt_freq > 0.5 {
+            flip = true;
+            for x in g.iter_mut() { *x = 2.0 - *x; }
+            alt_freq = 1.0 - alt_freq;
+        }
+        if num_missing > 0 {
+            let impute_g = match o.impute.as_str() { "best_guess" => (2.0 * alt_freq).round(), "mean" => 2.0 * alt_freq, _ => 0.0 };
+            for &j in &v.missing { g[j] = impute_g; }
+            mac += impute_g * num_missing as f64;
+        }
+        if o.zerod_cutoff > 0.0 && mac <= o.zerod_mac_cutoff {
+            for x in g.iter_mut() { if x.abs() <= o.zerod_cutoff { *x = 0.0; } }
+        }
+        let mut alt_counts = accu(&g);
+        alt_freq = alt_counts / (2 * n) as f64;
+        if flip {
+            alt_freq = 1.0 - alt_freq;
+            alt_counts = (2 * n) as f64 - alt_counts;
+        }
+        mac = alt_counts.min((2 * n) as f64 - alt_counts);
+        maf = alt_freq.min(1.0 - alt_freq);
+        if maf < o.min_maf || mac < o.min_mac { return Ok(None); }
+        let nonzero: Vec<usize> = (0..n).filter(|&i| g[i] != 0.0).collect();
+        let g1: Vec<f64> = nonzero.iter().map(|&i| g[i]).collect();
+        let zero = || -> Vec<usize> { (0..n).filter(|&i| g[i] == 0.0).collect() };
+        let groups = if m.binary {
+            let d_case: Vec<f64> = m.case_idx.iter().map(|&i| g[i]).collect();
+            let d_ctrl: Vec<f64> = m.ctrl_idx.iter().map(|&i| g[i]).collect();
+            let hom = |d: &[f64]| d.iter().filter(|&&x| x <= 2.0 && x >= 1.5).count() as f64;
+            let het = |d: &[f64]| d.iter().filter(|&&x| x < 1.5 && x >= 0.5).count() as f64;
+            Some(Groups { case_mean: mean(&d_case), ctrl_mean: mean(&d_ctrl), case_hom: hom(&d_case), case_het: het(&d_case), ctrl_hom: hom(&d_ctrl), ctrl_het: het(&d_ctrl) })
+        } else { None };
+        let meta = Meta { chr: &v.chr, pos: &v.pos, id: &v.id, allele1: &v.allele1, allele2: &v.allele2 };
+        self.tail(&meta, &g1, &nonzero, &zero, flip, alt_counts, alt_freq, missing_rate, info, mac, groups, work)
+    }
+
+    /// The tests of one marker and its line (`getMarkerPval` and what `mainMarkerInCPP` writes):
+    /// `g1` the genotypes of the carriers `nonzero`, `zero` everyone else on demand.
+    #[allow(clippy::too_many_arguments)]
+    fn tail(&self, meta: &Meta, g1: &[f64], nonzero: &[usize], zero: &dyn Fn() -> Vec<usize>, flip: bool, alt_counts: f64, alt_freq: f64,
+            missing_rate: f64, info: f64, mac: f64, groups: Option<Groups>, work: &mut Work) -> Result<Option<Line>, String> {
+        let (m, o, n) = (self.m, self.o, self.m.n);
         let n_zero = n - nonzero.len();
         let ratio = self.var_ratio(mac);
         let er_allowed = mac <= o.max_mac_er && m.binary;
@@ -514,9 +609,7 @@ impl Ctx<'_> {
                 if converged { pval_text = if !sc.islog { fmt_e6(spa_p) } else { fmt_logp(spa_p) }; }
             }
         } else {
-            // everyone who is not a carrier, in order
-            let mut zero: Vec<usize> = Vec::with_capacity(n_zero);
-            for (i, &c) in codes.iter().enumerate() { if !is_carrier[c as usize] { zero.push(i); } }
+            let zero = zero();
             let p_er = er::exact_pvalue(g1, &m.res, &m.mu, m.case_idx.len(), nonzero, &zero)?;
             pval_text = fmt_e6(p_er);
             if p_er / 2.0 > 0.0 {
@@ -530,26 +623,20 @@ impl Ctx<'_> {
         let sgn = if flip { -1.0 } else { 1.0 };
         let mut t = String::with_capacity(160);
         let mut put = |s: &str| { if !t.is_empty() { t.push('\t'); } t.push_str(s); };
-        put(&b.chr); put(&b.pos.to_string()); put(&b.id); put(t_ref); put(t_alt);
+        put(meta.chr); put(meta.pos); put(meta.id); put(meta.allele1); put(meta.allele2);
         put(&fmt_g(alt_counts)); put(&fmt_g(alt_freq));
         put(&fmt_g(if o.imputed { info } else { missing_rate }));
         put(&fmt_g(sc.beta * sgn)); put(&fmt_g(sc.se)); put(&fmt_g(sc.tstat * sgn)); put(&fmt_g(sc.var1)); put(&pval_text);
-        if m.binary {
+        if let Some(gr) = groups {
             put(&pval_nospa);
             put(if converged { "true" } else { "false" });
-            // the mean dosage of the cases and of the controls (group 1 and group 0)
             let (n_case, n_ctrl) = (m.case_idx.len(), m.ctrl_idx.len());
-            let mean_of = |grp: usize, idx: &[usize]| -> f64 {
-                if whole { sum_of(&by[grp]) / idx.len() as f64 } else { mean(&idx.iter().map(|&i| val[codes[i] as usize]).collect::<Vec<f64>>()) }
-            };
-            let (mut af_case, mut af_ctrl) = (mean_of(1, &m.case_idx) / 2.0, mean_of(0, &m.ctrl_idx) / 2.0);
+            let (mut af_case, mut af_ctrl) = (gr.case_mean / 2.0, gr.ctrl_mean / 2.0);
             if flip { af_case = 1.0 - af_case; af_ctrl = 1.0 - af_ctrl; }
             put(&fmt_g(af_case)); put(&fmt_g(af_ctrl));
             put(&n_case.to_string()); put(&n_ctrl.to_string());
             if o.more {
-                let hom = |grp: usize| (0..4).filter(|&c| val[c] <= 2.0 && val[c] >= 1.5).map(|c| by[grp][c]).sum::<usize>() as f64;
-                let het = |grp: usize| (0..4).filter(|&c| val[c] < 1.5 && val[c] >= 0.5).map(|c| by[grp][c]).sum::<usize>() as f64;
-                let (mut ca_hom, ca_het, mut ct_hom, ct_het) = (hom(1), het(1), hom(0), het(0));
+                let (mut ca_hom, ca_het, mut ct_hom, ct_het) = (gr.case_hom, gr.case_het, gr.ctrl_hom, gr.ctrl_het);
                 if flip { ca_hom = n_case as f64 - ca_het - ca_hom; ct_hom = n_ctrl as f64 - ct_het - ct_hom; }
                 put(&fmt_g(ca_hom)); put(&fmt_g(ca_het)); put(&fmt_g(ct_hom)); put(&fmt_g(ct_het));
             }
