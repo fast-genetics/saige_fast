@@ -195,14 +195,15 @@ What to know about each (SAIGE's behaviour, reproduced; the long list is
   field is missing. `--idstoIncludeFile` matches `CHROM:POS:REF:ALT` built from the record,
   not the ID column, and the list must be in order of position; `--rangestoIncludeFile`
   always stops for these formats. Of a record with several alternative alleles the first is
-  used. SAV files of format versions 1 and 2 are read.
+  used; a VCF record without one (ALT `.`) is tested like any other and has `.` as
+  `Allele2`. A file that was cut short is read as far as SAIGE reads it, without an error:
+  the records before the cut. SAV files of format versions 1 and 2 are read.
 * **Threads:** for BGEN the threads decompress and decode the markers; for PLINK 2 the
   records are decoded in order by one thread and the rest is done on the others; a VCF or
   SAV file is parsed in order by one thread and only the tests run on the others, so these
   two gain little from threads.
 
-Refused with a message: BCF files, VCF files that are not compressed with bgzip, a VCF
-record whose ALT is `.`, `--vcfFilters`, `--groupFile` (set-based tests), a
+Refused with a message: BCF files, VCF files that are not compressed with bgzip, `--vcfFilters`, `--groupFile` (set-based tests), a
 sparse matrix, `--condition`, `--is_Firth_beta=TRUE`, `--is_fastTest=TRUE`,
 `--subSampleFile`, the X chromosome rewrite for males, `--is_overwrite_output=FALSE` (no
 restart; SAIGE's `.index` file is not written), `--max_MAC_for_ER` above 12.
