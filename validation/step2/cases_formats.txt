@@ -58,3 +58,24 @@ pgen_tri	b_default	--pgenPrefix=$PG/tri10 --AlleleOrder=ref-first --chrom=1 --mi
 pgen_miss	b_default	--pgenPrefix=$PG/miss10 --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --is_output_moreDetails=TRUE
 pgen_miss_mean	q_default	--pgenPrefix=$PG/miss10 --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --impute_method=mean
 pgen_miss_minor	b_default	--pgenPrefix=$PG/miss10 --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --impute_method=minor --maxMissing=0.5
+# PGEN input, the further filesets ($PM: simulated by make_pgen_more.R, made by make_pgen_inputs.sh): records that refer to an
+# earlier variant, lists against the other genotypes, dosages with and without phase, several alleles, one fixed width, a PLINK 1 file
+pgenm_ld_b	b_default	--pgenPrefix=$PM/ld --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --maxMissing=1 --is_output_moreDetails=TRUE
+pgenm_ld_q	q_default	--pgenPrefix=$PM/ld --AlleleOrder=ref-first --chrom=2 --minMAF=0 --minMAC=0.5
+pgenm_ld_noloco	q_noloco	--pgenPrefix=$PM/ld --AlleleOrder=ref-first --LOCO=FALSE --minMAF=0 --minMAC=0.5 --maxMissing=1 --impute_method=mean
+pgenm_ldshuf_b	b_default	--pgenPrefix=$PM/ldshuf --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --maxMissing=1
+pgenm_ldshuf_q	q_default	--pgenPrefix=$PM/ldshuf --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5
+pgenm_ds_q	q_default	--pgenPrefix=$PM/ds --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5
+pgenm_ds_b	b_default	--pgenPrefix=$PM/ds --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --is_imputed_data=TRUE --is_output_moreDetails=TRUE
+pgenm_ds_noloco	b_noloco	--pgenPrefix=$PM/ds --AlleleOrder=ref-first --LOCO=FALSE --minMAF=0 --minMAC=0.5 --impute_method=mean
+pgenm_multi	b_default	--pgenPrefix=$PM/multi --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5
+pgenm_multi_nophase_b	b_default	--pgenPrefix=$PM/multi_nophase --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --is_output_moreDetails=TRUE
+pgenm_multi_nophase_q	q_noloco	--pgenPrefix=$PM/multi_nophase --AlleleOrder=ref-first --LOCO=FALSE --minMAF=0 --minMAC=0.5
+pgenm_mix	q_noloco	--pgenPrefix=$PM/mix --AlleleOrder=ref-first --LOCO=FALSE --minMAF=0 --minMAC=0.5
+pgenm_multi_ac_b	b_default	--pgenPrefix=$PM/multi_ac --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --is_output_moreDetails=TRUE
+pgenm_multi_ac_q	q_noloco	--pgenPrefix=$PM/multi_ac --AlleleOrder=ref-first --LOCO=FALSE --minMAF=0 --minMAC=0.5
+pgenm_mix_ac_q	q_noloco	--pgenPrefix=$PM/mix_ac --AlleleOrder=ref-first --LOCO=FALSE --minMAF=0 --minMAC=0.5
+pgenm_mix_ac_b	b_default	--pgenPrefix=$PM/mix_ac --AlleleOrder=ref-first --chrom=2 --minMAF=0 --minMAC=0.5 --maxMissing=1
+pgenm_f2_q	q_default	--pgenPrefix=$PM/ld_f2 --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --maxMissing=1
+pgenm_bed_b	b_default	--pgenPrefix=$PM/ld_bed --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --maxMissing=1
+pgenm_fid	b_default	--pgenPrefix=$PM/ld_fid --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5
