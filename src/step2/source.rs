@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Step 2 on genotype files that hold dosages (BGEN, VCF, SAV): a reader hands over one
+//! Step 2 on genotype files that hold dosages (PGEN, BGEN, VCF, SAV): a reader hands over one
 //! marker after the other, as SAIGE's `Unified_getOneMarker` does, and the tests are those of
 //! the PLINK path (`Ctx::marker_dosage`).
 use super::{header, Ctx, Line, Model, Opts, Ratios, Variant, Work};
@@ -17,6 +17,7 @@ pub trait Source: Send {
 
 /// `setGenoInput()` for the formats other than PLINK: which reader, with SAIGE's checks.
 pub fn open(o: &Opts, m: &Model) -> Result<Box<dyn Source>, String> {
+    if !o.pgen.is_empty() { return super::pgen::open(o, &m.sample_ids); }
     if !o.bgen.is_empty() { return super::bgen::open(o, &m.sample_ids); }
     if !o.vcf.is_empty() || !o.sav.is_empty() { return super::vcf::open(o, &m.sample_ids); }
     Err("a genotype file is required: --bedFile, --bgenFile, --vcfFile or --savFile".to_string())
