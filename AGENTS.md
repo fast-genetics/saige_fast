@@ -368,7 +368,8 @@ session's random generator and leaves it in the state SAIGE leaves it in.
 * Do not compare a model of step 1 with one SAIGE fitted on several threads, or without
   `RCPP_PARALLEL_NUM_THREADS=1`: SAIGE's own models differ between numbers of threads. Compare
   with SAIGE on one thread.
-* Do not expect step 2 to need less CPU time than SAIGE's: it needs the same. Use the threads.
+* Do not expect step 2 without a sparse matrix to need less CPU time than SAIGE's: it needs
+  the same. Use the threads. (With `--sparseGRMFile` it needs less: `docs/BENCHMARKS.md`.)
 * saige_fast reads no table of statistics and no p-value: nothing here depends on one.
 
 # Part 2: improving this repository
