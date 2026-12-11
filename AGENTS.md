@@ -3,18 +3,18 @@
 saige_fast does three steps of SAIGE and writes SAIGE's files: the sparse genetic
 relationship matrix of `createSparseGRM.R` (SAIGE 1.5.1), the null model and the variance
 ratios of `step1_fitNULLGLMM.R` with the full or a sparse relationship matrix, and the single-variant
-tests of `step2_SPAtests.R` for a PLINK 1 or PLINK 2 fileset, a BGEN, VCF or SAV file (both
-SAIGE 1.5.3), for binary and quantitative traits. It also writes the sparse matrix in the
-formats of other programs. Not here: survival traits, set-based tests (SAIGE-GENE+),
-conditioning, Firth estimates. Part 1 is how to use it, part 2 how to work on this
-repository.
+tests and the set tests of SAIGE-GENE+ (BURDEN and SKAT-O) of `step2_SPAtests.R` for a PLINK 1
+or PLINK 2 fileset, a BGEN, VCF or SAV file (both SAIGE 1.5.3), for binary and quantitative
+traits. It also writes the sparse matrix in the formats of other programs. Not here: survival
+traits, conditioning, Firth estimates, the LD matrices of SAIGE-GENE+. Part 1 is how to use
+it, part 2 how to work on this repository.
 
 # Part 1: using the tool
 
 ## What of the original is here, and what is not
 
 saige_fast holds three commands of SAIGE: the sparse relationship matrix (SAIGE 1.5.1), the
-null model and the single-variant tests (SAIGE 1.5.3).
+null model, and the single-variant and set tests (SAIGE 1.5.3).
 
 | Here | As |
 |---|---|
@@ -22,12 +22,13 @@ null model and the single-variant tests (SAIGE 1.5.3).
 | The matrix in the formats of GCTA fastGWA and GRAB, and read into R for GMMAT, STAAR and GENESIS | `--export`, `exportSparseGRM`, `read_sparse_grm()` |
 | `step1_fitNULLGLMM.R` and `SAIGE::fitNULLGLMM()` for binary and quantitative traits, with the full relationship matrix or a sparse one | `fitNULLGLMM`, `fitNULLGLMM_fast()` in R |
 | `step2_SPAtests.R` and `SAIGE::SPAGMMATtest()`: the single-variant tests, with the saddlepoint approximation and the exact test of the rarest variants, on the genotype files SAIGE reads: PLINK 1 (`--bedFile`), PLINK 2 (`--pgenPrefix`), BGEN (`--bgenFile`), VCF (`--vcfFile`) and SAV (`--savFile`) | `SPAtests`, `SPAGMMATtest_fast()` in R |
+| The set tests of SAIGE-GENE+ in `step2_SPAtests.R` (`--groupFile`): BURDEN (`--r.corr=1`) and SKAT-O (`--r.corr=0`), with a sparse matrix and `--is_fastTest` | `SPAtests --groupFile=...` |
 
 | Not here | Why |
 |---|---|
 | Survival traits, the sex-specific options, the low-memory leave-one-chromosome-out of step 1, a sparse matrix for the variance ratios only | not ported yet; refused with a message |
-| Conditioning, Firth estimates, `--is_fastTest`, a sparse matrix in step 2, `--vcfFilters`, BCF files and VCF files that are not compressed with bgzip | not ported yet; refused with a message |
-| The set-based tests of SAIGE-GENE+, SAIGE-QTL, RareEffect, the LD matrices | not ported; SAIGE-GENE+ is the next part proposed in fast-genetics/skills, issue 56 |
+| Conditioning, Firth estimates, `--vcfFilters`, BCF files and VCF files that are not compressed with bgzip | not ported yet; refused with a message |
+| SAIGE-QTL, RareEffect, the LD matrices of SAIGE-GENE+ (step 3) | not ported |
 
 To have a part added, look first whether it is listed here, then propose it in an issue of
 [fast-genetics/skills](https://github.com/fast-genetics/skills/issues) that names this tool: a part
@@ -223,10 +224,16 @@ outside SAIGE's range (`--maxMissing` 0 to 1, `--minMAC` at least 0.5, `--minMAF
 `--dosage_zerod_MAC_cutoff` from `--dosage_zerod_cutoff` to 100, `--max_MAC_for_ER` at
 least 0), `--markers_per_chunk` below 1000.
 
-Refused with a message: BCF files, VCF files that are not compressed with bgzip, `--vcfFilters`, `--groupFile` (set-based tests), a
-sparse matrix, `--condition`, `--is_Firth_beta=TRUE`, `--is_fastTest=TRUE`,
-`--subSampleFile`, the X chromosome rewrite for males, `--is_overwrite_output=FALSE` (no
-restart; SAIGE's `.index` file is not written), `--max_MAC_for_ER` above 12.
+The set tests (`--groupFile`, with SAIGE's options for them, `saige_fast --help`) write
+SAIGE's region file and, where SAIGE writes them, `.singleAssoc.txt`, `.markerList.txt` and
+`.index`, byte for byte, with any number of threads. The scratch files SAIGE leaves behind
+(`_P1Mat_Chunk_*.bin`, `.singleAssoc.txt_temp`) are not written. What SAIGE does there, and
+what is copied: `docs/SAIGE_NOTES.md`, section 12.
+
+Refused with a message: BCF files, VCF files that are not compressed with bgzip, `--vcfFilters`,
+`--condition`, `--is_Firth_beta=TRUE`, `--subSampleFile`, the X chromosome rewrite for males,
+`--is_overwrite_output=FALSE` (no restart; for the single-variant tests SAIGE's `.index` file
+is not written), `--max_MAC_for_ER` above 12.
 
 ## For other programs
 
@@ -368,6 +375,8 @@ Steps 1 and 2:
 | `src/step2/pgen.rs` | PLINK 2: the variant and sample tables as SAIGE reads them, the records of the genotype file as pgenlib decodes one variant (the record types, the lists of differences, records that refer to an earlier variant, dosages) |
 | `src/step2/vcf.rs` | VCF and SAV as SAIGE reads them through savvy: the CSI index and which records a query of a region returns, the text of a record, a FORMAT field as numbers, what SAIGE computes from them; opens SAV files through `sav.rs` |
 | `src/step2/bgzf.rs` | a bgzip-compressed file block by block, with the virtual offsets the index is compared with |
+| `src/step2/region.rs`, `provisional.rs` | the set tests (`SAIGE.Region()` with `mainRegionInCPP()`); routines of R and Boost not yet in fast_core (the beta density of Boost in `long double`, with glibc's x87 functions) |
+| `validation/step2/cases_sets.txt`, `cases_small_sets.txt`, `make_set_inputs.sh`, `validation/synthetic/make_groups.py` | the set-test cases (SAIGE's example files; the bundled key, `tests/key/step12/s2g`) and their group files |
 | `src/step2/sav.rs` | SAV: the zstd frames, the S1R index, the records of format versions 1 and 2 (sparse vectors, the positional Burrows-Wheeler transform undone) |
 | `tests/step12.rs`, `tests/key/step12/` | the bundled answer key of both steps (SAIGE 1.5.3 on 240 simulated people); `fmt/` the same fileset in the other formats, `s2f/` SAIGE's results on them |
 | `validation/step2/cases_formats.txt`, `cases_small_formats.txt` | the step 2 cases on the other formats (SAIGE's example files; the bundled key) |
