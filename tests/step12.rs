@@ -162,3 +162,42 @@ fn step2_on_the_other_formats_gives_the_file_of_saige() {
     let _ = std::fs::remove_dir_all(&dir);
     assert!(bad.is_empty(), "different from SAIGE 1.5.3: {bad:?}");
 }
+
+/// Step 2 with a sparse relationship matrix and the fast test (validation/step2/cases_small_sparse.txt):
+/// SAIGE's models of validation/step2/models_small_sparse.txt (fitted with the full matrix and
+/// variance ratios for the sparse one, or with the sparse matrix and without variance ratios),
+/// on the PLINK fileset and on the other formats, on one and on three threads.
+#[test]
+fn step2_with_a_sparse_matrix_gives_the_file_of_saige() {
+    let dir = scratch("s2s");
+    let g = format!("{KEY}/sparse_relatednessCutoff_0.125_1000_randomMarkersUsed.sparseGRM.mtx");
+    let mut bad = Vec::new();
+    for c in cases("step2/cases_small_sparse.txt") {
+        let (name, model) = (&c[0], &c[1]);
+        let want = bytes_of(&format!("{KEY}/s2s/{name}.txt"));
+        let no_ratios = c.iter().any(|w| w == "@NOVR");
+        let words: Vec<String> = c[2..].iter().filter(|w| *w != "@NOVR").flat_map(|w| match w.as_str() {
+            "@BIG" => vec![format!("--bedFile={KEY}/small.bed")],
+            "@SPGRM" => vec![format!("--sparseGRMFile={g}"), format!("--sparseGRMSampleIDFile={g}.sampleIDs.txt")],
+            _ => vec![w.replace("$PG", &format!("{KEY}/fmt"))],
+        }).collect();
+        for threads in [1, 3] {
+            let mut a = options(&words);
+            a.entry("AlleleOrder".into()).or_insert("alt-first".into());
+            a.entry("LOCO".into()).or_insert("TRUE".into());
+            // the model file of svb is, byte for byte, the one of sb_default: only the variance ratios differ
+            let rda = if model == "svb" { "sb_default" } else { model.as_str() };
+            a.insert("GMMATmodelFile".into(), format!("{KEY}/s1/{rda}.rda"));
+            if !no_ratios { a.insert("varianceRatioFile".into(), format!("{KEY}/s1/{model}.varianceRatio.txt")); }
+            a.insert("nThreads".into(), threads.to_string());
+            let out = format!("{dir}/{name}.txt");
+            a.insert("SAIGEOutputFile".into(), out.clone());
+            match saige_fast::step2::run(a) {
+                Ok(()) => if bytes_of(&out) != want { bad.push(format!("{name}, {threads} thread(s)")); },
+                Err(e) => bad.push(format!("{name}, {threads} thread(s): {e}")),
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(bad.is_empty(), "different from SAIGE 1.5.3: {bad:?}");
+}

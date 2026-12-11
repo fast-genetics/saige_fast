@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! SAIGE's step 2, the single-variant association tests (`SPAGMMATtest()` of SAIGE 1.5.3
-//! without a sparse relationship matrix; the PLINK binary fileset here, the other genotype
-//! formats in `source.rs` and the readers beside it): the score test of every
+//! the PLINK binary fileset here, the other genotype formats in `source.rs` and the readers
+//! beside it, the sparse relationship matrix in `sigma.rs`): the score test of every
 //! marker against the null model of step 1, with the saddlepoint approximation for a binary
 //! trait and the exact test for its rarest variants, written as SAIGE writes its result file.
 pub mod bgen;
 pub mod er;
 pub mod num;
 pub mod pgen;
+pub mod sigma;
 pub mod source;
 pub mod spa;
 pub mod vcf;
@@ -35,9 +36,14 @@ pub const HELP: &str = "  saige_fast SPAtests <genotype file> --GMMATmodelFile=<
       --max_MAC_for_ER (4), --dosage_zerod_cutoff (0.2), --dosage_zerod_MAC_cutoff (10), --is_noadjCov (FALSE),
       --is_imputed_data (FALSE), --is_output_moreDetails (FALSE), --markers_per_chunk (10000), --idstoIncludeFile,
       --rangestoIncludeFile, --nThreads (1)
+      With a sparse relationship matrix (the variance ratio file needs the rows \"sparse\" of step 1 with
+      --useSparseGRMforVarRatio=TRUE, or is left out):
+      --sparseGRMFile=<.mtx> --sparseGRMSampleIDFile=<file> [--relatednessCutoff (0)]
+      --is_fastTest (FALSE)                 the test without the matrix first; with it when p is below the cut-off
+      --pval_cutoff_for_fastTest (0.05)     that cut-off (an argument of SAIGE's function; its script has no such option)
       Not ported, and refused when asked for: BCF and VCF files that are not bgzip-compressed, --vcfFilters,
-      set-based tests (--groupFile), a sparse relationship matrix, conditioning, Firth estimates, --is_fastTest,
-      sample subsets, the X chromosome rewrite for males, restarting an interrupted run.";
+      set-based tests (--groupFile), conditioning, Firth estimates, sample subsets, the X chromosome rewrite
+      for males, restarting an interrupted run.";
 
 /// The null model as step 2 uses it (`ReadModel()` and `setSAIGEobjInCPP()`).
 pub struct Model {
@@ -64,6 +70,8 @@ pub struct Model {
     pub ctrl_idx: Vec<usize>,
     pub sum_mu2: f64,
     pub sum_res: f64,
+    /// n x p, of a model fitted with a sparse matrix and without variance ratios (`m_isVarPsadj`)
+    pub sigma_ixx: Option<Vec<f64>>,
 }
 
 fn field<'a>(o: &'a Robj, name: &str) -> Result<&'a Robj, String> { o.get(name).ok_or_else(|| format!("the model file has no {name}")) }
@@ -126,28 +134,46 @@ impl Model {
         let case_idx: Vec<usize> = (0..n).filter(|&i| y[i] == 1.0).collect();
         let ctrl_idx: Vec<usize> = (0..n).filter(|&i| y[i] == 0.0).collect();
         let (sum_mu2, sum_res) = (accu(&mu2), accu(&res));
+        // Sigma_iXXSigma_iX: used by the test with a sparse matrix unless it is absent (ReadModel() then puts a 1 x 1 matrix there)
+        let sigma_ixx = match m.get("Sigma_iXXSigma_iX").and_then(|s| s.to_f64()) {
+            Some(v) if v.len() == n * p && !(n == 1 && p == 1) => Some(v),
+            Some(v) if v.len() > 1 => return Err(format!("Sigma_iXXSigma_iX of the model file has {} values, not {n} x {p}", v.len())),
+            _ => None,
+        };
         Ok(Model { binary, n, p, tau, sample_ids, y, x, mu, mu2, res, xv: nums(nk, "XV")?, xvx: nums(nk, "XVX")?, xxvx_inv: nums(nk, "XXVX_inv")?,
-                   xvx_inv_xv: nums(nk, "XVX_inv_XV")?, s_a: nums(nk, "S_a")?, case_idx, ctrl_idx, sum_mu2, sum_res })
+                   xvx_inv_xv: nums(nk, "XVX_inv_XV")?, s_a: nums(nk, "S_a")?, case_idx, ctrl_idx, sum_mu2, sum_res, sigma_ixx })
     }
 }
 
-/// The variance ratios of step 1 (`Get_Variance_Ratio()` without a sparse matrix).
-pub struct Ratios { pub null: Vec<f64>, pub null_noxadj: Vec<f64> }
+/// The variance ratios of step 1 (`Get_Variance_Ratio()`): for the test with the sparse matrix,
+/// for the test without it, and for the test without it and without covariate adjustment.
+pub struct Ratios { pub sparse: Vec<f64>, pub null: Vec<f64>, pub null_noxadj: Vec<f64> }
 
-fn read_ratios(path: &str) -> Result<Ratios, String> {
-    if path.is_empty() { return Ok(Ratios { null: vec![1.0], null_noxadj: vec![1.0] }); }
+fn read_ratios(path: &str, sparse_grm: bool) -> Result<Ratios, String> {
+    if !std::path::Path::new(path).exists() {
+        if !path.is_empty() { return Err(format!("varianceRatioFile is specified but the file {path} does not exist\n")); }
+        // no file: the ratio is 1 for the test that is made, and -1 marks the others as absent
+        return Ok(if sparse_grm { Ratios { sparse: vec![1.0], null: vec![-1.0], null_noxadj: vec![-1.0] } } else { Ratios { sparse: vec![-1.0], null: vec![1.0], null_noxadj: vec![1.0] } });
+    }
     let text = std::fs::read_to_string(path).map_err(|_| format!("varianceRatioFile is specified but the file {path} does not exist\n"))?;
     let rows: Vec<Vec<&str>> = text.lines().filter(|l| !l.trim().is_empty()).map(|l| l.split_whitespace().collect()).collect();
     let val = |t: &str| -> Result<f64, String> { match parse_double_regular(t.as_bytes(), b'.', Version::V1_18_6_1) { Some((v, used)) if used == t.len() => Ok(v), _ => Err(format!("{path}: not a number: {t}")) } };
     if rows.iter().all(|r| r.len() == 3) {
-        if rows.iter().any(|r| r[1] == "sparse") { return Err("the variance ratios were estimated with a sparse relationship matrix: step 2 with one is not ported yet".to_string()); }
         let pick = |kind: &str| -> Result<Vec<f64>, String> { rows.iter().filter(|r| r[1] == kind).map(|r| val(r[0])).collect() };
-        Ok(Ratios { null: pick("null")?, null_noxadj: pick("null_noXadj")? })
+        let mut sparse = pick("sparse")?;
+        if sparse.is_empty() {
+            if sparse_grm { return Err("sparse GRM is specified but the variance ratio for sparse GRM was not estimatedin Step 1. Pleae remove --sparseGRMFile and --sparseGRMSampleIDFile\n".to_string()); }
+            sparse = vec![-1.0];
+        }
+        Ok(Ratios { sparse, null: pick("null")?, null_noxadj: pick("null_noXadj")? })
     } else {
         let v: Vec<f64> = rows.iter().map(|r| val(r[0])).collect::<Result<_, _>>()?;
-        Ok(Ratios { null: v, null_noxadj: Vec::new() })
+        if sparse_grm { return Err(ONE_COLUMN_WITH_SPARSE.to_string()); }
+        Ok(Ratios { sparse: vec![-1.0], null: v, null_noxadj: Vec::new() })
     }
 }
+
+const ONE_COLUMN_WITH_SPARSE: &str = "a variance ratio file of one column (written before SAIGE 1.0.6) with a sparse relationship matrix: SAIGE 1.5.3 stops on it as well (object 'ratioVec_null_noXadj' not found)";
 
 #[derive(Clone)]
 pub struct Opts {
@@ -184,6 +210,13 @@ pub struct Opts {
     pub zerod_mac_cutoff: f64,
     pub max_mac_er: f64,
     pub noadj: bool,
+    /// `--sparseGRMFile`, `--sparseGRMSampleIDFile`, `--relatednessCutoff`
+    pub sparse_grm: String,
+    pub sparse_ids: String,
+    pub relatedness_cutoff: f64,
+    /// `--is_fastTest` as given (SAIGE switches it off in places: `fast_test_on`), `--pval_cutoff_for_fastTest`
+    pub fast_test: bool,
+    pub pval_cutoff: f64,
     pub ids_file: String,
     pub ranges_file: String,
     pub threads: usize,
@@ -201,16 +234,15 @@ pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
     let (vcf, vcf_index, vcf_field) = (take("vcfFile").unwrap_or_default(), take("vcfFileIndex").unwrap_or_default(), take("vcfField").unwrap_or_else(|| "DS".to_string()));
     let (sav, sav_index) = (take("savFile").unwrap_or_default(), take("savFileIndex").unwrap_or_default());
     let pgen = take("pgenPrefix").unwrap_or_default();
-    for k in ["groupFile", "sparseGRMFile", "sparseGRMSampleIDFile",
-              "condition", "subSampleFile", "sampleFile_male", "X_PARregion"] {
-        if let Some(v) = take(k) { if !v.is_empty() { return Err(format!("--{k} is not ported yet: step 2 makes the single-variant tests, without a sparse matrix, conditioning or a subset of the samples")); } }
+    for k in ["groupFile", "condition", "subSampleFile", "sampleFile_male", "X_PARregion"] {
+        if let Some(v) = take(k) { if !v.is_empty() { return Err(format!("--{k} is not ported yet: step 2 makes the single-variant tests, without conditioning or a subset of the samples")); } }
     }
-    for k in ["is_Firth_beta", "is_fastTest", "is_rewrite_XnonPAR_forMales", "is_single_in_groupTest", "is_no_weight_in_groupTest", "is_output_markerList_in_groupTest"] {
+    for k in ["is_Firth_beta", "is_rewrite_XnonPAR_forMales", "is_single_in_groupTest", "is_no_weight_in_groupTest", "is_output_markerList_in_groupTest"] {
         if let Some(v) = take(k) { if logical(&v, k)? { return Err(format!("--{k}=TRUE is not ported yet")); } }
     }
     if let Some(v) = take("is_overwrite_output") { if !logical(&v, "is_overwrite_output")? { return Err("--is_overwrite_output=FALSE (restarting an interrupted run) is not ported: the output file is always written anew".to_string()); } }
     if let Some(v) = take("vcfFilters") { if !v.is_empty() { return Err("--vcfFilters is not ported yet".to_string()); } }
-    for k in ["minGroupMAC_in_BurdenTest", "groups_per_chunk", "maxMAF_in_groupTest", "maxMAC_in_groupTest", "annotation_in_groupTest", "relatednessCutoff",
+    for k in ["minGroupMAC_in_BurdenTest", "groups_per_chunk", "maxMAF_in_groupTest", "maxMAC_in_groupTest", "annotation_in_groupTest",
               "MACCutoff_to_CollapseUltraRare", "markers_per_chunk_in_groupTest", "pCutoffforFirth", "weights.beta"] { let _ = take(k); }
     let bed = take("bedFile").unwrap_or_default();
     if bed.is_empty() && bgen.is_empty() && vcf.is_empty() && sav.is_empty() && pgen.is_empty() { return Err("a genotype file is required: --bedFile, --pgenPrefix, --bgenFile, --vcfFile or --savFile".to_string()); }
@@ -248,6 +280,11 @@ pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
         zerod_mac_cutoff: num(take("dosage_zerod_MAC_cutoff"), "dosage_zerod_MAC_cutoff", 10.0)?,
         max_mac_er: num(take("max_MAC_for_ER"), "max_MAC_for_ER", 4.0)?,
         noadj: flag(take("is_noadjCov"), "is_noadjCov", false)?,
+        sparse_grm: take("sparseGRMFile").unwrap_or_default(),
+        sparse_ids: take("sparseGRMSampleIDFile").unwrap_or_default(),
+        relatedness_cutoff: num(take("relatednessCutoff"), "relatednessCutoff", 0.0)?,
+        fast_test: flag(take("is_fastTest"), "is_fastTest", false)?,
+        pval_cutoff: num(take("pval_cutoff_for_fastTest"), "pval_cutoff_for_fastTest", 0.05)?,
         ids_file: take("idstoIncludeFile").unwrap_or_default(),
         ranges_file: take("rangestoIncludeFile").unwrap_or_default(),
         threads: num(take("nThreads"), "nThreads", 1.0)?.max(1.0) as usize,
@@ -359,6 +396,8 @@ pub struct Work {
     nonzero: Vec<usize>, g1: Vec<f64>, d: Vec<f64>,
     /// of a marker that gets the saddlepoint approximation: the genotypes adjusted for the covariates
     prod: Vec<f64>, adj: Vec<f64>,
+    /// of the test with the sparse matrix: the solve, and whether `adj` holds the adjusted genotypes of this marker
+    pcg: sigma::Pcg, has_adj: bool,
 }
 
 /// What a thread keeps between markers.
@@ -375,22 +414,43 @@ pub struct Ctx<'a> {
     /// for every sample of the model: 0 a control, 1 a case, 2 neither (a quantitative trait: 0)
     pub(crate) group: &'a [u8],
     pub(crate) tol1: f64,
+    /// the covariance matrix of the test with a sparse relationship matrix
+    pub(crate) sigma: Option<&'a sigma::Sigma>,
+    /// the fast test, after SAIGE's conditions for it
+    pub(crate) fast: bool,
 }
 
 struct Score { beta: f64, se: f64, pval_str: String, pval: f64, islog: bool, tstat: f64, var1: f64, var2: f64 }
 
+/// What `getMarkerPval` hands back: the score test, the p-value as text, the one without the
+/// saddlepoint approximation, and whether the approximation (or the exact test) gave the p-value.
+struct Pv { sc: Score, text: String, nospa: String, converged: bool }
+
+/// `std::stod` of a p-value as SAIGE printed it, 0 where it throws (a value below the smallest
+/// normal double is out of range for it).
+fn stod(text: &str) -> f64 {
+    match text.parse::<f64>() { Ok(v) if v != 0.0 && v.abs() < f64::MIN_POSITIVE => 0.0, Ok(v) => v, Err(_) => 0.0 }
+}
+
 impl Ctx<'_> {
-    fn var_ratio(&self, mac: f64) -> f64 {
-        let v = if self.o.noadj { &self.ratios.null_noxadj } else { &self.ratios.null };
-        if self.ratios.null.len() == 1 { return v[0]; }
-        // assignVarianceRatio
+    /// `assignSingleVarianceRatio(issparseforVR, isnoXadj)` and `assignVarianceRatio(MAC, issparseforVR, isnoXadj)`
+    fn var_ratio(&self, mac: f64, sparse: bool, noxadj: bool) -> Result<f64, String> {
+        let v = if sparse { &self.ratios.sparse } else if noxadj { &self.ratios.null_noxadj } else { &self.ratios.null };
+        let at = |i: usize| -> Result<f64, String> {
+            v.get(i).copied().ok_or_else(|| format!("the variance ratio file has no ratio {} of the kind '{}' (SAIGE stops here as well: index out of bounds)", i + 1, if sparse { "sparse" } else if noxadj { "null_noXadj" } else { "null" }))
+        };
+        if self.ratios.null.len() == 1 {
+            // one ratio of the kind 'null': SAIGE copies the vector into a row vector, which takes one number only
+            if v.len() != 1 { return Err(format!("the variance ratio file has one ratio of the kind 'null' and {} of the kind '{}' (SAIGE stops here as well: Mat::init(): requested size is not compatible with row vector layout)", v.len(), if sparse { "sparse" } else if noxadj { "null_noXadj" } else { "null" })); }
+            return Ok(v[0]);
+        }
         let (mut val, mut has) = (f64::NAN, false);
         for i in 0..self.cate_max.len() {
-            if mac <= self.cate_max[i] && mac > self.o.cate_min[i] { val = v[i]; has = true; }
+            if mac <= self.cate_max[i] && mac > *self.o.cate_min.get(i).ok_or("cateVarRatioMinMACVecExclude is too short")? { val = at(i)?; has = true; }
         }
-        if !has && mac <= self.o.cate_min[0] { val = v[0]; has = true; }
-        if !has && mac > *self.cate_max.last().unwrap() { val = *v.last().unwrap(); }
-        val
+        if !has && mac <= self.o.cate_min[0] { val = at(0)?; has = true; }
+        if !has && mac > *self.cate_max.last().unwrap() { val = at(v.len().max(1) - 1)?; }
+        Ok(val)
     }
 
     fn finish(&self, s: f64, var2: f64, ratio: f64) -> Score {
@@ -468,6 +528,28 @@ impl Ctx<'_> {
         let var2_c = m.sum_mu2 * fast_libm::pow(2.0 * freq, 2.0);
         let var2 = (var2_a - var2_b + var2_c) * m.tau[0];
         let s = (dot(&g1, &res1) - m.sum_res * (2.0 * freq)) / m.tau[0];
+        self.finish(s, var2, ratio)
+    }
+
+    /// `scoreTest` with the sparse covariance matrix: the genotypes adjusted for the covariates
+    /// (left in `w.adj`), Sigma x = g by conjugate gradients, the variance g' x.
+    fn score_sparse(&self, g1: &[f64], idx: &[usize], ratio: f64, w: &mut Work) -> Score {
+        let m = self.m;
+        let sigma = self.sigma.expect("a sparse matrix");
+        let (mut prod, mut gt) = (std::mem::take(&mut w.prod), std::mem::take(&mut w.adj));
+        self.adj_g(g1, idx, &mut prod, &mut gt);
+        let s = dot(&gt, &m.res) / m.tau[0];
+        let p2 = sigma.solve(&gt, &mut w.pcg);
+        let mut var2 = dot(p2, &gt);
+        if let Some(sx) = &m.sigma_ixx {
+            // var2m - t_gtilde.t() * m_Sigma_iXXSigma_iX * m_X.t() * t_P2Vec, as Armadillo orders the product: ((g' S) X') P2
+            let (n, p) = (m.n, m.p);
+            let t1 = gemv(true, n, p, sx, &gt);
+            gemv_into(false, n, p, &m.x, &t1, &mut prod);
+            var2 -= gemv(true, n, 1, p2, &prod)[0];
+        }
+        (w.prod, w.adj) = (prod, gt);
+        w.has_adj = true;
         self.finish(s, var2, ratio)
     }
 
@@ -636,17 +718,14 @@ impl Ctx<'_> {
         line
     }
 
-    /// The tests of one marker and its line (`getMarkerPval` and what `mainMarkerInCPP` writes):
-    /// `g1` the genotypes of the carriers `nonzero`, `zero` everyone else on demand.
+    /// `getMarkerPval`: the score test (with the sparse matrix, without covariate adjustment, or
+    /// the usual one), then the saddlepoint approximation or the exact test.
     #[allow(clippy::too_many_arguments)]
-    fn tail(&self, meta: &Meta, g1: &[f64], nonzero: &[usize], zero: &dyn Fn() -> Vec<usize>, flip: bool, alt_counts: f64, alt_freq: f64,
-            missing_rate: f64, info: f64, mac: f64, groups: Option<Groups>, work: &mut Work) -> Result<Option<Line>, String> {
+    fn marker_pval(&self, g1: &[f64], nonzero: &[usize], zero: &dyn Fn() -> Vec<usize>, er_allowed: bool, noadj: bool, sparse: bool, ratio: f64, work: &mut Work) -> Result<Pv, String> {
         let (m, o, n) = (self.m, self.o, self.m.n);
         let n_zero = n - nonzero.len();
-        let ratio = self.var_ratio(mac);
-        let er_allowed = mac <= o.max_mac_er && m.binary;
-        // getMarkerPval
-        let mut sc = if o.noadj { self.score_noadj(g1, nonzero, ratio) } else { self.score_fast(g1, nonzero, ratio, work) };
+        work.has_adj = false;
+        let mut sc = if !sparse && noadj { self.score_noadj(g1, nonzero, ratio) } else if sparse { self.score_sparse(g1, nonzero, ratio, work) } else { self.score_fast(g1, nonzero, ratio, work) };
         let pval_nospa = sc.pval_str.clone();
         let std_stat = sc.tstat.abs() / sc.var1.sqrt();
         let mut converged = false;
@@ -655,12 +734,12 @@ impl Ctx<'_> {
         if !is_er {
             if !std_stat.is_nan() && std_stat > o.spa_cutoff && m.binary {
                 let (mut prod, mut gt) = (std::mem::take(&mut work.prod), std::mem::take(&mut work.adj));
-                self.adj_g(g1, nonzero, &mut prod, &mut gt);
+                if !work.has_adj { self.adj_g(g1, nonzero, &mut prod, &mut gt); }
                 let p_comp = n_zero as f64 / n as f64;
                 let m1 = dot(&m.mu, &gt);
                 let q = sc.tstat / (sc.var1 / sc.var2).sqrt() + m1;
                 let qinv = if (q - m1) > 0.0 { -1.0 * (q - m1).abs() + m1 } else if (q - m1) == 0.0 { m1 } else { (q - m1).abs() + m1 };
-                let (spa_p, conv) = if p_comp >= 0.5 {
+                let (spa_p, conv) = if p_comp >= 0.5 && !sparse {
                     let g_nb: Vec<f64> = nonzero.iter().map(|&i| gt[i]).collect();
                     let mu_nb: Vec<f64> = nonzero.iter().map(|&i| m.mu[i]).collect();
                     let gmu_nb = dot(&g_nb, &mu_nb);
@@ -694,6 +773,28 @@ impl Ctx<'_> {
                 sc.se = 0.0;
             }
         }
+        Ok(Pv { sc, text: pval_text, nospa: pval_nospa, converged })
+    }
+
+    /// The tests of one marker and its line (`getMarkerPval` and what `mainMarkerInCPP` writes):
+    /// `g1` the genotypes of the carriers `nonzero`, `zero` everyone else on demand.
+    #[allow(clippy::too_many_arguments)]
+    fn tail(&self, meta: &Meta, g1: &[f64], nonzero: &[usize], zero: &dyn Fn() -> Vec<usize>, flip: bool, alt_counts: f64, alt_freq: f64,
+            missing_rate: f64, info: f64, mac: f64, groups: Option<Groups>, work: &mut Work) -> Result<Option<Line>, String> {
+        let (m, o, n) = (self.m, self.o, self.m.n);
+        // mainMarkerInCPP: with the fast test the first test is the one without the matrix
+        let has_sigma = self.sigma.is_some();
+        let sparse_cur = has_sigma && !self.fast;
+        let er_allowed = mac <= o.max_mac_er && m.binary;
+        let ratio = self.var_ratio(mac, sparse_cur, o.noadj)?;
+        let mut pv = self.marker_pval(g1, nonzero, zero, er_allowed, o.noadj, sparse_cur, ratio, work)?;
+        if self.fast && !er_allowed && stod(&pv.text) < o.pval_cutoff {
+            // the test again, with the covariates and, for the rarer markers, with the matrix
+            let sparse_cur = has_sigma && !(mac > o.cate_min.last().copied().unwrap_or(f64::NAN));
+            let ratio = self.var_ratio(mac, sparse_cur, false)?;
+            pv = self.marker_pval(g1, nonzero, zero, false, false, sparse_cur, ratio, work)?;
+        }
+        let Pv { sc, text: pval_text, nospa: pval_nospa, converged } = pv;
         let sgn = if flip { -1.0 } else { 1.0 };
         let mut t = String::with_capacity(160);
         let mut put = |s: &str| { if !t.is_empty() { t.push('\t'); } t.push_str(s); };
@@ -743,16 +844,25 @@ pub fn run(a: HashMap<String, String>) -> Result<(), String> {
     let t0 = std::time::Instant::now();
     let m = Model::load(&o.model_file, &o.chrom, o.loco)?;
     if m.binary && o.max_mac_er > er::MAX_CARRIERS as f64 { return Err(format!("--max_MAC_for_ER above {} is not ported (SAIGE itself warns above 4)", er::MAX_CARRIERS)); }
-    let ratios = read_ratios(&o.vr_file)?;
+    // setSparseSigma_new(), before the variance ratios are read
+    let sigma = if o.sparse_grm.is_empty() { None } else { Some(sigma::Sigma::load(&o.sparse_grm, &o.sparse_ids, o.relatedness_cutoff, &m)?) };
+    let ratios = read_ratios(&o.vr_file, sigma.is_some())?;
     if ratios.null.is_empty() { return Err(format!("{}: no variance ratio of the kind 'null'", o.vr_file)); }
-    if o.noadj && ratios.null_noxadj.len() != ratios.null.len() { return Err("--is_noadjCov=TRUE needs the variance ratios of the kind 'null_noXadj' (step 1 of SAIGE 1.5.3 or of saige_fast writes them)".to_string()); }
+    // SPAGMMATtest(): where the fast test is switched off, and where it stops
+    let mut fast = o.fast_test;
+    if fast && (!std::path::Path::new(&o.vr_file).exists() || o.pval_cutoff == 0.0) { fast = false; }
+    if sigma.is_none() && !o.noadj { fast = false; }
+    if fast && sigma.is_some() && ratios.null[0] == -1.0 {
+        return Err("Variance ratios estimated without GRM are not found, so the fast tests can't be performed.\n Please set is_fastTest=FALSE or re-run the variance ratio estimation in Step 1 with --skipModelFitting=TRUE using the most recent version of the program.\n".to_string());
+    }
+    if sigma.is_none() && o.noadj && ratios.null_noxadj.len() != ratios.null.len() { return Err("--is_noadjCov=TRUE needs the variance ratios of the kind 'null_noXadj' (step 1 of SAIGE 1.5.3 or of saige_fast writes them)".to_string()); }
     if ratios.null.len() > 1 {
         if ratios.null.len() != o.cate_min.len() { return Err("ERROR! The number of variance ratios are different from the length of cateVarRatioMinMACVecExclude\n".to_string()); }
         if o.cate_min.len() != o.cate_max.len() + 1 { return Err("ERROR! The length of cateVarRatioMaxMACVecInclude does not match with the lenght of cateVarRatioMinMACVecExclude (-1)\n".to_string()); }
     }
     let mut cate_max = o.cate_max.clone();
     cate_max.push(m.n as f64);
-    if o.bed.is_empty() { return source::run(&o, &m, &ratios, cate_max, t0); }
+    if o.bed.is_empty() { return source::run(&o, &m, &ratios, cate_max, sigma.as_ref(), fast, t0); }
     let bim = read_bim(&o.bim)?;
     // the samples of the model in the fileset
     let fam_text = std::fs::read_to_string(&o.fam).map_err(|e| format!("cannot read {}: {e}", o.fam))?;
@@ -766,7 +876,7 @@ pub fn run(a: HashMap<String, String>) -> Result<(), String> {
     let size = bed.metadata().map_err(|e| e.to_string())?.len();
     if size != 3 + (bpm as u64) * (bim.len() as u64) { return Err(format!("{}: its size does not fit {} samples and {} markers", o.bed, fam_ids.len(), bim.len())); }
     let group: Vec<u8> = (0..m.n).map(|i| if !m.binary { 0 } else if m.y[i] == 1.0 { 1 } else if m.y[i] == 0.0 { 0 } else { 2 }).collect();
-    let ctx = Ctx { m: &m, o: &o, ratios: &ratios, cate_max, pos_in_fam: &pos_in_fam, group: &group, tol1: fast_libm::pow(f64::EPSILON, 0.25) };
+    let ctx = Ctx { m: &m, o: &o, ratios: &ratios, cate_max, pos_in_fam: &pos_in_fam, group: &group, tol1: fast_libm::pow(f64::EPSILON, 0.25), sigma: sigma.as_ref(), fast };
     let file = std::fs::File::create(&o.out).map_err(|_| format!("Output file {} can't be opened\n", o.out))?;
     let mut out = std::io::BufWriter::with_capacity(1 << 20, file);
     out.write_all(header(m.binary, o.imputed, o.more).as_bytes()).map_err(|e| e.to_string())?;

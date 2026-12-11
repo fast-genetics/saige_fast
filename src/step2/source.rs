@@ -44,11 +44,11 @@ pub fn open(o: &Opts, m: &Model) -> Result<Box<dyn Source>, String> {
 }
 
 /// The tests over a source of dosages, written as SAIGE writes its result file.
-pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, t0: std::time::Instant) -> Result<(), String> {
+pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Option<&super::sigma::Sigma>, fast: bool, t0: std::time::Instant) -> Result<(), String> {
     let mut src = open(o, m)?;
     let none: [usize; 0] = [];
     let group: Vec<u8> = Vec::new();
-    let ctx = Ctx { m, o, ratios, cate_max, pos_in_fam: &none, group: &group, tol1: fast_libm::pow(f64::EPSILON, 0.25) };
+    let ctx = Ctx { m, o, ratios, cate_max, pos_in_fam: &none, group: &group, tol1: fast_libm::pow(f64::EPSILON, 0.25), sigma, fast };
     let file = std::fs::File::create(&o.out).map_err(|_| format!("Output file {} can't be opened\n", o.out))?;
     let mut out = std::io::BufWriter::with_capacity(1 << 20, file);
     out.write_all(header(m.binary, o.imputed, o.more).as_bytes()).map_err(|e| e.to_string())?;

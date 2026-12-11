@@ -1,0 +1,12 @@
+# Step 2 cases with a sparse relationship matrix on the small simulated fileset of the bundled
+# answer key: a name, the step 1 model (models_small_sparse.txt), then the options (@SPGRM,
+# @NOVR as in cases_sparse.txt; $PG: tests/key/step12/fmt).
+sp_b	svb	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_output_moreDetails=TRUE @SPGRM
+sp_b_fast	svb	@BIG --chrom=2 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE --pval_cutoff_for_fastTest=0.2 @SPGRM
+sp_b_fast_noadj	svb	@BIG --chrom=3 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE --is_noadjCov=TRUE
+sp_q_cate	svq_cate	@BIG --chrom=3 --LOCO=FALSE --minMAF=0 --minMAC=0.5 @SPGRM
+sp_q_cate_fast	svq_cate	@BIG --chrom=5 --LOCO=FALSE --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE --is_noadjCov=TRUE --pval_cutoff_for_fastTest=0.3 @SPGRM
+sp_b_novr	ssb_novr	@BIG --chrom=4 --LOCO=FALSE --minMAF=0 --minMAC=0.5 @NOVR @SPGRM
+sp_q_bgen_fast	svq_cate	--bgenFile=$PG/d.bgen --bgenFileIndex=$PG/d.bgen.bgi --AlleleOrder=ref-first --chrom=2 --LOCO=FALSE --minMAF=0 --minMAC=0.5 --is_imputed_data=TRUE --is_fastTest=TRUE @SPGRM
+sp_b_vcf	svb	--vcfFile=$PG/d.vcf.gz --vcfFileIndex=$PG/d.vcf.gz.csi --vcfField=DS --chrom=1 --minMAF=0 --minMAC=0.5 @SPGRM
+sp_b_pgen_fast	svb	--pgenPrefix=$PG/g --AlleleOrder=ref-first --chrom=2 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE --pval_cutoff_for_fastTest=0.5 @SPGRM

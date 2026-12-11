@@ -409,3 +409,45 @@ of a record are expanded in the workers. A batch of VCF or SAV records holds at 
   PLINK 1 fileset saige_fast writes the lines as the markers are tested; a run that ends
   well gives the same file either way, and no case of the key stops at a marker in the
   middle of such a fileset.
+
+## 11. Step 2 with a sparse relationship matrix and the fast test: what SAIGE does, and is copied
+
+* **The covariance matrix is built in R** (`setSparseSigma_new()`) before the variance
+  ratios are read: the matrix file is cut to the samples of the model, in the order of the
+  model, entries below `--relatednessCutoff` (0 in step 2) are removed, the rest is
+  multiplied by the second variance component, and the diagonal gets `1 / W` (binary) or
+  the first variance component (quantitative). The diagonal entries and the weights are
+  paired by place, not by sample: when a diagonal entry is missing or removed by the
+  cut-off, the samples after it get the weights of others. The number of IDs is not
+  compared with the size of the matrix. All of this is reproduced.
+* **The solve of every marker** is conjugate gradients with the diagonal as preconditioner,
+  stopped when the squared norm of the residual is at most 0.02, a number that is not
+  relative to anything, or after 100 steps. The p-value therefore rests on a solve of that
+  accuracy.
+* **With the matrix the saddlepoint approximation is always the full one**, and
+  `--is_noadjCov` is not used by the test with the matrix.
+* **Which variance ratios are needed.** The rows `sparse` are written by step 1 with
+  `--useSparseGRMforVarRatio=TRUE` only. A model fitted with `--useSparseGRMtoFitNULL=TRUE`
+  has the rows `null` and `null_noXadj`: step 2 with the matrix and that file stops
+  ("the variance ratio for sparse GRM was not estimatedin Step 1"). Without a variance
+  ratio file the ratio is 1 with the matrix. A model fitted with the sparse matrix and
+  `--skipVarianceRatioEstimation=TRUE` carries a correction of the variance for the
+  covariates (`Sigma_iXXSigma_iX`), which is then subtracted.
+* **A variance ratio file of one column stops SAIGE 1.5.3**, with or without the matrix
+  (`object 'ratioVec_null_noXadj' not found`). saige_fast stops with the matrix too;
+  without it it still reads such a file, as it did before.
+* **`--is_fastTest`** tests every marker without the matrix first and, when the p-value is
+  below the cut-off, again with the covariates and, unless the minor allele count is above
+  the last value of `--cateVarRatioMinMACVecExclude`, with the matrix. It is switched off
+  without a word of error when there is no variance ratio file, when the cut-off is 0, and
+  when there is neither a matrix nor `--is_noadjCov=TRUE`; so it also works without a
+  matrix when `--is_noadjCov=TRUE`. Markers that go to the exact test are not tested again.
+  The p-value compared with the cut-off is the printed text read back; a text that
+  `std::stod` cannot hold counts as 0.
+* **`--pval_cutoff_for_fastTest` is an argument of `SPAGMMATtest()` that
+  `step2_SPAtests.R` does not hand on:** with the script the cut-off is always 0.05.
+  saige_fast takes it as an option; the key for it was made with a copy of the script that
+  has the option added (`validation/step2/run_cases.sh`).
+* **None of the step 2 commands with `--sparseGRMFile` in SAIGE's `cmd.sh` is without
+  `--groupFile`:** the cases marked "cmd" in `validation/step2/cases_sparse.txt` are those
+  commands without the options of the set tests.

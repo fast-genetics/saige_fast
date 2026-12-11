@@ -30,6 +30,8 @@ one() {
   opts=${opts//@COV/--covarColList=x1,x2,a9,a10 --qCovarColList=a9,a10}
   opts=${opts//\$D/$D}
   opts=${opts//@SPARSE/--useSparseGRMtoFitNULL=TRUE --sparseGRMFile=$G --sparseGRMSampleIDFile=$G.sampleIDs.txt}
+  # @SPVR: the full matrix for the fit, the sparse one for a second set of variance ratios (the models of validation/step2/models_sparse.txt)
+  opts=${opts//@SPVR/--useSparseGRMforVarRatio=TRUE --sparseGRMFile=$G --sparseGRMSampleIDFile=$G.sampleIDs.txt}
   case "$opts" in *--phenoFile=*) ;; *) opts="$opts --phenoFile=$PHENO" ;; esac
   t0=$(date +%s)
   if [ "$MODE" = original ]; then

@@ -1,0 +1,25 @@
+# The step 1 models of the step 2 cases with a sparse relationship matrix (cases_sparse.txt),
+# in the format of validation/step1/cases.txt, for SAIGE only:
+#   CASES=validation/step2/models_sparse.txt bash validation/step1/run_cases.sh original <SAIGE extdata/input> s1s/ 8
+# @SPVR: fitted with the full matrix, a second set of variance ratios with the sparse one
+# (--useSparseGRMforVarRatio=TRUE): the ratio file then has the rows "sparse" step 2 asks for.
+v_b	@B @COV @SPVR
+v_b_noloco	@B @COV @SPVR --LOCO=FALSE
+v_b_cate	@B @COV @SPVR --isCateVarianceRatio=TRUE
+v_b_cate8	@B --covarColList=x1,x2 --qCovarColList=x2 @SPVR --isCateVarianceRatio=TRUE --cateVarRatioMinMACVecExclude=0.5,1.5,2.5,3.5,4.5,5.5,10.5,20.5 --cateVarRatioMaxMACVecInclude=1.5,2.5,3.5,4.5,5.5,10.5,20.5
+v_b_covfit	@B @COV @SPVR --isCovariateOffset=FALSE
+v_b_include	@B @COV @SPVR --SampleIDIncludeFile=$D/include.txt
+v_b_nocov	@B @SPVR
+v_q	@Q @COV @SPVR --invNormalize=TRUE
+v_q_noloco	@Q @COV @SPVR --invNormalize=TRUE --LOCO=FALSE
+v_q_cate	@Q @COV @SPVR --invNormalize=TRUE --isCateVarianceRatio=TRUE
+v_q_covfit	@Q @COV @SPVR --invNormalize=TRUE --isCovariateOffset=FALSE
+# fitted with the sparse matrix: the ratio file has no rows "sparse"; without variance ratios
+# the model holds the matrix of the variance adjustment (Sigma_iXXSigma_iX)
+s_b	@B @COV @SPARSE
+s_b_cate	@B @COV @SPARSE --isCateVarianceRatio=TRUE
+s_q	@Q @COV @SPARSE --invNormalize=TRUE
+s_b_novr	@B @COV @SPARSE --skipVarianceRatioEstimation=TRUE
+s_b_novr_covfit	@B @COV @SPARSE --skipVarianceRatioEstimation=TRUE --isCovariateOffset=FALSE
+s_q_novr	@Q @COV @SPARSE --invNormalize=TRUE --skipVarianceRatioEstimation=TRUE
+s_q_novr_covfit	@Q @COV @SPARSE --invNormalize=TRUE --skipVarianceRatioEstimation=TRUE --isCovariateOffset=FALSE

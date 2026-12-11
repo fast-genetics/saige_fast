@@ -1,0 +1,6 @@
+# The step 1 models of cases_small_sparse.txt on the small simulated fileset of the bundled
+# answer key (tests/key/step12), in the format of validation/step1/cases_small.txt, for SAIGE
+# only (see models_sparse.txt).
+svb	--phenoCol=y_binary --traitType=binary --covarColList=x1,x2 --qCovarColList=x2 @SPVR
+svq_cate	--phenoCol=y_quantitative --traitType=quantitative --invNormalize=TRUE --covarColList=x1,x2 --LOCO=FALSE --isCateVarianceRatio=TRUE @SPVR
+ssb_novr	--phenoCol=y_binary --traitType=binary --covarColList=x1,x2 --isCovariateOffset=FALSE @SPARSE --skipVarianceRatioEstimation=TRUE
