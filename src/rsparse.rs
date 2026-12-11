@@ -1,22 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The two files of a sparse relationship matrix as R reads them in SAIGE, also when they are
-//! damaged: the matrix through `Matrix::readMM()` (Matrix 1.7), the sample IDs through
-//! `data.table::fread(header = F, colClasses = "character")`, and the row of the matrix of every
-//! sample of the model as `merge()` pairs the two lists (R 4.5).
+//! damaged, through fast_core (each routine with its own key against the image of SAIGE 1.5.3):
+//! the matrix through `Matrix::readMM()` (Matrix 1.7-6, `fast_cholmod::matrix176::read_mm_scan`),
+//! the sample IDs through `data.table::fread(header = F, colClasses = "character")` (data.table
+//! 1.18.6.1, `fast_base::fread::one_character_column`), and the row of the matrix of every sample
+//! of the model as `merge()` pairs the two lists (R 4.5.2,
+//! `fast_rstats::text::merge_rows_with_repeats`).
 //!
-//! What R does with damaged files, and is done here:
+//! What R does with damaged files, and is done there:
 //! * `readMM()` reads the entries with `scan()`: one number after the other, across lines, at
 //!   most as many entries as the header counts. Entries after those are ignored. When the file
 //!   ends early the entries read are kept, with a warning; an entry cut after its column has
 //!   the value NA (the warnings say so); one cut before its column stops (`row/column indices
 //!   ... are not in 1:nrow`). A line starting with `%` after the line of the sizes stops.
 //! * `fread()` skips blank lines before the first ID; every later line is an ID, a blank one
-//!   the empty ID, `NA` the missing ID. The IDs are numbered from 1 in that order.
+//!   the empty ID, `NA` the missing ID. The IDs are numbered from 1 in that order. A file that
+//!   fread would read by rules fast_core does not port (separators, quotes, tabs) stops here.
 //! * `merge()` gives a sample of the model one row for each line of its ID; for an ID that is
 //!   there twice the two rows come in the order R's sort of the matches leaves them in.
-//!
-//! fast_cholmod's `read_mm` (fast_core) stops where a file ends within an entry; R reads on.
-use fast_base::NA_REAL;
+use fast_base::fread::{one_character_column, ColumnError, Version};
+use fast_cholmod::matrix176::read_mm_scan;
+use fast_rstats::text::merge_rows_with_repeats;
 
 /// The entries of a coordinate Matrix Market file as `readMM()` returns them.
 pub struct Mm {
@@ -34,161 +38,36 @@ pub struct Mm {
     pub warnings: Vec<String>,
 }
 
-/// Whitespace-separated words of the file, from a byte offset on.
-struct Words<'a> { b: &'a [u8], at: usize }
-
-impl<'a> Words<'a> {
-    fn next(&mut self) -> Option<&'a str> {
-        let b = self.b;
-        while self.at < b.len() && b[self.at].is_ascii_whitespace() { self.at += 1; }
-        if self.at >= b.len() { return None; }
-        let s = self.at;
-        while self.at < b.len() && !b[self.at].is_ascii_whitespace() { self.at += 1; }
-        Some(std::str::from_utf8(&b[s..self.at]).unwrap_or("\u{fffd}"))
-    }
-    /// `scan(comment.char = "%")`: a `%` starts a comment that runs to the end of the line
-    fn next_skipping_comments(&mut self) -> Option<&'a str> {
-        loop {
-            let b = self.b;
-            while self.at < b.len() && b[self.at].is_ascii_whitespace() { self.at += 1; }
-            if self.at < b.len() && b[self.at] == b'%' {
-                while self.at < b.len() && b[self.at] != b'\n' { self.at += 1; }
-                continue;
-            }
-            return self.next();
-        }
-    }
-}
-
-/// `scan(what = integer())` of one word: NA for "NA"
-fn r_int(w: &str) -> Result<Option<i64>, String> {
-    if w == "NA" { return Ok(None); }
-    let digits = w.strip_prefix(['+', '-']).unwrap_or(w);
-    if digits.is_empty() || !digits.bytes().all(|c| c.is_ascii_digit()) { return Err(format!("scan() expected 'an integer', got '{w}'")); }
-    match w.parse::<i64>() { Ok(v) if v.abs() <= i32::MAX as i64 => Ok(Some(v)), _ => Err(format!("scan() expected 'an integer', got '{w}'")) }
-}
-
-/// `scan(what = numeric())` of one word: R's NA for "NA"
-fn r_real(w: &str) -> Result<f64, String> {
-    if w == "NA" { return Ok(NA_REAL); }
-    w.parse::<f64>().map_err(|_| format!("scan() expected 'a real', got '{w}'"))
-}
-
 /// `Matrix::readMM(path)` of a coordinate file (the kind SAIGE reads).
 pub fn read_mm(path: &str) -> Result<Mm, String> {
     let bytes = std::fs::read(path).map_err(|e| format!("cannot open file '{path}': {e}"))?;
-    let mut w = Words { b: &bytes, at: 0 };
-    if w.next() != Some("%%MatrixMarket") { return Err("file is not a MatrixMarket file".to_string()); }
-    let typ = w.next().unwrap_or("").to_ascii_lowercase();
-    if typ != "matrix" { return Err(format!("type '{typ}' not recognized")); }
-    let repr = w.next().unwrap_or("").to_ascii_lowercase();
-    if repr != "coordinate" {
-        return Err(if repr == "array" { "a Matrix Market file of the representation 'array' is not read here".to_string() } else { format!("representation '{repr}' not recognized") });
-    }
-    let elt = w.next().unwrap_or("").to_ascii_lowercase();
-    let pattern = match elt.as_str() {
-        "real" | "integer" => false,
-        "pattern" => true,
-        "complex" => return Err("a Matrix Market file of complex numbers is not read here".to_string()),
-        _ => return Err(format!("element type '{elt}' not recognized")),
-    };
-    let sym = w.next().unwrap_or("").to_ascii_lowercase();
-    let symmetric = match sym.as_str() {
-        "general" => false,
-        "symmetric" => true,
-        "skew-symmetric" => return Err("symmetry form 'skew-symmetric' not yet implemented for reading".to_string()),
-        "hermitian" => return Err("symmetry form 'hermitian' not yet implemented for reading".to_string()),
-        _ => return Err(format!("symmetry form '{sym}' not recognized")),
-    };
-    let size = |v: Option<&str>| -> Result<usize, String> {
-        match r_int(v.unwrap_or(""))? { Some(k) if k >= 0 => Ok(k as usize), _ => Err("the sizes of the matrix are not read (NA or negative)".to_string()) }
-    };
-    let nr = size(w.next_skipping_comments())?;
-    let nc = size(w.next())?;
-    let nz = size(w.next())?;
-    // scan(nmax = nz, what = list(i = integer(), j = integer(), x = numeric()))
-    let per = if pattern { 2 } else { 3 };
-    let (mut i, mut j, mut x) = (Vec::new(), Vec::new(), Vec::new());
-    let mut words = 0usize;
-    while words < per * nz {
-        let Some(t) = w.next() else { break };
-        match words % per {
-            0 => i.push(r_int(t)?),
-            1 => j.push(r_int(t)?),
-            _ => x.push(r_real(t)?),
-        }
-        words += 1;
-    }
-    let mut warnings = Vec::new();
-    let k = i.len();
-    if words % per != 0 {
-        warnings.push("number of items read is not a multiple of the number of columns".to_string());
-        j.resize(k, None);
-        if !pattern { x.resize(k, NA_REAL); }
-    }
-    if k < nz { warnings.push(format!("readMM(): expected {nz} entries but found only {k}")); }
-    if i.iter().any(|v| !matches!(v, Some(a) if *a >= 1 && *a as usize <= nr)) { return Err(format!("readMM(): row indices 'i' are not in 1:nrow[={nr}]")); }
-    if j.iter().any(|v| !matches!(v, Some(a) if *a >= 1 && *a as usize <= nc)) { return Err(format!("readMM(): column indices 'j' are not in 1:ncol[={nc}]")); }
-    let i: Vec<usize> = i.iter().map(|v| v.unwrap() as usize - 1).collect();
-    let j: Vec<usize> = j.iter().map(|v| v.unwrap() as usize - 1).collect();
-    // new("dsTMatrix", uplo = "L", ...) and its validity
-    if symmetric {
-        if nr != nc { return Err("invalid class \u{201c}dsTMatrix\u{201d} object: Dim[1] != Dim[2] (matrix is not square)".to_string()); }
-        if (0..k).any(|e| i[e] < j[e]) { return Err("invalid class \u{201c}dsTMatrix\u{201d} object: uplo=\"L\" but there are entries above the diagonal".to_string()); }
-    }
-    if pattern { x = vec![1.0; k]; }
-    Ok(Mm { nr, nc, pattern, symmetric, i, j, x, warnings })
+    let r = read_mm_scan(&bytes);
+    let t = r.result.map_err(|e| e.to_string())?;
+    Ok(Mm { nr: t.nrow, nc: t.ncol, pattern: r.pattern, symmetric: t.symmetric, i: t.i, j: t.j, x: t.x, warnings: r.warnings })
 }
 
 /// `data.table::fread(path, header = F, colClasses = "character")[, 1]`: `None` for NA.
 pub fn read_ids(path: &str) -> Result<Vec<Option<String>>, String> {
     let bytes = std::fs::read(path).map_err(|e| format!("cannot open file '{path}': {e}"))?;
-    let text = String::from_utf8_lossy(&bytes);
-    let mut lines: Vec<&str> = text.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l)).collect();
-    if text.ends_with('\n') { lines.pop(); }
-    let blank = |l: &str| l.bytes().all(|c| c == b' ' || c == b'\t');
-    let first = lines.iter().position(|l| !blank(l)).unwrap_or(lines.len());
-    Ok(lines[first..].iter().map(|l| if blank(l) { Some(String::new()) } else if *l == "NA" { None } else { Some(l.to_string()) }).collect())
-}
-
-/// R's `isort_with_index()` (src/main/util.c): Shell's sort with the gaps 1, 4, 13, ...; it does
-/// not keep the order of equal values.
-fn isort_with_index(x: &mut [i64], indx: &mut [usize]) {
-    let n = x.len();
-    let mut h = 1usize;
-    while h <= n / 9 { h = 3 * h + 1; }
-    while h > 0 {
-        for i in h..n {
-            let (v, iv) = (x[i], indx[i]);
-            let mut j = i;
-            while j >= h && x[j - h] > v { x[j] = x[j - h]; indx[j] = indx[j - h]; j -= h; }
-            x[j] = v;
-            indx[j] = iv;
-        }
-        h /= 3;
-    }
+    one_character_column(&bytes, Version::V1_18_6_1).map_err(|e| match e {
+        ColumnError::Stop(m) => m,
+        ColumnError::NotPorted(m) => format!("{path}: {m}: how fread reads such a file is not ported"),
+    })
 }
 
 /// `merge(sampleInModel, sparseGRMSampleID, by.x = "IID", by.y = "sampleID")`, ordered by the
 /// place in the model: the rows of the matrix (from 0) that the samples of the model get, and
 /// how many samples of the model have none. A sample whose ID is there twice gets two rows.
 pub fn merge_rows(model_ids: &[String], grm_ids: &[Option<String>]) -> (Vec<usize>, usize) {
-    // bxy: the IDs of the model that the matrix has, in the order of the model
+    let x: Vec<Option<&str>> = model_ids.iter().map(|s| Some(s.as_str())).collect();
+    let y: Vec<Option<&str>> = grm_ids.iter().map(|s| s.as_deref()).collect();
+    let (rx, ry) = merge_rows_with_repeats(&x, &y);
+    // merge(sort = TRUE) then order(IndexInModel): the pairs sorted stably by the row of the model
+    let mut o: Vec<usize> = (0..rx.len()).collect();
+    o.sort_by_key(|&k| rx[k]);
+    let rows = o.iter().map(|&k| ry[k]).collect();
     let in_grm: std::collections::HashSet<&str> = grm_ids.iter().flatten().map(|s| s.as_str()).collect();
-    let mut at: std::collections::HashMap<&str, i64> = std::collections::HashMap::new();
-    let mut missing = 0usize;
-    for id in model_ids {
-        if in_grm.contains(id.as_str()) {
-            let k = at.len() as i64 + 1;
-            at.entry(id.as_str()).or_insert(k);
-        } else { missing += 1; }
-    }
-    // yinds = match(by, bxy, 0L), sorted as do_merge() sorts it; the rows of the model's samples
-    // follow in that order (do_merge pairs each sample with its run of equal values)
-    let mut y: Vec<i64> = grm_ids.iter().map(|g| g.as_deref().and_then(|s| at.get(s).copied()).unwrap_or(0)).collect();
-    let mut idx: Vec<usize> = (0..y.len()).collect();
-    isort_with_index(&mut y, &mut idx);
-    let rows = y.iter().zip(&idx).filter(|(v, _)| **v > 0).map(|(_, r)| *r).collect();
+    let missing = model_ids.iter().filter(|id| !in_grm.contains(id.as_str())).count();
     (rows, missing)
 }
 
@@ -229,6 +108,12 @@ mod tests {
         let f = d.join("ids.txt");
         std::fs::write(&f, "a\nNA\nb\n").unwrap();
         assert_eq!(read_ids(f.to_str().unwrap()).unwrap(), vec![Some("a".to_string()), None, Some("b".to_string())]);
+        // spaces at the end of an ID are dropped (0.4.0 kept them); a file fread could read as
+        // two columns is refused
+        std::fs::write(&f, "a \nb \nc \n").unwrap();
+        assert_eq!(read_ids(f.to_str().unwrap()).unwrap(), ["a", "b", "c"].iter().map(|v| Some(v.to_string())).collect::<Vec<_>>());
+        std::fs::write(&f, "a,b\nc,d\n").unwrap();
+        assert!(read_ids(f.to_str().unwrap()).unwrap_err().contains("not ported"));
         let _ = std::fs::remove_dir_all(&d);
     }
 
