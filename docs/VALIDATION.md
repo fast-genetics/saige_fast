@@ -255,7 +255,7 @@ result files are not in the repository; the rerun is below.
 
 *Additional check on simulated data* (not counted in the README): the simulated cohorts of
 `validation/synthetic/cohorts.tsv` in the four formats (`validation/synthetic/make_formats.sh`),
-the result file of saige_fast against SAIGE's with SAIGE's model: TODO-NUMBERS.
+the result file of saige_fast against SAIGE's with SAIGE's model: at 400,000 and at 800,000 people, quantitative and binary, in each of the five formats (PLINK, PGEN and BGEN with 100,000 markers, VCF and SAV with 5,000), the result file is SAIGE's byte for byte on 1 thread and on 32 (20 files, 40 runs of saige_fast; [BENCHMARKS.md](BENCHMARKS.md), section 8).
 
 **Not reached by any case.** PLINK 2 does not write them, and SAIGE's example data does not
 hold them, so these parts follow the code of SAIGE's readers without a run of SAIGE behind
