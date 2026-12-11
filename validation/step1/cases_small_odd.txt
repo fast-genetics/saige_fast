@@ -27,3 +27,11 @@ o1_e_noidsarg	--phenoCol=y_binary --traitType=binary --covarColList=x1,x2 --qCov
 o1_e_fit_noidsarg	--phenoCol=y_binary --traitType=binary --covarColList=x1,x2 --useSparseGRMtoFitNULL=TRUE --sparseGRMFile=$G
 o1_e_qcovar	--phenoCol=y_binary --traitType=binary --covarColList=x1 --qCovarColList=x2
 o1_e_phenocol	--phenoCol=y_none --traitType=binary --covarColList=x1,x2
+# --- entries of the matrix that are there more than once (added up in the order of the file, before the cut-off)
+o1_vr_dupsum	--phenoCol=y_binary --traitType=binary --covarColList=x1,x2 --qCovarColList=x2 --useSparseGRMforVarRatio=TRUE --sparseGRMFile=$SP/dupsum.mtx --sparseGRMSampleIDFile=$G.sampleIDs.txt
+o1_fit_dupsum	--phenoCol=y_binary --traitType=binary --covarColList=x1,x2 --qCovarColList=x2 --useSparseGRMtoFitNULL=TRUE --sparseGRMFile=$SP/dupsum.mtx --sparseGRMSampleIDFile=$G.sampleIDs.txt
+o1_fit_dupsum_cut	--phenoCol=y_quantitative --traitType=quantitative --invNormalize=TRUE --covarColList=x1,x2 --useSparseGRMtoFitNULL=TRUE --relatednessCutoff=0.06 --sparseGRMFile=$SP/dupsum.mtx --sparseGRMSampleIDFile=$G.sampleIDs.txt
+# --- no ID of the matrix among the samples of the model
+o1_e_xids	--phenoCol=y_binary --traitType=binary --covarColList=x1,x2 --qCovarColList=x2 --useSparseGRMtoFitNULL=TRUE --sparseGRMFile=$G --sparseGRMSampleIDFile=$SP/xids.ids.txt
+o1_e_vr_xids	--phenoCol=y_binary --traitType=binary --covarColList=x1,x2 --qCovarColList=x2 --useSparseGRMforVarRatio=TRUE --sparseGRMFile=$G --sparseGRMSampleIDFile=$SP/xids.ids.txt
+o1_e_xids_q	--phenoCol=y_quantitative --traitType=quantitative --invNormalize=TRUE --covarColList=x1,x2 --useSparseGRMtoFitNULL=TRUE --sparseGRMFile=$G --sparseGRMSampleIDFile=$SP/xids.ids.txt

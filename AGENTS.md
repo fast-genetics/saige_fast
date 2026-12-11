@@ -145,9 +145,9 @@ reproduced in fast_core). Only the samples of the sparse matrix are analysed.
 As SAIGE does, step 1 first creates `<prefix>.rda` (empty, also over one that is there) and
 `<prefix>.varianceRatio.txt` (when none is there), then checks the files and options; a stop
 after that leaves the two files empty, and a stop in the variance ratios leaves the model
-written. Damaged files of the sparse matrix (cut short, blank lines or a repeated ID in the
-file of IDs) are read as R reads them and give SAIGE's result or stop (`docs/SAIGE_NOTES.md`,
-section 11).
+written. Damaged files of the sparse matrix (cut short, an entry that is there more than once,
+blank lines or a repeated ID in the file of IDs, no ID among the samples of the model) are read
+as R reads them and give SAIGE's result or stop (`docs/SAIGE_NOTES.md`, section 11).
 
 Refused with a message: `--traitType=survival` and the other trait types,
 `--useSparseGRMforVarRatio=TRUE` together with `--useSparseGRMtoFitNULL=TRUE`, a matrix for
@@ -197,9 +197,9 @@ saige_fast SPAtests --bedFile=chr1.bed --bimFile=chr1.bim --famFile=chr1.fam --L
   fast test off without a message in some cases (no variance ratio file, a cut-off of 0);
   so does saige_fast.
 * Damaged files of the sparse matrix are read as R reads them: a matrix file cut short
-  gives NaN results where R reads a value as NA, a blank line in the file of IDs is an ID
-  (the IDs after it move by one), and an ID that is there twice pairs the rows as R's
-  `merge()` does; where SAIGE stops, saige_fast stops (`docs/SAIGE_NOTES.md`, section 11).
+  gives NaN results where R reads a value as NA, an entry that is there more than once is
+  added up as R adds it, a blank line in the file of IDs is an ID (the IDs after it move by
+  one), and an ID that is there twice pairs the rows as R's `merge()` does; where SAIGE stops, saige_fast stops (`docs/SAIGE_NOTES.md`, section 11).
 * A variance ratio file of one column stops, with or without the matrix, as in SAIGE 1.5.3.
   Up to 0.4.0 saige_fast read such a file when no matrix was given.
 * The result file is SAIGE's byte for byte, with any number of threads. Here the solves take

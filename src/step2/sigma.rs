@@ -58,16 +58,20 @@ impl Sigma {
             pos[k] = p;
         }
         // the entries among the samples of the model: (column, row, value), both triangles
+        // the subset converts the triplets to columns, and an entry that is there more than once
+        // is added up in the order of the file (Matrix's tsort), before the cut-off
+        let (cp, ci, cx) = fast_cholmod::matrix176::tsort(nr, nc, &mm.i, &mm.j, &mm.x);
         let mut entries: Vec<(u32, u32, f64)> = Vec::new();
-        for e in 0..mm.i.len() {
-            let (a, b) = (pos[mm.i[e]], pos[mm.j[e]]);
-            if a == usize::MAX || b == usize::MAX { continue; }
-            entries.push((b as u32, a as u32, mm.x[e]));
-            if mm.symmetric && a != b { entries.push((a as u32, b as u32, mm.x[e])); }
+        for c in 0..nc {
+            for k in cp[c]..cp[c + 1] {
+                let (a, b) = (pos[ci[k]], pos[c]);
+                if a == usize::MAX || b == usize::MAX { continue; }
+                entries.push((b as u32, a as u32, cx[k]));
+                if mm.symmetric && a != b { entries.push((a as u32, b as u32, cx[k])); }
+            }
         }
         // the triplets as R holds them after the subset: by column
         entries.sort_by(|p, q| (p.0, p.1).cmp(&(q.0, q.1)));
-        if entries.windows(2).any(|w| (w[0].0, w[0].1) == (w[1].0, w[1].1)) { return Err(format!("{mtx}: an entry is there twice")); }
         // which(x < relatednessCutoff) is removed
         entries.retain(|e| !(e.2 < cutoff));
         // x * tau[2]; then the diagonal entries, in their order, get 1 / W of the samples in

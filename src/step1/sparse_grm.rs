@@ -39,15 +39,20 @@ impl SparseGrm {
             if pos[k] != usize::MAX { return Err("a sample ID is there twice in the model".to_string()); }
             pos[k] = p;
         }
+        // drop0(tol = relatednessCutoff) of the whole matrix: first the conversion to columns, in
+        // which an entry that is there more than once is added up in the order of the file
+        // (Matrix's tsort), then the cut-off (NA is kept)
+        let (cp, ci, cx) = fast_cholmod::matrix176::tsort(nr, nc, &mm.i, &mm.j, &mm.x);
         let mut entries: Vec<(usize, usize, f64)> = Vec::new();
-        for e in 0..mm.i.len() {
-            let x = mm.x[e];
-            // drop0(tol = relatednessCutoff): NA is kept
-            if x.abs() <= cutoff { continue; }
-            let (a, b) = (pos[mm.i[e]], pos[mm.j[e]]);
-            if a == usize::MAX || b == usize::MAX { continue; }
-            entries.push((b, a, x));
-            if mm.symmetric && a != b { entries.push((a, b, x)); }
+        for c in 0..nc {
+            for k in cp[c]..cp[c + 1] {
+                let x = cx[k];
+                if x.abs() <= cutoff { continue; }
+                let (a, b) = (pos[ci[k]], pos[c]);
+                if a == usize::MAX || b == usize::MAX { continue; }
+                entries.push((b, a, x));
+                if mm.symmetric && a != b { entries.push((a, b, x)); }
+            }
         }
         // by column, then row
         entries.sort_by(|p, q| (p.0, p.1).cmp(&(q.0, q.1)));

@@ -59,4 +59,15 @@ awk '{ print } NR == 10 { print "" }' "$I" > "$D/blank.ids.txt"
 # one sample more in the matrix (without entries) whose ID is that of the fifth sample
 awk -v n="$n" 'NR == 1 { print; next } /^%/ && !s { print; next } !s { s = 1; print n + 1, n + 1, $3; next } { print }' "$G" > "$D/dupx.mtx"
 ( cat "$I"; sed -n 5p "$I" ) > "$D/dupx.ids.txt"
+# entries that are there more than once (R adds them up in the order of the file, before the
+# cut-off): the first diagonal entry once more (0.5); three new pairs of unrelated samples, the
+# first with 0.1, 0.2, 0.3 (the sum depends on the order), the second with -0.05 and 0.1 (the
+# sum is above 0 and below 0.06, the parts are not), the third with 0.25 and -0.25 (the sum is 0)
+awk -v n="$n" 'NR == 1 { print; next } /^%/ && !s { print; next } !s { s = 1; nz = $3; next } { e[$1 " " $2] = 1; l[++m] = $0 }
+  END { for (a = n; a > 100 && k < 3; a--) if (!((a " " (a - 100)) in e)) p[++k] = a " " (a - 100)
+        if (k < 3) exit 1
+        print n, n, nz + 8; for (t = 1; t <= m; t++) print l[t]
+        print "1 1 0.5"; print p[1], "0.1"; print p[2], "-0.05"; print p[1], "0.2"; print p[3], "0.25"; print p[2], "0.1"; print p[1], "0.3"; print p[3], "-0.25" }' "$G" > "$D/dupsum.mtx"
+# no ID of the matrix among the samples of a model
+sed 's/^/x/' "$I" > "$D/xids.ids.txt"
 ls -l "$D"

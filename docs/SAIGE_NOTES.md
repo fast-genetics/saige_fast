@@ -501,6 +501,19 @@ of a record are expanded in the workers. A batch of VCF or SAV records holds at 
     control characters or with a carriage return within a line; a matrix file with
     hexadecimal numbers, quotes in its header or control characters. Such files were read
     line by line up to 0.4.0, where fread may give other IDs or columns.
+  * An entry of the matrix file that is there more than once is added up, in the order of
+    the file, when R first converts the triplets to columns (Matrix's `tsort`): in step 1 in
+    `drop0()`, before the cut-off, in step 2 in the subset to the samples of the model, also
+    before the cut-off, and in the variance ratios with the sparse matrix in the Cholesky
+    factorisation. The same is done here (`fast_cholmod::matrix176::tsort`). A sum of 0 is
+    removed by `drop0()` in step 1 and stays an entry in step 2 (only values below the cut-off
+    go there). Up to 0.4.0 the fit with the sparse matrix kept the parts as entries of their
+    own (another model, without a message), and the development versions of step 2 refused
+    such a file.
+  * When no ID of the matrix is among the samples of the model, step 1 stops as SAIGE does,
+    in `lm.fit()` (`0 (non-NA) cases`), after creating its two files; up to 0.4.0 saige_fast
+    crashed there (exit status 101). Step 2 stops with SAIGE's message (`<n> samples were
+    not found in the sparse GRM`).
 * **Step 1 creates its two files before its checks:** `fitNULLGLMM()` empties
   `<prefix>.rda` (also one that is there) and creates `<prefix>.varianceRatio.txt` when none
   is there, before it checks the files of the sparse matrix, the phenotype file, the

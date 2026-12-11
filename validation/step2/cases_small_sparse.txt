@@ -25,3 +25,7 @@ sp_truncline	svb	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --sparseGRMFile=$SP/trun
 sp_trunci	svb	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --sparseGRMFile=$SP/trunc_i.mtx --sparseGRMSampleIDFile=$G.sampleIDs.txt
 sp_more	svb	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --sparseGRMFile=$SP/moreentries.mtx --sparseGRMSampleIDFile=$G.sampleIDs.txt
 sp_dup_novr	ssb_novr	@BIG --chrom=4 --LOCO=FALSE --minMAF=0 --minMAC=0.5 @NOVR --sparseGRMFile=$G --sparseGRMSampleIDFile=$SP/dup.ids.txt
+sp_dupsum	svb	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --sparseGRMFile=$SP/dupsum.mtx --sparseGRMSampleIDFile=$G.sampleIDs.txt
+sp_dupsum_cut	svb	@BIG --chrom=2 --minMAF=0 --minMAC=0.5 --relatednessCutoff=0.06 --sparseGRMFile=$SP/dupsum.mtx --sparseGRMSampleIDFile=$G.sampleIDs.txt
+sp_dupsum_novr	ssb_novr	@BIG --chrom=4 --LOCO=FALSE --minMAF=0 --minMAC=0.5 @NOVR --sparseGRMFile=$SP/dupsum.mtx --sparseGRMSampleIDFile=$G.sampleIDs.txt
+sp_xids	svb	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --sparseGRMFile=$G --sparseGRMSampleIDFile=$SP/xids.ids.txt
