@@ -97,14 +97,21 @@ pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
     o.sparse_grm_file = take("sparseGRMFile").unwrap_or_default();
     o.sparse_grm_ids = take("sparseGRMSampleIDFile").unwrap_or_default();
     o.relatedness_cutoff = num(take("relatednessCutoff"), "relatednessCutoff", 0.0)?;
+    // without variance ratios SAIGE sets useSparseGRMforVarRatio to FALSE
+    o.use_sparse_grm_vr = flag(take("useSparseGRMforVarRatio"), "useSparseGRMforVarRatio", false)? && !o.skip_variance_ratio;
     if o.use_sparse_grm_null {
         if o.sparse_grm_file.is_empty() || o.sparse_grm_ids.is_empty() { return Err("--useSparseGRMtoFitNULL=TRUE needs --sparseGRMFile and --sparseGRMSampleIDFile".to_string()); }
         if o.skip_variance_ratio { return Err("--skipVarianceRatioEstimation=TRUE with a sparse matrix is not ported yet".to_string()); }
+        if o.use_sparse_grm_vr { return Err("--useSparseGRMforVarRatio=TRUE together with --useSparseGRMtoFitNULL=TRUE is not ported yet".to_string()); }
         o.n_threads = 1;
+    } else if o.use_sparse_grm_vr {
+        // the same stops as SAIGE's
+        if !std::path::Path::new(&o.sparse_grm_file).exists() { return Err(format!("sparseGRMFile {} does not exist!", o.sparse_grm_file)); }
+        if !std::path::Path::new(&o.sparse_grm_ids).exists() { return Err(format!("sparseGRMSampleIDFile {} does not exist!", o.sparse_grm_ids)); }
     } else if !o.sparse_grm_file.is_empty() {
-        return Err("--sparseGRMFile without --useSparseGRMtoFitNULL=TRUE (a sparse matrix for the variance ratios only) is not ported yet".to_string());
+        return Err("--sparseGRMFile without --useSparseGRMtoFitNULL=TRUE or --useSparseGRMforVarRatio=TRUE is not ported yet".to_string());
     }
-    for (k, default) in [("usePCGwithSparseGRM", "FALSE"), ("useSparseGRMforVarRatio", "FALSE"), ("isLowMemLOCO", "FALSE"),
+    for (k, default) in [("usePCGwithSparseGRM", "FALSE"), ("isLowMemLOCO", "FALSE"),
                          ("skipModelFitting", "FALSE"), ("FemaleOnly", "FALSE"), ("MaleOnly", "FALSE"), ("pcgforUhatforSurvAnalysis", "FALSE")] {
         if let Some(v) = take(k) { if logical(&v, k)? != (default == "TRUE") { return Err(format!("--{k}={v} is not ported yet")); } }
     }

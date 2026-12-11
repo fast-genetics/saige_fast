@@ -18,7 +18,9 @@ fn options(words: &[String]) -> HashMap<String, String> {
     // @SPARSE: the sparse matrix SAIGE made of the bundled fileset
     let g = format!("{KEY}/sparse_relatednessCutoff_0.125_1000_randomMarkersUsed.sparseGRM.mtx");
     let sparse = [format!("--useSparseGRMtoFitNULL=TRUE"), format!("--sparseGRMFile={g}"), format!("--sparseGRMSampleIDFile={g}.sampleIDs.txt")];
-    let words: Vec<String> = words.iter().flat_map(|w| if w == "@SPARSE" { sparse.to_vec() } else { vec![w.clone()] }).collect();
+    // @SPVR: that matrix for a second set of variance ratios only
+    let spvr = [format!("--useSparseGRMforVarRatio=TRUE"), sparse[1].clone(), sparse[2].clone()];
+    let words: Vec<String> = words.iter().flat_map(|w| if w == "@SPARSE" { sparse.to_vec() } else if w == "@SPVR" { spvr.to_vec() } else { vec![w.clone()] }).collect();
     words.iter().map(|w| { let (k, v) = w.trim_start_matches("--").split_once('=').unwrap_or_else(|| panic!("an option without a value: {w}")); (k.to_string(), v.to_string()) }).collect()
 }
 
@@ -53,7 +55,9 @@ fn step1_gives_the_files_of_saige() {
     for c in cases("step1/cases_small.txt") {
         let name = &c[0];
         let (stream, vr) = step1(&c[1..], &format!("{dir}/{name}"));
-        let want = fast_rstats::serialize::gunzip(&bytes_of(&format!("{KEY}/s1/{name}.rda"))).unwrap();
+        // SAIGE's model file of svb is, byte for byte, the one of sb_default: the sparse matrix changes the variance ratios only
+        let rda = if name == "svb" { "sb_default" } else { name.as_str() };
+        let want = fast_rstats::serialize::gunzip(&bytes_of(&format!("{KEY}/s1/{rda}.rda"))).unwrap();
         let want_vr = String::from_utf8(bytes_of(&format!("{KEY}/s1/{name}.varianceRatio.txt"))).unwrap();
         if stream != want { bad.push(format!("{name}: the model")); }
         // the same on several threads (the sparse route runs on one)

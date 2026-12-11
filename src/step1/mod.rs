@@ -156,7 +156,7 @@ pub fn fit_full(o: &Opts, hook: &mut dyn Hook) -> Result<Run, String> {
     let mut fs = Fileset::open(&o.bed, &o.bim, &o.fam)?;
     log.push(format!("{}  samples have genotypes", fs.n));
     // with a sparse matrix only its samples are analysed, and no chromosome is left out
-    let sparse_ids: Option<Vec<String>> = if o.use_sparse_grm_null {
+    let sparse_ids: Option<Vec<String>> = if o.use_sparse_grm_null || o.use_sparse_grm_vr {
         if !std::path::Path::new(&o.sparse_grm_file).exists() { return Err(format!("sparseGRMFile {} does not exist!", o.sparse_grm_file)); }
         let t = std::fs::read_to_string(&o.sparse_grm_ids).map_err(|_| format!("sparseGRMSampleIDFile {} does not exist!", o.sparse_grm_ids))?;
         Some(t.lines().map(|l| l.trim_end_matches('\r').to_string()).filter(|l| !l.is_empty()).collect())
@@ -199,6 +199,8 @@ pub fn fit_full(o: &Opts, hook: &mut dyn Hook) -> Result<Run, String> {
         full.threads = o.n_threads.max(1);
         &mut full
     };
+    // getsubGRM() is also called when the sparse matrix is for the variance ratios only: its stops
+    if o.use_sparse_grm_vr { sparse_grm::SparseGrm::load(&o.sparse_grm_file, &o.sparse_grm_ids, o.relatedness_cutoff, &fr.ids, &mut log)?; }
     let fitted = if binary {
         fit::fit_binary(s, pr.family, &pr.y, &x, &offset, &pr.fit0.coefficients, &pr.fit0.linear_predictors, &fopts, hook)?
     } else {
@@ -231,7 +233,8 @@ pub fn fit_full(o: &Opts, hook: &mut dyn Hook) -> Result<Run, String> {
     let var_ratio = if !o.skip_variance_ratio {
         log.push("Start estimating variance ratios".to_string());
         let vo = varratio::VrOpts { num_markers: o.num_markers_vr, ratio_cv_cutoff: o.ratio_cv_cutoff, cate: o.cate_vr, cate_min_mac: o.cate_min_mac.clone(), cate_max_mac: o.cate_max_mac.clone(), include_nonauto: o.include_nonauto_vr };
-        Some(varratio::variance_ratios(s, &g.vr, pr.family, binary, &pr.y, x_score, &score.xv, &score.xxvx_inv, &fitted.eta, &fitted.mu, fitted.tau, &chr_all, &mut rng, &vo, hook, &mut log)?)
+        let sv = varratio::SparseVr { mtx: &o.sparse_grm_file, ids_file: &o.sparse_grm_ids, model_ids: &fr.ids };
+        Some(varratio::variance_ratios(s, if o.use_sparse_grm_vr { Some(&sv) } else { None }, &g.vr, pr.family, binary, &pr.y, x_score, &score.xv, &score.xxvx_inv, &fitted.eta, &fitted.mu, fitted.tau, &chr_all, &mut rng, &vo, hook, &mut log)?)
     } else { None };
     Ok(Run { frame: fr, prep: pr, geno: Some(g), fitted, loco: loco_fits, score, var_ratio, rng_final: rng, log })
 }

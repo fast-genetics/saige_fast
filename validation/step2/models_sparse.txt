@@ -1,6 +1,8 @@
 # The step 1 models of the step 2 cases with a sparse relationship matrix (cases_sparse.txt),
-# in the format of validation/step1/cases.txt, for SAIGE only:
+# in the format of validation/step1/cases.txt; they are step 1 cases as well:
 #   CASES=validation/step2/models_sparse.txt bash validation/step1/run_cases.sh original <SAIGE extdata/input> s1s/ 8
+#   CASES=validation/step2/models_sparse.txt bash validation/step1/run_cases.sh fast <SAIGE extdata/input> s1s/ 8
+# (saige_fast refuses the four models with --skipVarianceRatioEstimation=TRUE and a sparse matrix: not ported)
 # @SPVR: fitted with the full matrix, a second set of variance ratios with the sparse one
 # (--useSparseGRMforVarRatio=TRUE): the ratio file then has the rows "sparse" step 2 asks for.
 v_b	@B @COV @SPVR

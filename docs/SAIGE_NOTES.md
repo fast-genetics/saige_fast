@@ -452,3 +452,12 @@ of a record are expanded in the workers. A batch of VCF or SAV records holds at 
 * **None of the step 2 commands with `--sparseGRMFile` in SAIGE's `cmd.sh` is without
   `--groupFile`:** the cases marked "cmd" in `validation/step2/cases_sparse.txt` are those
   commands without the options of the set tests.
+* **The rows `sparse` of step 1** (`--useSparseGRMforVarRatio=TRUE`): the model is fitted
+  with the full matrix, and for every marker of the variance ratios the variance with the
+  sparse covariance matrix comes from R's `solve(sparseSigma, g, sparse = TRUE)`, a sparse
+  Cholesky factorisation of the Matrix package (CHOLMOD), reproduced through fast_core's
+  `fast_cholmod`. The matrix of this solve is the file as it is: `--relatednessCutoff` is
+  applied to another copy that the variance ratios do not use. Only the samples of the
+  sparse matrix are analysed. The model file is the one of a run without the option. Where
+  R would leave the Cholesky factorisation for another route (a pivot that is exactly zero,
+  an ordering by METIS), saige_fast stops with a message.
