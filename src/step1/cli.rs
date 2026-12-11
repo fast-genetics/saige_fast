@@ -8,6 +8,9 @@ pub const HELP: &str = "  saige_fast fitNULLGLMM --plinkFile=<prefix> --phenoFil
       Step 1 of SAIGE 1.5.3 (step1_fitNULLGLMM.R) with the full relationship matrix, or with a sparse one
       (--useSparseGRMtoFitNULL=TRUE --sparseGRMFile=<.mtx> --sparseGRMSampleIDFile=<file> [--relatednessCutoff]): the null model
       <prefix>.rda and the variance ratios <prefix>.varianceRatio.txt, both read by step 2 of SAIGE.
+      With --useSparseGRMforVarRatio=TRUE --sparseGRMFile=<.mtx> --sparseGRMSampleIDFile=<file> the model is
+      fitted with the full matrix, and the variance ratio file also gets the rows \"sparse\" that step 2 with a
+      sparse matrix needs.
       The options have SAIGE's names and defaults:
       --plinkFile | --bedFile --bimFile --famFile, --phenoFile, --phenoCol, --sampleIDColinphenoFile (IID),
       --traitType=binary|quantitative (binary), --invNormalize (FALSE), --covarColList=a,b, --qCovarColList=a,
@@ -18,8 +21,10 @@ pub const HELP: &str = "  saige_fast fitNULLGLMM --plinkFile=<prefix> --phenoFil
       --includeNonautoMarkersforVarRatio (FALSE), --minMAFforGRM (0.01), --maxMissingRateforGRM (0.15),
       --minCovariateCount (-1), --isDiagofKinSetAsOne (FALSE), --SampleIDIncludeFile,
       --outputPrefix_varRatio, --IsOverwriteVarianceRatioFile (FALSE), --nThreads, --memoryChunk, --SPAcutoff
-      Not ported, and refused when asked for: survival traits, a sparse matrix for the variance ratios
-      only, --usePCGwithSparseGRM=TRUE, sex-specific runs, --isLowMemLOCO=TRUE, --skipModelFitting=TRUE.";
+      Not ported, and refused when asked for: survival traits, --useSparseGRMforVarRatio=TRUE together with
+      --useSparseGRMtoFitNULL=TRUE, --skipVarianceRatioEstimation=TRUE with --useSparseGRMtoFitNULL=TRUE,
+      --sparseGRMFile without either option, --usePCGwithSparseGRM=TRUE, sex-specific runs, --isLowMemLOCO=TRUE,
+      --skipModelFitting=TRUE.";
 
 fn logical(v: &str, name: &str) -> Result<bool, String> {
     match v { "TRUE" | "T" | "true" | "True" => Ok(true), "FALSE" | "F" | "false" | "False" => Ok(false), _ => Err(format!("--{name}={v}: TRUE or FALSE is needed")) }
@@ -97,14 +102,16 @@ pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
     o.sparse_grm_file = take("sparseGRMFile").unwrap_or_default();
     o.sparse_grm_ids = take("sparseGRMSampleIDFile").unwrap_or_default();
     o.relatedness_cutoff = num(take("relatednessCutoff"), "relatednessCutoff", 0.0)?;
+    // without variance ratios SAIGE sets useSparseGRMforVarRatio to FALSE
+    o.use_sparse_grm_vr = flag(take("useSparseGRMforVarRatio"), "useSparseGRMforVarRatio", false)? && !o.skip_variance_ratio;
     if o.use_sparse_grm_null {
-        if o.sparse_grm_file.is_empty() || o.sparse_grm_ids.is_empty() { return Err("--useSparseGRMtoFitNULL=TRUE needs --sparseGRMFile and --sparseGRMSampleIDFile".to_string()); }
         if o.skip_variance_ratio { return Err("--skipVarianceRatioEstimation=TRUE with a sparse matrix is not ported yet".to_string()); }
+        if o.use_sparse_grm_vr { return Err("--useSparseGRMforVarRatio=TRUE together with --useSparseGRMtoFitNULL=TRUE is not ported yet".to_string()); }
         o.n_threads = 1;
-    } else if !o.sparse_grm_file.is_empty() {
-        return Err("--sparseGRMFile without --useSparseGRMtoFitNULL=TRUE (a sparse matrix for the variance ratios only) is not ported yet".to_string());
+    } else if !o.use_sparse_grm_vr && !o.sparse_grm_file.is_empty() {
+        return Err("--sparseGRMFile without --useSparseGRMtoFitNULL=TRUE or --useSparseGRMforVarRatio=TRUE is not ported yet".to_string());
     }
-    for (k, default) in [("usePCGwithSparseGRM", "FALSE"), ("useSparseGRMforVarRatio", "FALSE"), ("isLowMemLOCO", "FALSE"),
+    for (k, default) in [("usePCGwithSparseGRM", "FALSE"), ("isLowMemLOCO", "FALSE"),
                          ("skipModelFitting", "FALSE"), ("FemaleOnly", "FALSE"), ("MaleOnly", "FALSE"), ("pcgforUhatforSurvAnalysis", "FALSE")] {
         if let Some(v) = take(k) { if logical(&v, k)? != (default == "TRUE") { return Err(format!("--{k}={v} is not ported yet")); } }
     }
@@ -113,7 +120,8 @@ pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
     }
     for k in ["FemaleCode", "MaleCode"] { let _ = take(k); }
     if let Some(k) = a.keys().next() { return Err(format!("unknown option: --{k}")); }
-    if o.qcovars.iter().any(|q| !o.covars.contains(q)) { return Err("ERROR! all covariates in qCovarCol must be in covarColList\n".to_string()); }
+    // the stops of fitNULLGLMM() itself (the files of the sparse matrix, the categorical
+    // covariates, ...) come after it has created its output files: in run() and fit_full()
     Ok(o)
 }
 
@@ -125,8 +133,18 @@ pub fn run(mut a: HashMap<String, String>) -> Result<(), String> {
     let model_out = format!("{}.rda", o.output_prefix);
     let vr_prefix = if o.output_prefix_vr.is_empty() { o.output_prefix.clone() } else { o.output_prefix_vr.clone() };
     let vr_out = format!("{vr_prefix}.varianceRatio.txt");
-    if !o.skip_variance_ratio && std::path::Path::new(&vr_out).exists() && !o.overwrite_vr {
+    // fitNULLGLMM() first creates the model file (empty, also when one is there) and the variance
+    // ratio file (when none is there): every stop after this leaves them, as SAIGE's do
+    let create = |f: &str| if let Err(e) = std::fs::File::create(f) { eprintln!("Warning: cannot create file '{f}', reason '{e}'"); };
+    create(&model_out);
+    let exists = |f: &str| std::path::Path::new(f).exists();
+    if !o.skip_variance_ratio && !exists(&vr_out) { create(&vr_out); }
+    else if !o.skip_variance_ratio && !o.overwrite_vr {
         return Err(format!("WARNING: The variance ratio file {vr_out} already exists. The new variance ratios will be output to {vr_out}. In order to avoid overwriting the file, please remove the {vr_out} or use the argument outputPrefix_varRatio to specify a different prefix to output the variance ratio(s). Otherwise, specify --IsOverwriteVarianceRatioFile=TRUE so the file will be overwritten with new variance ratio(s)"));
+    }
+    if o.use_sparse_grm_null || o.use_sparse_grm_vr {
+        if !exists(&o.sparse_grm_file) { return Err(format!("sparseGRMFile {} does not exist!", o.sparse_grm_file)); }
+        if !exists(&o.sparse_grm_ids) { return Err(format!("sparseGRMSampleIDFile {} does not exist!", o.sparse_grm_ids)); }
     }
     let t = std::time::Instant::now();
     let run = fit_full(&o, &mut NoHook)?;
@@ -140,6 +158,8 @@ pub fn run(mut a: HashMap<String, String>) -> Result<(), String> {
         let text: String = run.rng_final.random_seed().iter().map(|v| format!("{v}\n")).collect();
         std::fs::write(&f, text).map_err(|e| format!("cannot write {f}: {e}"))?;
     }
+    // a stop in the variance ratios: the model is saved, the ratio file stays as it was
+    if let Some(e) = run.vr_error { return Err(e); }
     if let Some(lines) = &run.var_ratio {
         std::fs::write(&vr_out, varratio::file_text(lines)).map_err(|e| format!("cannot write {vr_out}: {e}"))?;
         eprintln!("Wrote {vr_out}");

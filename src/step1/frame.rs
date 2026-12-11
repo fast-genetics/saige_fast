@@ -219,6 +219,8 @@ pub fn build(o: &FrameOpts, log: &mut Vec<String>) -> Result<Frame, String> {
         y = keep.iter().map(|&i| y[i]).collect();
         for c in covar.iter_mut() { *c = keep.iter().map(|&i| c[i]).collect(); }
         log.push(format!("{}  samples who have non-missing phenotypes are also in the sparse GRM", ids.len()));
+        // none: SAIGE goes on and stops in lm.fit()
+        if ids.is_empty() { return Err("0 (non-NA) cases".to_string()); }
     }
     // merge with the samples of the genotype fileset, by the ID
     let mut place: HashMap<&String, usize> = HashMap::new();

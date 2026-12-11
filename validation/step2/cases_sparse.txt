@@ -1,0 +1,121 @@
+# Step 2 cases with a sparse relationship matrix, and the fast test, on SAIGE's example data:
+# a name, the step 1 model (validation/step2/models_sparse.txt), then the options.
+# @SPGRM is SAIGE's sparse matrix of its example fileset (--sparseGRMFile and
+# --sparseGRMSampleIDFile), $SP the directory of make_sparse_inputs.sh, @NOVR a run without
+# --varianceRatioFile; a case that names a --varianceRatioFile uses that one. SAIGE's own
+# examples with --sparseGRMFile in step 2 (extdata/cmd.sh) are all set-based tests; the cases
+# marked "cmd.sh" are those commands without the options of the sets.
+# --- the score test with the sparse matrix (models fitted with the full matrix)
+vb_default	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_output_moreDetails=TRUE @SPGRM
+vb_chr7	v_b	@BIG --chrom=7 --minMAF=0 --minMAC=0.5 @SPGRM
+vb_plain	v_b	@BIG --chrom=2 --minMAC=20 @SPGRM
+vb_maf	v_b	@BIG --chrom=3 --minMAF=0.05 --maxMissing=0.01 @SPGRM
+vb_noer	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --max_MAC_for_ER=0 @SPGRM
+vb_spa3	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --SPAcutoff=3 --is_output_moreDetails=TRUE @SPGRM
+vb_noadj	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_noadjCov=TRUE @SPGRM
+vb_reffirst	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --AlleleOrder=ref-first --is_output_moreDetails=TRUE @SPGRM
+vb_chunk	v_b	@BIG --chrom=4 --minMAF=0 --minMAC=0.5 --markers_per_chunk=1000 @SPGRM
+vb_noloco	v_b_noloco	@BIG --LOCO=FALSE --minMAF=0 --minMAC=0.5 @SPGRM
+vb_cate	v_b_cate	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 @SPGRM
+vb_cate8	v_b_cate8	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --cateVarRatioMinMACVecExclude=0.5,1.5,2.5,3.5,4.5,5.5,10.5,20.5 --cateVarRatioMaxMACVecInclude=1.5,2.5,3.5,4.5,5.5,10.5,20.5 @SPGRM
+vb_covfit	v_b_covfit	@BIG --chrom=2 --minMAF=0 --minMAC=0.5 --is_output_moreDetails=TRUE @SPGRM
+vb_include	v_b_include	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 @SPGRM
+vb_nocov	v_b_nocov	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 @SPGRM
+vb_small	v_b	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --is_output_moreDetails=TRUE @SPGRM
+vq_default	v_q	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_output_moreDetails=TRUE @SPGRM
+vq_plain	v_q	@BIG --chrom=2 --minMAC=20 @SPGRM
+vq_noloco	v_q_noloco	@BIG --LOCO=FALSE --minMAF=0 --minMAC=0.5 @SPGRM
+vq_cate	v_q_cate	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 @SPGRM
+vq_covfit	v_q_covfit	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 @SPGRM
+vq_noadj	v_q	@BIG --chrom=5 --minMAF=0 --minMAC=0.5 --is_noadjCov=TRUE @SPGRM
+# --- --relatednessCutoff of step 2 (entries below it are dropped: at 1 also diagonal entries)
+vb_relcut	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --relatednessCutoff=0.3 @SPGRM
+vq_relcut	v_q	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --relatednessCutoff=0.3 @SPGRM
+vb_relcut1	v_b	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --relatednessCutoff=1 @SPGRM
+vq_relcut1	v_q	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --relatednessCutoff=1 @SPGRM
+# --- the fast test: the test without the matrix first, the test with it when the p-value is below the cut-off
+vb_fast	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE --is_output_moreDetails=TRUE @SPGRM
+vb_fast_p01	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE --pval_cutoff_for_fastTest=0.01 @SPGRM
+vb_fast_p5	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE --pval_cutoff_for_fastTest=0.5 @SPGRM
+vb_fast_p1	v_b	@BIG --chrom=6 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE --pval_cutoff_for_fastTest=1 @SPGRM
+vb_fast_p0	v_b	@BIG --chrom=6 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE --pval_cutoff_for_fastTest=0 @SPGRM
+vb_fast_noadj	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE --is_noadjCov=TRUE @SPGRM
+vb_fast_noer	v_b	@BIG --chrom=3 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE --max_MAC_for_ER=0 --SPAcutoff=1 @SPGRM
+vb_fast_noloco	v_b_noloco	@BIG --LOCO=FALSE --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE @SPGRM
+vb_fast_cate	v_b_cate	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE @SPGRM
+vb_fast_cate_noadj	v_b_cate	@BIG --chrom=2 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE --is_noadjCov=TRUE --pval_cutoff_for_fastTest=0.2 @SPGRM
+vb_fast_cate8	v_b_cate8	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE --cateVarRatioMinMACVecExclude=0.5,1.5,2.5,3.5,4.5,5.5,10.5,20.5 --cateVarRatioMaxMACVecInclude=1.5,2.5,3.5,4.5,5.5,10.5,20.5 @SPGRM
+vb_fast_covfit	v_b_covfit	@BIG --chrom=2 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE @SPGRM
+vb_fast_include	v_b_include	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE --pval_cutoff_for_fastTest=0.3 @SPGRM
+vq_fast	v_q	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE @SPGRM
+vq_fast_p01	v_q	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE --pval_cutoff_for_fastTest=0.01 @SPGRM
+vq_fast_noadj	v_q	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE --is_noadjCov=TRUE @SPGRM
+vq_fast_noloco	v_q_noloco	@BIG --LOCO=FALSE --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE --pval_cutoff_for_fastTest=0.1 @SPGRM
+vq_fast_cate	v_q_cate	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE @SPGRM
+vq_fast_cate_noadj	v_q_cate	@BIG --chrom=2 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE --is_noadjCov=TRUE @SPGRM
+vq_fast_covfit	v_q_covfit	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE --pval_cutoff_for_fastTest=0.5 @SPGRM
+# --- without the matrix: a ratio file with rows "sparse", and the fast test with --is_noadjCov=TRUE
+nosp_b	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_output_moreDetails=TRUE
+nosp_q_cate	v_q_cate	@BIG --chrom=1 --minMAF=0 --minMAC=0.5
+nosp_b_fast	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE
+nosp_b_fast_noadj	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE --is_noadjCov=TRUE
+nosp_b_fast_noadj_cate	v_b_cate	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE --is_noadjCov=TRUE --pval_cutoff_for_fastTest=0.3
+nosp_q_fast_noadj	v_q	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE --is_noadjCov=TRUE
+nosp_q_fast_noadj_noloco	v_q_noloco	@BIG --LOCO=FALSE --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE --is_noadjCov=TRUE --pval_cutoff_for_fastTest=0.001
+nosp_idsonly	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --sparseGRMSampleIDFile=$SP/perm.mtx.sampleIDs.txt
+# --- the variance ratio file: none, without rows "sparse", of one column, without "null_noXadj"
+vb_novr	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 @NOVR @SPGRM
+vq_novr_fast	v_q	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 @NOVR --is_fastTest=TRUE @SPGRM
+sb_stop	s_b	@BIG --chrom=1 --LOCO=FALSE --minMAF=0 --minMAC=0.5 @SPGRM
+sb_cate_stop	s_b_cate	@BIG --chrom=1 --LOCO=FALSE --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE @SPGRM
+sb_plain_novr	s_b	@BIG --chrom=1 --LOCO=FALSE --minMAF=0 --minMAC=0.5 @NOVR @SPGRM
+sq_plain_novr	s_q	@BIG --chrom=1 --LOCO=FALSE --minMAF=0 --minMAC=0.5 @NOVR @SPGRM
+sb_novr	s_b_novr	@BIG --chrom=1 --LOCO=FALSE --minMAF=0 --minMAC=0.5 --is_output_moreDetails=TRUE @NOVR @SPGRM
+sb_novr_all	s_b_novr	@BIG --LOCO=FALSE --minMAF=0 --minMAC=0.5 @NOVR @SPGRM
+sb_novr_covfit	s_b_novr_covfit	@BIG --chrom=1 --LOCO=FALSE --minMAF=0 --minMAC=0.5 @NOVR @SPGRM
+sq_novr	s_q_novr	@BIG --chrom=1 --LOCO=FALSE --minMAF=0 --minMAC=0.5 @NOVR @SPGRM
+sq_novr_covfit	s_q_novr_covfit	@BIG --chrom=2 --LOCO=FALSE --minMAF=0 --minMAC=0.5 @NOVR @SPGRM
+sb_novr_fast	s_b_novr	@BIG --chrom=1 --LOCO=FALSE --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE @NOVR @SPGRM
+sb_novr_nosp	s_b_novr	@BIG --chrom=1 --LOCO=FALSE --minMAF=0 --minMAC=0.5 @NOVR
+sb_onecol	s_b	@BIG --chrom=1 --LOCO=FALSE --minMAF=0 --minMAC=0.5 --varianceRatioFile=$SP/onecol.txt @SPGRM
+sb_onecol2	s_b	@BIG --chrom=1 --LOCO=FALSE --minMAF=0 --minMAC=0.5 --varianceRatioFile=$SP/onecol2.txt @SPGRM
+nosp_onecol	s_b	@BIG --chrom=1 --LOCO=FALSE --minMAF=0 --minMAC=0.5 --varianceRatioFile=$SP/onecol.txt
+vb_noxadj	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --varianceRatioFile=$SP/noxadj.txt @SPGRM
+vb_noxadj_fast	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --varianceRatioFile=$SP/noxadj.txt --is_fastTest=TRUE @SPGRM
+vb_noxadj_fast_noadj	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --varianceRatioFile=$SP/noxadj.txt --is_fastTest=TRUE --is_noadjCov=TRUE @SPGRM
+vb_cate_mismatch	v_b_cate8	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 @SPGRM
+vb_novrfile	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --varianceRatioFile=$SP/none.txt @SPGRM
+# --- the matrix and its samples: another order, more and fewer samples than the model, both triangles, missing files
+vb_perm	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --sparseGRMFile=$SP/perm.mtx --sparseGRMSampleIDFile=$SP/perm.mtx.sampleIDs.txt
+vq_perm_fast	v_q	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE --sparseGRMFile=$SP/perm.mtx --sparseGRMSampleIDFile=$SP/perm.mtx.sampleIDs.txt
+vb_more	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --sparseGRMFile=$SP/more.mtx --sparseGRMSampleIDFile=$SP/more.mtx.sampleIDs.txt
+vb_general	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --sparseGRMFile=$SP/general.mtx --sparseGRMSampleIDFile=$SP/general.mtx.sampleIDs.txt
+vb_fewer	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --sparseGRMFile=$SP/first900.mtx --sparseGRMSampleIDFile=$SP/first900.mtx.sampleIDs.txt
+vb_nodiag	v_b	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --sparseGRMFile=$SP/nodiag.mtx --sparseGRMSampleIDFile=$SP/nodiag.mtx.sampleIDs.txt
+vb_idsmismatch	v_b	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --sparseGRMFile=$SP/more.mtx --sparseGRMSampleIDFile=$SP/perm.mtx.sampleIDs.txt
+vb_idsshort	v_b	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --sparseGRMFile=$SP/perm.mtx --sparseGRMSampleIDFile=$SP/first900.mtx.sampleIDs.txt
+vb_nomtx	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --sparseGRMFile=$SP/none.mtx --sparseGRMSampleIDFile=$SP/perm.mtx.sampleIDs.txt
+vb_noids	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --sparseGRMFile=$SP/perm.mtx
+vb_noidsfile	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --sparseGRMFile=$SP/perm.mtx --sparseGRMSampleIDFile=$SP/none.txt
+# --- the other genotype formats (cmd.sh: SAIGE's commands with --sparseGRMFile, without the options of the sets)
+bgen_vb	v_b	--bgenFile=$IN/genotype_100markers.bgen --bgenFileIndex=$IN/genotype_100markers.bgen.bgi --sampleFile=$IN/samplelist.txt --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --is_output_moreDetails=TRUE @SPGRM
+bgen_vb_fast	v_b	--bgenFile=$IN/genotype_100markers.bgen --bgenFileIndex=$IN/genotype_100markers.bgen.bgi --sampleFile=$IN/samplelist.txt --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE --pval_cutoff_for_fastTest=0.3 @SPGRM
+bgen_vq_imputed	v_q	--bgenFile=$IN/genotype_100markers.bgen --bgenFileIndex=$IN/genotype_100markers.bgen.bgi --sampleFile=$IN/samplelist.txt --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --is_imputed_data=TRUE --minInfo=0.3 @SPGRM
+bgen_cmd_cate	v_b_cate	--bgenFile=$IN/genotype_100markers.bgen --bgenFileIndex=$IN/genotype_100markers.bgen.bgi --sampleFile=$IN/samplelist.txt --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE @SPGRM
+bgen_cmd_cate8	v_b_cate8	--bgenFile=$IN/genotype_100markers.bgen --bgenFileIndex=$IN/genotype_100markers.bgen.bgi --sampleFile=$IN/samplelist.txt --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --is_fastTest=FALSE --cateVarRatioMinMACVecExclude=0.5,1.5,2.5,3.5,4.5,5.5,10.5,20.5 --cateVarRatioMaxMACVecInclude=1.5,2.5,3.5,4.5,5.5,10.5,20.5 @SPGRM
+bgen_cmd_q	v_q	--bgenFile=$IN/genotype_100markers.bgen --bgenFileIndex=$IN/genotype_100markers.bgen.bgi --sampleFile=$IN/samplelist.txt --AlleleOrder=ref-first --chrom=1 --LOCO=TRUE --minMAF=0 --minMAC=0.5 @SPGRM
+bgen_sb_novr	s_b_novr	--bgenFile=$IN/genotype_100markers.bgen --bgenFileIndex=$IN/genotype_100markers.bgen.bgi --sampleFile=$IN/samplelist.txt --AlleleOrder=ref-first --LOCO=FALSE --minMAF=0 --minMAC=0.5 @NOVR @SPGRM
+bgen_include_fast	v_b_include	--bgenFile=$IN/genotype_100markers.bgen --bgenFileIndex=$IN/genotype_100markers.bgen.bgi --sampleFile=$IN/samplelist.txt --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE --is_noadjCov=TRUE @SPGRM
+vcf_gt_vb	v_b	--vcfFile=$IN/genotype_100markers.vcf.gz --vcfFileIndex=$IN/genotype_100markers.vcf.gz.csi --vcfField=GT --chrom=1 --minMAF=0 --minMAC=0.5 --is_output_moreDetails=TRUE @SPGRM
+vcf_gt_vq_fast	v_q	--vcfFile=$IN/genotype_100markers.vcf.gz --vcfFileIndex=$IN/genotype_100markers.vcf.gz.csi --vcfField=GT --chrom=1 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE --pval_cutoff_for_fastTest=0.3 @SPGRM
+vcf_cmd_noloco	v_b_noloco	--vcfFile=$IN/genotype_100markers.vcf.gz --vcfFileIndex=$IN/genotype_100markers.vcf.gz.csi --vcfField=GT --LOCO=FALSE --chrom=1 --minMAF=0 --minMAC=0.5 @SPGRM
+vcf_ds_vq	v_q	--vcfFile=$IN/dosage_10markers.vcf.gz --vcfFileIndex=$IN/dosage_10markers.vcf.gz.csi --vcfField=DS --chrom=1 --minMAF=0 --minMAC=0.5 @SPGRM
+vcf_ds_vb_fast	v_b	--vcfFile=$IN/dosage_10markers.vcf.gz --vcfFileIndex=$IN/dosage_10markers.vcf.gz.csi --vcfField=DS --chrom=1 --minMAF=0 --minMAC=0.5 --is_imputed_data=TRUE --is_fastTest=TRUE --pval_cutoff_for_fastTest=0.9 @SPGRM
+vcf_missgt_vb	v_b	--vcfFile=$IN/genotype_100markers_missGT.vcf.bgz --vcfFileIndex=$IN/genotype_100markers_missGT.vcf.bgz.csi --vcfField=GT --chrom=1 --minMAF=0 --minMAC=0.5 --is_output_moreDetails=TRUE @SPGRM
+vcf_missgt_vq_mean	v_q	--vcfFile=$IN/genotype_100markers_missGT.vcf.bgz --vcfFileIndex=$IN/genotype_100markers_missGT.vcf.bgz.csi --vcfField=GT --chrom=1 --minMAF=0 --minMAC=0.5 --impute_method=mean --is_fastTest=TRUE --pval_cutoff_for_fastTest=0.5 @SPGRM
+sav_ds_vq	v_q	--savFile=$IN/dosage_10markers.sav --savFileIndex=$IN/dosage_10markers.sav.s1r --vcfField=DS --chrom=1 --minMAF=0 --minMAC=0.5 @SPGRM
+sav_ds_vb_fast	v_b	--savFile=$IN/dosage_10markers.sav --savFileIndex=$IN/dosage_10markers.sav.s1r --vcfField=DS --chrom=1 --minMAF=0 --minMAC=0.5 --is_imputed_data=TRUE --is_fastTest=TRUE --is_noadjCov=TRUE --pval_cutoff_for_fastTest=0.9 @SPGRM
+pgen_vb	v_b	--pgenPrefix=$PG/g100 --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --is_output_moreDetails=TRUE @SPGRM
+pgen_vq_fast	v_q	--pgenPrefix=$PG/g100 --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE --pval_cutoff_for_fastTest=0.3 @SPGRM
+pgen_big_vb	v_b	--pgenPrefix=$PG/big --AlleleOrder=ref-first --chrom=9 --minMAF=0 --minMAC=0.5 @SPGRM
+pgen_big_vq_fast_noloco	v_q_noloco	--pgenPrefix=$PG/big --AlleleOrder=ref-first --LOCO=FALSE --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE @SPGRM

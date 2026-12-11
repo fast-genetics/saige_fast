@@ -190,9 +190,9 @@ SPAGMMATtest_fast <- function(bgenFile = "", bgenFileIndex = "", sampleFile = ""
                               rangestoIncludeFile = "", chrom = "", max_missing = 0.15, impute_method = "best_guess", min_MAC = 0.5, min_MAF = 0,
                               min_Info = 0, is_imputed_data = FALSE, GMMATmodelFile = "", LOCO = TRUE, varianceRatioFile = "",
                               cateVarRatioMinMACVecExclude = c(10.5, 20.5), cateVarRatioMaxMACVecInclude = c(20.5), SPAcutoff = 2,
-                              SAIGEOutputFile = "", markers_per_chunk = 10000, condition = "", sparseGRMFile = "", sparseGRMSampleIDFile = "",
+                              SAIGEOutputFile = "", markers_per_chunk = 10000, condition = "", sparseGRMFile = "", sparseGRMSampleIDFile = "", relatednessCutoff = 0,
                               groupFile = "", dosage_zerod_cutoff = 0.2, dosage_zerod_MAC_cutoff = 10, is_output_moreDetails = FALSE,
-                              is_rewrite_XnonPAR_forMales = FALSE, is_Firth_beta = FALSE, is_overwrite_output = TRUE, is_fastTest = FALSE,
+                              is_rewrite_XnonPAR_forMales = FALSE, is_Firth_beta = FALSE, is_overwrite_output = TRUE, is_fastTest = FALSE, pval_cutoff_for_fastTest = 0.05,
                               max_MAC_use_ER = 4, subSampleFile = "", is_noadjCov = FALSE, nThreads = 1,
                               program = getOption("saige_fast.program", "saige_fast")) {
     program <- .saige_fast_program(program)
@@ -203,11 +203,11 @@ SPAGMMATtest_fast <- function(bgenFile = "", bgenFileIndex = "", sampleFile = ""
         maxMissing = max_missing, impute_method = impute_method, minMAC = min_MAC, minMAF = min_MAF, minInfo = min_Info, is_imputed_data = is_imputed_data,
         GMMATmodelFile = ex(GMMATmodelFile), LOCO = LOCO, varianceRatioFile = ex(varianceRatioFile),
         cateVarRatioMinMACVecExclude = cateVarRatioMinMACVecExclude, cateVarRatioMaxMACVecInclude = cateVarRatioMaxMACVecInclude, SPAcutoff = SPAcutoff,
-        SAIGEOutputFile = ex(SAIGEOutputFile), markers_per_chunk = markers_per_chunk, condition = condition, sparseGRMFile = sparseGRMFile,
-        sparseGRMSampleIDFile = sparseGRMSampleIDFile, groupFile = groupFile, dosage_zerod_cutoff = dosage_zerod_cutoff,
+        SAIGEOutputFile = ex(SAIGEOutputFile), markers_per_chunk = markers_per_chunk, condition = condition, sparseGRMFile = ex(sparseGRMFile),
+        sparseGRMSampleIDFile = ex(sparseGRMSampleIDFile), relatednessCutoff = relatednessCutoff, groupFile = groupFile, dosage_zerod_cutoff = dosage_zerod_cutoff,
         dosage_zerod_MAC_cutoff = dosage_zerod_MAC_cutoff, is_output_moreDetails = is_output_moreDetails,
         is_rewrite_XnonPAR_forMales = is_rewrite_XnonPAR_forMales, is_Firth_beta = is_Firth_beta, is_overwrite_output = is_overwrite_output,
-        is_fastTest = is_fastTest, max_MAC_for_ER = max_MAC_use_ER, subSampleFile = subSampleFile, is_noadjCov = is_noadjCov, nThreads = as.integer(nThreads))
+        is_fastTest = is_fastTest, pval_cutoff_for_fastTest = pval_cutoff_for_fastTest, max_MAC_for_ER = max_MAC_use_ER, subSampleFile = subSampleFile, is_noadjCov = is_noadjCov, nThreads = as.integer(nThreads))
     values <- values[!vapply(values, function(v) is.character(v) && length(v) == 1L && !nzchar(v), logical(1))]
     .saige_fast_run(program, .saige_fast_args("SPAtests", values))
     invisible(NULL)

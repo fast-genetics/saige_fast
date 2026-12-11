@@ -25,26 +25,35 @@ dependencies = [
 
 [[package]]
 name = "fast_base"
-version = "0.14.0"
-source = "git+https://github.com/fast-genetics/fast_core?tag=v0.14.0#e59cd59e18dba3476424785f23b7917b6b5a7f74"
+version = "0.18.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.18.0#ca347a69730c7fc4edf99192dc0b3143c4404d92"
 
 [[package]]
-name = "fast_libm"
-version = "0.14.0"
-source = "git+https://github.com/fast-genetics/fast_core?tag=v0.14.0#e59cd59e18dba3476424785f23b7917b6b5a7f74"
-
-[[package]]
-name = "fast_openblas"
-version = "0.14.0"
-source = "git+https://github.com/fast-genetics/fast_core?tag=v0.14.0#e59cd59e18dba3476424785f23b7917b6b5a7f74"
+name = "fast_cholmod"
+version = "0.18.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.18.0#ca347a69730c7fc4edf99192dc0b3143c4404d92"
 dependencies = [
  "fast_base",
 ]
 
 [[package]]
+name = "fast_libm"
+version = "0.18.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.18.0#ca347a69730c7fc4edf99192dc0b3143c4404d92"
+
+[[package]]
+name = "fast_openblas"
+version = "0.18.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.18.0#ca347a69730c7fc4edf99192dc0b3143c4404d92"
+dependencies = [
+ "fast_base",
+ "fast_libm",
+]
+
+[[package]]
 name = "fast_r_openblas"
-version = "0.14.0"
-source = "git+https://github.com/fast-genetics/fast_core?tag=v0.14.0#e59cd59e18dba3476424785f23b7917b6b5a7f74"
+version = "0.18.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.18.0#ca347a69730c7fc4edf99192dc0b3143c4404d92"
 dependencies = [
  "fast_base",
  "fast_libm",
@@ -54,8 +63,8 @@ dependencies = [
 
 [[package]]
 name = "fast_rlib"
-version = "0.14.0"
-source = "git+https://github.com/fast-genetics/fast_core?tag=v0.14.0#e59cd59e18dba3476424785f23b7917b6b5a7f74"
+version = "0.18.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.18.0#ca347a69730c7fc4edf99192dc0b3143c4404d92"
 dependencies = [
  "fast_base",
  "fast_libm",
@@ -63,8 +72,8 @@ dependencies = [
 
 [[package]]
 name = "fast_rstats"
-version = "0.14.0"
-source = "git+https://github.com/fast-genetics/fast_core?tag=v0.14.0#e59cd59e18dba3476424785f23b7917b6b5a7f74"
+version = "0.18.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.18.0#ca347a69730c7fc4edf99192dc0b3143c4404d92"
 dependencies = [
  "fast_base",
  "fast_libm",
@@ -73,8 +82,8 @@ dependencies = [
 
 [[package]]
 name = "fast_superlu"
-version = "0.14.0"
-source = "git+https://github.com/fast-genetics/fast_core?tag=v0.14.0#e59cd59e18dba3476424785f23b7917b6b5a7f74"
+version = "0.18.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.18.0#ca347a69730c7fc4edf99192dc0b3143c4404d92"
 dependencies = [
  "fast_openblas",
 ]
@@ -111,9 +120,10 @@ dependencies = [
 
 [[package]]
 name = "saige_fast"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "fast_base",
+ "fast_cholmod",
  "fast_libm",
  "fast_openblas",
  "fast_r_openblas",

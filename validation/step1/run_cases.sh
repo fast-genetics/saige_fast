@@ -18,6 +18,8 @@ mkdir -p "$OUT"
 W=${TMPDIR:-/tmp}/step1_$MODE; mkdir -p "$W"
 # the sparse matrix of the cases with @SPARSE: made by SAIGE from GRMSET when it is not there
 G=${G:-$OUT/sparse_relatednessCutoff_0.125_1000_randomMarkersUsed.sparseGRM.mtx}
+# SP: the directory of validation/step2/make_sparse_inputs.sh, for the cases with $SP
+SP=${SP:-}
 if [ "$MODE" = original ] && [ ! -s "$G" ]; then
   ( cd /app && RCPP_PARALLEL_NUM_THREADS=1 pixi run createSparseGRM.R --plinkFile=${GRMSET:-$IN/plinkforGRM_1000samples_10kMarkers} --outputPrefix=$OUT/sparse --nThreads=1 --numRandomMarkerforSparseKin=1000 --relatednessCutoff=0.125 ) > $OUT/sparse.log 2>&1
 fi
@@ -29,7 +31,12 @@ one() {
   opts=${opts//@Q/--phenoCol=y_quantitative --traitType=quantitative}
   opts=${opts//@COV/--covarColList=x1,x2,a9,a10 --qCovarColList=a9,a10}
   opts=${opts//\$D/$D}
+  # $SP: the files of validation/step2/make_sparse_inputs.sh; $G: the sparse matrix
+  opts=${opts//\$SP/$SP}
+  opts=${opts//\$G/$G}
   opts=${opts//@SPARSE/--useSparseGRMtoFitNULL=TRUE --sparseGRMFile=$G --sparseGRMSampleIDFile=$G.sampleIDs.txt}
+  # @SPVR: the full matrix for the fit, the sparse one for a second set of variance ratios (the models of validation/step2/models_sparse.txt)
+  opts=${opts//@SPVR/--useSparseGRMforVarRatio=TRUE --sparseGRMFile=$G --sparseGRMSampleIDFile=$G.sampleIDs.txt}
   case "$opts" in *--phenoFile=*) ;; *) opts="$opts --phenoFile=$PHENO" ;; esac
   t0=$(date +%s)
   if [ "$MODE" = original ]; then
@@ -37,7 +44,9 @@ one() {
     e=$?
     echo $e > $OUT/$name.exit
     cp $W/$name.log $OUT/
-    for f in rda varianceRatio.txt; do [ -s $W/$name.$f ] && cp $W/$name.$f $OUT/; done
+    for f in rda varianceRatio.txt; do [ -e $W/$name.$f ] && cp $W/$name.$f $OUT/; done
+    # what the run leaves: each file absent, empty or written
+    files $W/$name > $OUT/$name.files
     echo "$name: exit $e, $(( $(date +%s) - t0 )) s; $(grep -i "^Error\|ERROR" $W/$name.log | head -1 | cut -c1-150)"
   else
     saige_fast fitNULLGLMM $COMMON $opts --nThreads=1 --outputPrefix=$W/$name > $W/$name.log 2>&1
@@ -50,9 +59,13 @@ one() {
     if [ -s $OUT/$name.varianceRatio.txt ]; then
       if cmp -s $W/$name.varianceRatio.txt $OUT/$name.varianceRatio.txt; then r="$r; variance ratios the same bytes"; else r="$r; variance ratios DIFFERENT"; fi
     else [ -s $W/$name.varianceRatio.txt ] && r="$r; variance ratios written, SAIGE wrote none: DIFFERENT"; fi
+    if [ -f $OUT/$name.files ]; then
+      f=$(files $W/$name); [ "$f" = "$(cat $OUT/$name.files)" ] && r="$r; files left as SAIGE leaves them ($f)" || r="$r; files DIFFERENT (SAIGE: $(cat $OUT/$name.files); here: $f)"
+    fi
     [ $e -ne 0 ] && r="$r; $(tail -1 $W/$name.log | cut -c1-160)"
     echo "$name: $r, $(( $(date +%s) - t0 )) s"
   fi
 }
-export -f one; export MODE IN OUT D W COMMON PHENO G
+files() { for f in rda varianceRatio.txt; do if [ -s $1.$f ]; then echo -n "$f=written "; elif [ -e $1.$f ]; then echo -n "$f=empty "; else echo -n "$f=absent "; fi; done; echo; }
+export -f one files; export MODE IN OUT D W COMMON PHENO G SP
 grep -v "^#" "$CASES" | grep -v "^$" | { [ -n "$ONLY" ] && grep -E "$ONLY" || cat; } | tr '\t' ' ' | xargs -P "$JOBS" -I{} bash -c 'one {}'

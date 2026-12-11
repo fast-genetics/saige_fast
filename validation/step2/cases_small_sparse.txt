@@ -1,0 +1,31 @@
+# Step 2 cases with a sparse relationship matrix on the small simulated fileset of the bundled
+# answer key: a name, the step 1 model (models_small_sparse.txt), then the options (@SPGRM,
+# @NOVR as in cases_sparse.txt; $PG: tests/key/step12/fmt).
+sp_b	svb	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_output_moreDetails=TRUE @SPGRM
+sp_b_fast	svb	@BIG --chrom=2 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE --pval_cutoff_for_fastTest=0.2 @SPGRM
+sp_b_fast_noadj	svb	@BIG --chrom=3 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE --is_noadjCov=TRUE
+sp_q_cate	svq_cate	@BIG --chrom=3 --LOCO=FALSE --minMAF=0 --minMAC=0.5 @SPGRM
+sp_q_cate_fast	svq_cate	@BIG --chrom=5 --LOCO=FALSE --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE --is_noadjCov=TRUE --pval_cutoff_for_fastTest=0.3 @SPGRM
+sp_b_novr	ssb_novr	@BIG --chrom=4 --LOCO=FALSE --minMAF=0 --minMAC=0.5 @NOVR @SPGRM
+sp_q_bgen_fast	svq_cate	--bgenFile=$PG/d.bgen --bgenFileIndex=$PG/d.bgen.bgi --AlleleOrder=ref-first --chrom=2 --LOCO=FALSE --minMAF=0 --minMAC=0.5 --is_imputed_data=TRUE --is_fastTest=TRUE @SPGRM
+sp_b_vcf	svb	--vcfFile=$PG/d.vcf.gz --vcfFileIndex=$PG/d.vcf.gz.csi --vcfField=DS --chrom=1 --minMAF=0 --minMAC=0.5 @SPGRM
+sp_b_pgen_fast	svb	--pgenPrefix=$PG/g --AlleleOrder=ref-first --chrom=2 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE --pval_cutoff_for_fastTest=0.5 @SPGRM
+# --- damaged files of the matrix ($SP: validation/step2/make_sparse_inputs.sh on the bundled matrix $G);
+# where SAIGE stops, its exit status and the result file it leaves
+sp_dup	svb	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --sparseGRMFile=$G --sparseGRMSampleIDFile=$SP/dup.ids.txt
+sp_dup_fast	svb	@BIG --chrom=2 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE --pval_cutoff_for_fastTest=0.2 --sparseGRMFile=$G --sparseGRMSampleIDFile=$SP/dup.ids.txt
+sp_dupx	svb	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --sparseGRMFile=$SP/dupx.mtx --sparseGRMSampleIDFile=$SP/dupx.ids.txt
+sp_blank	svb	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --sparseGRMFile=$G --sparseGRMSampleIDFile=$SP/blank.ids.txt
+sp_blankend	svb	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --sparseGRMFile=$G --sparseGRMSampleIDFile=$SP/blankend.ids.txt
+sp_trunc	svb	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_output_moreDetails=TRUE --sparseGRMFile=$SP/trunc_x.mtx --sparseGRMSampleIDFile=$G.sampleIDs.txt
+sp_trunc_q	svq_cate	@BIG --chrom=3 --LOCO=FALSE --minMAF=0 --minMAC=0.5 --sparseGRMFile=$SP/trunc_x.mtx --sparseGRMSampleIDFile=$G.sampleIDs.txt
+sp_trunc_fast	svb	@BIG --chrom=2 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE --pval_cutoff_for_fastTest=0.2 --sparseGRMFile=$SP/trunc_x.mtx --sparseGRMSampleIDFile=$G.sampleIDs.txt
+sp_truncdiag	svb	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --sparseGRMFile=$SP/truncdiag.mtx --sparseGRMSampleIDFile=$G.sampleIDs.txt
+sp_truncline	svb	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --sparseGRMFile=$SP/trunc_line.mtx --sparseGRMSampleIDFile=$G.sampleIDs.txt
+sp_trunci	svb	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --sparseGRMFile=$SP/trunc_i.mtx --sparseGRMSampleIDFile=$G.sampleIDs.txt
+sp_more	svb	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --sparseGRMFile=$SP/moreentries.mtx --sparseGRMSampleIDFile=$G.sampleIDs.txt
+sp_dup_novr	ssb_novr	@BIG --chrom=4 --LOCO=FALSE --minMAF=0 --minMAC=0.5 @NOVR --sparseGRMFile=$G --sparseGRMSampleIDFile=$SP/dup.ids.txt
+sp_dupsum	svb	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --sparseGRMFile=$SP/dupsum.mtx --sparseGRMSampleIDFile=$G.sampleIDs.txt
+sp_dupsum_cut	svb	@BIG --chrom=2 --minMAF=0 --minMAC=0.5 --relatednessCutoff=0.06 --sparseGRMFile=$SP/dupsum.mtx --sparseGRMSampleIDFile=$G.sampleIDs.txt
+sp_dupsum_novr	ssb_novr	@BIG --chrom=4 --LOCO=FALSE --minMAF=0 --minMAC=0.5 @NOVR --sparseGRMFile=$SP/dupsum.mtx --sparseGRMSampleIDFile=$G.sampleIDs.txt
+sp_xids	svb	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --sparseGRMFile=$G --sparseGRMSampleIDFile=$SP/xids.ids.txt

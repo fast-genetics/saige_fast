@@ -18,7 +18,10 @@ fn options(words: &[String]) -> HashMap<String, String> {
     // @SPARSE: the sparse matrix SAIGE made of the bundled fileset
     let g = format!("{KEY}/sparse_relatednessCutoff_0.125_1000_randomMarkersUsed.sparseGRM.mtx");
     let sparse = [format!("--useSparseGRMtoFitNULL=TRUE"), format!("--sparseGRMFile={g}"), format!("--sparseGRMSampleIDFile={g}.sampleIDs.txt")];
-    let words: Vec<String> = words.iter().flat_map(|w| if w == "@SPARSE" { sparse.to_vec() } else { vec![w.clone()] }).collect();
+    // @SPVR: that matrix for a second set of variance ratios only
+    let spvr = [format!("--useSparseGRMforVarRatio=TRUE"), sparse[1].clone(), sparse[2].clone()];
+    // $SP: the damaged files of validation/step2/make_sparse_inputs.sh made from it; $G: the matrix
+    let words: Vec<String> = words.iter().flat_map(|w| if w == "@SPARSE" { sparse.to_vec() } else if w == "@SPVR" { spvr.to_vec() } else { vec![w.replace("$SP", &format!("{KEY}/sp")).replace("$G", &g)] }).collect();
     words.iter().map(|w| { let (k, v) = w.trim_start_matches("--").split_once('=').unwrap_or_else(|| panic!("an option without a value: {w}")); (k.to_string(), v.to_string()) }).collect()
 }
 
@@ -53,15 +56,19 @@ fn step1_gives_the_files_of_saige() {
     for c in cases("step1/cases_small.txt") {
         let name = &c[0];
         let (stream, vr) = step1(&c[1..], &format!("{dir}/{name}"));
-        let want = fast_rstats::serialize::gunzip(&bytes_of(&format!("{KEY}/s1/{name}.rda"))).unwrap();
+        // SAIGE's model file of svb is, byte for byte, the one of sb_default: the sparse matrix changes the variance ratios only
+        let rda = if name == "svb" { "sb_default" } else { name.as_str() };
+        let want = fast_rstats::serialize::gunzip(&bytes_of(&format!("{KEY}/s1/{rda}.rda"))).unwrap();
         let want_vr = String::from_utf8(bytes_of(&format!("{KEY}/s1/{name}.varianceRatio.txt"))).unwrap();
         if stream != want { bad.push(format!("{name}: the model")); }
+        if vr != want_vr { bad.push(format!("{name}: the variance ratios")); }
         // the same on several threads (the sparse route runs on one)
         if c.iter().any(|w| w == "@SPARSE") { continue; }
         let mut threaded = c[1..].to_vec();
         threaded.push("--nThreads=3".to_string());
-        if step1(&threaded, &format!("{dir}/{name}_t3")).0 != want { bad.push(format!("{name}: the model on three threads")); }
-        if vr != want_vr { bad.push(format!("{name}: the variance ratios")); }
+        let (stream3, vr3) = step1(&threaded, &format!("{dir}/{name}_t3"));
+        if stream3 != want { bad.push(format!("{name}: the model on three threads")); }
+        if vr3 != want_vr { bad.push(format!("{name}: the variance ratios on three threads")); }
     }
     let _ = std::fs::remove_dir_all(&dir);
     assert!(bad.is_empty(), "different from SAIGE 1.5.3: {bad:?}");
@@ -158,6 +165,104 @@ fn step2_on_the_other_formats_gives_the_file_of_saige() {
                 Err(e) => bad.push(format!("{name}, {threads} thread(s): {e}")),
             }
         }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(bad.is_empty(), "different from SAIGE 1.5.3: {bad:?}");
+}
+
+/// Step 2 with a sparse relationship matrix and the fast test (validation/step2/cases_small_sparse.txt):
+/// SAIGE's models of validation/step2/models_small_sparse.txt (fitted with the full matrix and
+/// variance ratios for the sparse one, or with the sparse matrix and without variance ratios),
+/// on the PLINK fileset and on the other formats, on one and on three threads.
+#[test]
+fn step2_with_a_sparse_matrix_gives_the_file_of_saige() {
+    let dir = scratch("s2s");
+    let g = format!("{KEY}/sparse_relatednessCutoff_0.125_1000_randomMarkersUsed.sparseGRM.mtx");
+    let mut bad = Vec::new();
+    for c in cases("step2/cases_small_sparse.txt") {
+        let (name, model) = (&c[0], &c[1]);
+        let no_ratios = c.iter().any(|w| w == "@NOVR");
+        let words: Vec<String> = c[2..].iter().filter(|w| *w != "@NOVR").flat_map(|w| match w.as_str() {
+            "@BIG" => vec![format!("--bedFile={KEY}/small.bed")],
+            "@SPGRM" => vec![format!("--sparseGRMFile={g}"), format!("--sparseGRMSampleIDFile={g}.sampleIDs.txt")],
+            _ => vec![w.replace("$PG", &format!("{KEY}/fmt"))],
+        }).collect();
+        // where SAIGE stops (<name>.exit), the result file it leaves, if any
+        let stops = std::fs::read_to_string(format!("{KEY}/s2s/{name}.exit")).map(|t| t.trim() != "0").unwrap_or(false);
+        let want = if std::path::Path::new(&format!("{KEY}/s2s/{name}.txt")).exists() { Some(bytes_of(&format!("{KEY}/s2s/{name}.txt"))) } else { None };
+        for threads in [1, 3] {
+            let mut a = options(&words);
+            a.entry("AlleleOrder".into()).or_insert("alt-first".into());
+            a.entry("LOCO".into()).or_insert("TRUE".into());
+            // the model file of svb is, byte for byte, the one of sb_default: only the variance ratios differ
+            let rda = if model == "svb" { "sb_default" } else { model.as_str() };
+            a.insert("GMMATmodelFile".into(), format!("{KEY}/s1/{rda}.rda"));
+            if !no_ratios { a.insert("varianceRatioFile".into(), format!("{KEY}/s1/{model}.varianceRatio.txt")); }
+            a.insert("nThreads".into(), threads.to_string());
+            let out = format!("{dir}/{name}.txt");
+            let _ = std::fs::remove_file(&out);
+            a.insert("SAIGEOutputFile".into(), out.clone());
+            let r = saige_fast::step2::run(a);
+            if r.is_err() != stops { bad.push(format!("{name}, {threads} thread(s): {r:?}, SAIGE {}", if stops { "stops" } else { "does not stop" })); }
+            if std::fs::read(&out).ok() != want { bad.push(format!("{name}, {threads} thread(s): the result file")); }
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(bad.is_empty(), "different from SAIGE 1.5.3: {bad:?}");
+}
+
+/// What a file of the state of a run says: each of the two files absent, empty or written.
+fn left(prefix: &str) -> String {
+    ["rda", "varianceRatio.txt"].iter().map(|f| {
+        let p = format!("{prefix}.{f}");
+        let s = match std::fs::metadata(&p) { Err(_) => "absent", Ok(m) if m.len() == 0 => "empty", Ok(_) => "written" };
+        format!("{f}={s} ")
+    }).collect()
+}
+
+/// Step 1 with damaged or missing files of the sparse matrix (validation/step1/cases_small_odd.txt),
+/// the whole command: where SAIGE stops, the files it leaves behind (created empty before its
+/// checks, the model written before the variance ratios), and the files it writes otherwise.
+#[test]
+fn step1_with_damaged_files_does_what_saige_does() {
+    let dir = scratch("s1odd");
+    let models = std::fs::read_to_string(format!("{KEY}/s1odd/models.tsv")).unwrap();
+    let same: HashMap<&str, &str> = models.lines().filter_map(|l| l.split_once('\t')).collect();
+    let mut bad = Vec::new();
+    for c in cases("step1/cases_small_odd.txt") {
+        let name = &c[0];
+        let prefix = format!("{dir}/{name}");
+        let mut a = options(&c[1..]);
+        a.insert("plinkFile".into(), format!("{KEY}/small"));
+        a.insert("phenoFile".into(), format!("{KEY}/pheno.txt"));
+        a.insert("sampleIDColinphenoFile".into(), "IID".into());
+        a.insert("outputPrefix".into(), prefix.clone());
+        let r = saige_fast::step1::cli::run(a);
+        let stops = std::fs::read_to_string(format!("{KEY}/s1odd/{name}.exit")).unwrap().trim() != "0";
+        if r.is_err() != stops { bad.push(format!("{name}: {r:?}, SAIGE {}", if stops { "stops" } else { "does not stop" })); }
+        let want = std::fs::read_to_string(format!("{KEY}/s1odd/{name}.files")).unwrap();
+        if left(&prefix).trim() != want.trim() { bad.push(format!("{name}: left {}, SAIGE {}", left(&prefix), want.trim())); }
+        if want.contains("rda=written") {
+            let k = same.get(name.as_str()).map(|m| format!("{KEY}/s1/{m}.rda")).unwrap_or(format!("{KEY}/s1odd/{name}.rda"));
+            let gz = |p: &str| std::fs::read(p).ok().and_then(|b| fast_rstats::serialize::gunzip(&b).ok());
+            if gz(&format!("{prefix}.rda")) != gz(&k) || gz(&k).is_none() { bad.push(format!("{name}: the model")); }
+        }
+        if want.contains("varianceRatio.txt=written") && std::fs::read(format!("{prefix}.varianceRatio.txt")).ok() != std::fs::read(format!("{KEY}/s1odd/{name}.varianceRatio.txt")).ok() {
+            bad.push(format!("{name}: the variance ratios"));
+        }
+    }
+    // a variance ratio file that is there, without --IsOverwriteVarianceRatioFile=TRUE: SAIGE has
+    // emptied the model file by then and leaves the ratio file as it was
+    let prefix = format!("{dir}/vr_there");
+    std::fs::write(format!("{prefix}.rda"), b"a model").unwrap();
+    std::fs::write(format!("{prefix}.varianceRatio.txt"), b"old\n").unwrap();
+    let mut a = options(&["--phenoCol=y_binary".into(), "--traitType=binary".into(), "--covarColList=x1,x2".into()]);
+    a.insert("plinkFile".into(), format!("{KEY}/small"));
+    a.insert("phenoFile".into(), format!("{KEY}/pheno.txt"));
+    a.insert("outputPrefix".into(), prefix.clone());
+    let r = saige_fast::step1::cli::run(a);
+    if r.is_ok() || std::fs::read(format!("{prefix}.rda")).unwrap().len() != 0 || std::fs::read(format!("{prefix}.varianceRatio.txt")).unwrap() != b"old\n" {
+        bad.push(format!("a ratio file that is there: {r:?}, {}", left(&prefix)));
     }
     let _ = std::fs::remove_dir_all(&dir);
     assert!(bad.is_empty(), "different from SAIGE 1.5.3: {bad:?}");

@@ -9,11 +9,16 @@
 # result file of step 2, the state of the random generator after step 1, and the times;
 # `compare` says for every case whether SAIGE and saige_fast left the same.
 args <- commandArgs(trailingOnly = TRUE)
+# the sparse matrix SAIGE made of the bundled fileset (case 5)
+g <- if (length(args) >= 5) file.path(args[5], "sparse_relatednessCutoff_0.125_1000_randomMarkersUsed.sparseGRM.mtx") else ""
 cases <- list(
     list(name = "binary, the defaults of the function", seed = 1, s1 = list(phenoCol = "y_binary", traitType = "binary", covarColList = c("x1", "x2"), qCovarCol = "x2"), s2 = list(chrom = "1")),
     list(name = "binary, covariates as offset, after draws", seed = 7, draws = 3, s1 = list(phenoCol = "y_binary", traitType = "binary", covarColList = c("x1", "x2"), isCovariateOffset = TRUE), s2 = list(chrom = "2", is_output_moreDetails = TRUE)),
     list(name = "quantitative", seed = 1, s1 = list(phenoCol = "y_quantitative", traitType = "quantitative", invNormalize = TRUE, covarColList = c("x1", "x2")), s2 = list(chrom = "3", min_MAC = 5)),
-    list(name = "quantitative, no LOCO, categorical ratios", seed = 42, s1 = list(phenoCol = "y_quantitative", traitType = "quantitative", invNormalize = TRUE, covarColList = "x1", LOCO = FALSE, isCateVarianceRatio = TRUE), s2 = list(LOCO = FALSE)))
+    list(name = "quantitative, no LOCO, categorical ratios", seed = 42, s1 = list(phenoCol = "y_quantitative", traitType = "quantitative", invNormalize = TRUE, covarColList = "x1", LOCO = FALSE, isCateVarianceRatio = TRUE), s2 = list(LOCO = FALSE)),
+    list(name = "binary, sparse ratios, the fast test", seed = 1, s1 = list(phenoCol = "y_binary", traitType = "binary", covarColList = c("x1", "x2"),
+         useSparseGRMforVarRatio = TRUE, sparseGRMFile = g, sparseGRMSampleIDFile = paste0(g, ".sampleIDs.txt")),
+         s2 = list(chrom = "4", sparseGRMFile = g, sparseGRMSampleIDFile = paste0(g, ".sampleIDs.txt"), is_fastTest = TRUE)))
 if (args[1] == "compare") {
     dir <- args[2]; bad <- 0
     for (k in seq_len(as.integer(args[3]))) {
