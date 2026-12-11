@@ -1,0 +1,221 @@
+# Step 2 cases of the set tests (SAIGE-GENE+, --groupFile) on SAIGE's example data: a name, the
+# step 1 model (validation/step1/cases.txt, or validation/step2/models_sparse.txt for the names
+# that start with v_ or s_), then the options. @BIG, @SMALL, @SPGRM, @NOVR as in the other lists;
+# @B100 and @V100 are the BGEN and the VCF file of the 100 markers; $SETS the directory of
+# make_set_inputs.sh; $PG the PLINK 2 filesets. --r.corr=1 is the burden test alone, the
+# default (0) SKAT-O with the burden test and SKAT. Every file a case leaves is compared.
+# --- the set-test commands of SAIGE's extdata/cmd.sh (without --condition), with the models of these lists
+cmd_bgen_fast	v_b_noloco	@B100 --chrom=1 --minMAF=0 --minMAC=0.5 @SPGRM --groupFile=$IN/group_new_chrposa1a2.txt --annotation_in_groupTest=lof,missense:lof,missense:lof:synonymous --maxMAF_in_groupTest=0.0001,0.001,0.01 --LOCO=FALSE --is_fastTest=TRUE
+cmd_bgen_fast_s	s_b	@B100 --chrom=1 --minMAF=0 --minMAC=0.5 @SPGRM --groupFile=$IN/group_new_chrposa1a2.txt --annotation_in_groupTest=lof,missense:lof,missense:lof:synonymous --maxMAF_in_groupTest=0.0001,0.001,0.01 --LOCO=FALSE --is_fastTest=TRUE
+cmd_vcf	v_b_cate	--vcfFile=$IN/genotype_100markers_missGT.withchr.vcf.gz --vcfFileIndex=$IN/genotype_100markers_missGT.withchr.vcf.gz.csi --vcfField=GT --LOCO=FALSE --minMAF=0 --minMAC=0.5 --sampleFile=$IN/samplelist.txt @SPGRM --groupFile=$IN/group_new_chrposa1a2_withchr.txt --annotation_in_groupTest=lof,missense:lof,missense:lof:synonymous --maxMAF_in_groupTest=0.0001,0.001,0.01 --chrom=chr1
+cmd_bgen_list	v_b_cate8	@B100 --chrom=1 --minMAF=0 --minMAC=0.5 @SPGRM --groupFile=$IN/group_new_chrposa1a2.txt --annotation_in_groupTest=intergenic --maxMAF_in_groupTest=0.5 --is_output_markerList_in_groupTest=TRUE --LOCO=FALSE --is_fastTest=FALSE --cateVarRatioMinMACVecExclude=0.5,1.5,2.5,3.5,4.5,5.5,10.5,20.5 --cateVarRatioMaxMACVecInclude=1.5,2.5,3.5,4.5,5.5,10.5,20.5
+cmd_vcf_cate8	v_b_cate8	--vcfFile=$IN/genotype_100markers_missGT.withchr.vcf.gz --vcfFileIndex=$IN/genotype_100markers_missGT.withchr.vcf.gz.csi --vcfField=GT --LOCO=FALSE --minMAF=0 --minMAC=0.5 @SPGRM --groupFile=$IN/group_new_chrposa1a2_withchr.txt --annotation_in_groupTest=intergenic --maxMAF_in_groupTest=0.0001 --cateVarRatioMinMACVecExclude=0.5,1.5,2.5,3.5,4.5,5.5,10.5,20.5 --cateVarRatioMaxMACVecInclude=1.5,2.5,3.5,4.5,5.5,10.5,20.5
+cmd_bgen_q	v_q	@B100 --chrom=1 --LOCO=TRUE --minMAF=0 --minMAC=0.5 @SPGRM --groupFile=$IN/group_new_chrposa1a2.txt --annotation_in_groupTest=lof,missense:lof,missense:lof:synonymous --maxMAF_in_groupTest=0.0001,0.001,0.01
+# --- the burden test alone (--r.corr=1), a PLINK fileset with many rare markers
+bu_b	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt
+bu_q	q_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt
+bu_b_single	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --is_single_in_groupTest=TRUE --is_output_moreDetails=TRUE
+bu_q_single	q_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --is_single_in_groupTest=TRUE --is_output_markerList_in_groupTest=TRUE
+bu_b_list	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --is_output_markerList_in_groupTest=TRUE
+bu_b_maf5	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --maxMAF_in_groupTest=0.5
+bu_b_maf_unsorted	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --maxMAF_in_groupTest=0.1,0.001,0.02 --is_single_in_groupTest=TRUE
+bu_b_one	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --maxMAF_in_groupTest=0.01 --annotation_in_groupTest=lof
+bu_q_anno	q_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --annotation_in_groupTest=synonymous,lof:synonymous,missense,nothing,lof:missense:synonymous
+bu_b_mac	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --maxMAC_in_groupTest=5,40 --is_single_in_groupTest=TRUE
+bu_b_mac_only	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --maxMAC_in_groupTest=300 --maxMAF_in_groupTest=0.01
+bu_b_ur0	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --MACCutoff_to_CollapseUltraRare=0 --is_single_in_groupTest=TRUE
+bu_b_ur50	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --MACCutoff_to_CollapseUltraRare=50 --is_single_in_groupTest=TRUE
+bu_q_ur1	q_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --MACCutoff_to_CollapseUltraRare=1
+bu_b_beta_half	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --weights.beta=0.5,0.5
+bu_q_beta_one	q_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --weights.beta=1,1 --is_single_in_groupTest=TRUE
+bu_b_beta_2_30	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --weights.beta=2,30
+bu_b_weights	b_default	@BIG --chrom=2 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big2w.txt --is_single_in_groupTest=TRUE
+bu_q_weights	q_default	@BIG --chrom=2 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big2w.txt
+bu_b_noweight	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --is_no_weight_in_groupTest=TRUE --is_single_in_groupTest=TRUE
+bu_q_noweight	q_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --is_no_weight_in_groupTest=TRUE
+bu_b_mingroup50	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --minGroupMAC_in_BurdenTest=50
+bu_b_mingroup0	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --minGroupMAC_in_BurdenTest=0 --maxMAF_in_groupTest=0.0001,0.0005,0.001,0.01
+bu_b_gchunk7	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --groups_per_chunk=7 --is_output_markerList_in_groupTest=TRUE
+bu_q_gchunk1	q_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --groups_per_chunk=1
+bu_b_mchunk3	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --markers_per_chunk_in_groupTest=3 --is_single_in_groupTest=TRUE
+bu_b_filters	b_default	@BIG --chrom=1 --minMAF=0.002 --minMAC=3 --maxMissing=0.01 --r.corr=1 --groupFile=$SETS/big1.txt --is_single_in_groupTest=TRUE
+bu_b_defaults	b_default	@BIG --chrom=1 --r.corr=1 --groupFile=$SETS/big1.txt
+bu_b_noer	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --max_MAC_for_ER=0 --SPAcutoff=1 --is_single_in_groupTest=TRUE
+bu_b_er10	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --max_MAC_for_ER=10 --MACCutoff_to_CollapseUltraRare=4 --is_single_in_groupTest=TRUE
+bu_b_noadj	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --is_noadjCov=TRUE --is_single_in_groupTest=TRUE
+bu_b_reffirst	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --AlleleOrder=ref-first --is_single_in_groupTest=TRUE --is_output_moreDetails=TRUE
+bu_b_imputed	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --is_imputed_data=TRUE --is_single_in_groupTest=TRUE
+bu_b_noloco	b_noloco	@BIG --LOCO=FALSE --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big_2chr.txt --is_single_in_groupTest=TRUE
+bu_b_noloco_chrom	b_noloco	@BIG --LOCO=FALSE --chrom=22 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big_2chr.txt
+bu_b_2chr_loco	b_default	@BIG --chrom=21 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big_2chr.txt --is_single_in_groupTest=TRUE --groups_per_chunk=3
+bu_q_cate	q_catevr	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --is_single_in_groupTest=TRUE
+bu_b_cate	b_catevr	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt
+bu_b_small3	b_default	@BIG --chrom=3 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big3small.txt --is_single_in_groupTest=TRUE --is_output_markerList_in_groupTest=TRUE
+bu_b_large4	b_default	@BIG --chrom=4 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big4large.txt --maxMAF_in_groupTest=0.001,0.01,0.1,0.5
+bu_q_anno5	q_default	@BIG --chrom=5 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big5anno.txt --annotation_in_groupTest=lof,lof:missense,lof:missense:synonymous:intron,intron
+bu_b_mean	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --impute_method=mean --dosage_zerod_cutoff=0 --is_single_in_groupTest=TRUE
+# --- the burden test with a sparse relationship matrix, and the fast test
+bu_b_sp	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt @SPGRM --is_single_in_groupTest=TRUE
+bu_q_sp	v_q	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt @SPGRM
+bu_b_sp_cate	v_b_cate	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt @SPGRM --is_single_in_groupTest=TRUE
+bu_b_sp_novr	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt @SPGRM @NOVR
+bu_b_sp_fast	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt @SPGRM --is_fastTest=TRUE --is_single_in_groupTest=TRUE
+bu_q_sp_fast	v_q	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt @SPGRM --is_fastTest=TRUE
+bu_b_sp_fast_cate	v_b_cate	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt @SPGRM --is_fastTest=TRUE --pval_cutoff_for_fastTest=0.5
+bu_b_fast_nosp	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --is_fastTest=TRUE --is_noadjCov=TRUE --is_single_in_groupTest=TRUE
+bu_b_sp_weights	v_b	@BIG --chrom=2 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big2w.txt @SPGRM --is_fastTest=TRUE --is_single_in_groupTest=TRUE
+# --- SKAT-O (the default), the same fileset
+sk_b	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt
+sk_q	q_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt
+sk_b_more	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --is_output_moreDetails=TRUE --is_output_markerList_in_groupTest=TRUE
+sk_q_list	q_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --is_output_markerList_in_groupTest=TRUE --is_single_in_groupTest=FALSE
+sk_b_maf5	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --maxMAF_in_groupTest=0.5
+sk_q_maf_unsorted	q_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --maxMAF_in_groupTest=0.1,0.001,0.02
+sk_b_one	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --maxMAF_in_groupTest=0.01 --annotation_in_groupTest=lof
+sk_q_one	q_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --maxMAF_in_groupTest=0.05 --annotation_in_groupTest=lof:missense
+sk_b_onemaf	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --maxMAF_in_groupTest=0.01 --groups_per_chunk=4
+sk_q_anno	q_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --annotation_in_groupTest=synonymous,lof:synonymous,missense,nothing,lof:missense:synonymous
+sk_b_mac	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --maxMAC_in_groupTest=5,40
+sk_q_mac_only	q_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --maxMAC_in_groupTest=300 --maxMAF_in_groupTest=0.01
+sk_b_ur0	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --MACCutoff_to_CollapseUltraRare=0
+sk_b_ur50	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --MACCutoff_to_CollapseUltraRare=50
+sk_q_ur1	q_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --MACCutoff_to_CollapseUltraRare=1
+sk_b_beta_half	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --weights.beta=0.5,0.5
+sk_q_beta_one	q_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --weights.beta=1,1
+sk_b_weights	b_default	@BIG --chrom=2 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big2w.txt
+sk_q_weights	q_default	@BIG --chrom=2 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big2w.txt --is_output_markerList_in_groupTest=TRUE
+sk_b_noweight	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --is_no_weight_in_groupTest=TRUE
+sk_q_noweight	q_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --is_no_weight_in_groupTest=TRUE
+sk_b_gchunk7	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --groups_per_chunk=7 --is_output_markerList_in_groupTest=TRUE
+sk_q_gchunk1	q_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --groups_per_chunk=1
+sk_b_mchunk3	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --markers_per_chunk_in_groupTest=3
+sk_q_mchunk1	q_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --markers_per_chunk_in_groupTest=1
+sk_b_mchunk20	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --markers_per_chunk_in_groupTest=20 --maxMAF_in_groupTest=0.5
+sk_q_mchunk2000	q_default	@BIG --chrom=4 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big4large.txt --markers_per_chunk_in_groupTest=2000 --maxMAF_in_groupTest=0.5
+sk_b_filters	b_default	@BIG --chrom=1 --minMAF=0.002 --minMAC=3 --maxMissing=0.01 --groupFile=$SETS/big1.txt
+sk_b_defaults	b_default	@BIG --chrom=1 --groupFile=$SETS/big1.txt
+sk_b_noer	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --max_MAC_for_ER=0 --SPAcutoff=1
+sk_b_er10	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --max_MAC_for_ER=10 --MACCutoff_to_CollapseUltraRare=4
+sk_b_noadj	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --is_noadjCov=TRUE
+sk_b_reffirst	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --AlleleOrder=ref-first --is_output_moreDetails=TRUE
+sk_q_imputed	q_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --is_imputed_data=TRUE
+sk_b_noloco	b_noloco	@BIG --LOCO=FALSE --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big_2chr.txt
+sk_q_noloco	q_noloco	@BIG --LOCO=FALSE --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big_2chr.txt --groups_per_chunk=5
+sk_b_2chr_loco	b_default	@BIG --chrom=21 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big_2chr.txt --groups_per_chunk=3
+sk_b_2chr_loco22	b_default	@BIG --chrom=22 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big_2chr.txt --groups_per_chunk=3
+sk_b_cate	b_catevr	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt
+sk_q_cate	q_catevr	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt
+sk_b_small3	b_default	@BIG --chrom=3 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big3small.txt --is_output_markerList_in_groupTest=TRUE
+sk_q_small3	q_default	@BIG --chrom=3 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big3small.txt --maxMAF_in_groupTest=0.01
+sk_b_large4	b_default	@BIG --chrom=4 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big4large.txt --maxMAF_in_groupTest=0.001,0.01,0.1,0.5
+sk_q_large4	q_default	@BIG --chrom=4 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big4large.txt --maxMAF_in_groupTest=0.5 --annotation_in_groupTest=lof:missense:synonymous
+sk_b_anno5	b_default	@BIG --chrom=5 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big5anno.txt --annotation_in_groupTest=lof,lof:missense,lof:missense:synonymous:intron,intron
+sk_b_mean	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --impute_method=mean --dosage_zerod_cutoff=0
+# --- SKAT-O with a sparse relationship matrix, and the fast test
+sk_b_sp	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt @SPGRM
+sk_q_sp	v_q	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt @SPGRM --is_output_markerList_in_groupTest=TRUE
+sk_b_sp_cate	v_b_cate	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt @SPGRM
+sk_q_sp_cate	v_q_cate	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt @SPGRM --maxMAF_in_groupTest=0.5
+sk_b_sp_novr	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt @SPGRM @NOVR
+sk_b_sp_snovr	s_b_novr	@BIG --LOCO=FALSE --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt @SPGRM @NOVR
+sk_b_sp_s	s_b	@BIG --LOCO=FALSE --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt @SPGRM
+sk_b_sp_fast	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt @SPGRM --is_fastTest=TRUE
+sk_q_sp_fast	v_q	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt @SPGRM --is_fastTest=TRUE
+sk_b_sp_fast_p5	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt @SPGRM --is_fastTest=TRUE --pval_cutoff_for_fastTest=0.5
+sk_b_sp_fast_cate	v_b_cate	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt @SPGRM --is_fastTest=TRUE --pval_cutoff_for_fastTest=0.9 --maxMAF_in_groupTest=0.01,0.5
+sk_b_sp_fast_one	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt @SPGRM --is_fastTest=TRUE --maxMAF_in_groupTest=0.01 --annotation_in_groupTest=lof --pval_cutoff_for_fastTest=0.9
+sk_b_fast_nosp	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --is_fastTest=TRUE --is_noadjCov=TRUE --pval_cutoff_for_fastTest=0.5
+sk_q_sp_weights	v_q	@BIG --chrom=2 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big2w.txt @SPGRM --is_fastTest=TRUE --pval_cutoff_for_fastTest=0.5
+sk_b_sp_relcut	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt @SPGRM --relatednessCutoff=0.3
+# --- the 100 markers: genes of one marker, without a marker in the file, exactly one chunk of markers, weights, empty chunks of groups
+h_bu_b	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/hand.txt --maxMAF_in_groupTest=0.01,0.1,0.5 --is_single_in_groupTest=TRUE --is_output_markerList_in_groupTest=TRUE
+h_sk_b	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/hand.txt --maxMAF_in_groupTest=0.01,0.1,0.5 --is_output_markerList_in_groupTest=TRUE
+h_sk_q	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/hand.txt --maxMAF_in_groupTest=0.5 --annotation_in_groupTest=lof,other,missense:synonymous
+h_sk_b_other	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/hand.txt --maxMAF_in_groupTest=0.5 --annotation_in_groupTest=other --groups_per_chunk=2
+h_bu_q_other	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/hand.txt --maxMAF_in_groupTest=0.5 --annotation_in_groupTest=other --groups_per_chunk=2
+h_sk_b_all	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/all100.txt --maxMAF_in_groupTest=0.5 --MACCutoff_to_CollapseUltraRare=0
+h_sk_q_all	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/all100.txt --maxMAF_in_groupTest=0.05,0.5
+h_sk_q_all_m7	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/all100.txt --maxMAF_in_groupTest=0.05,0.5 --markers_per_chunk_in_groupTest=7
+h_sk_b_all_m50	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/all100.txt --maxMAF_in_groupTest=0.5 --markers_per_chunk_in_groupTest=50
+h_bu_b_all	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/all100.txt --maxMAF_in_groupTest=0.05,0.5 --is_single_in_groupTest=TRUE
+h_sk_b_w	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/weights100.txt --maxMAF_in_groupTest=0.05,0.5
+h_sk_q_w	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/weights100.txt --maxMAF_in_groupTest=0.5 --is_output_markerList_in_groupTest=TRUE
+h_bu_b_w	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/weights100.txt --maxMAF_in_groupTest=0.05,0.5 --is_single_in_groupTest=TRUE
+h_bu_q_w	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/weights100.txt --maxMAF_in_groupTest=0.5
+h_sk_b_empty	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/empty_chunks.txt --groups_per_chunk=2 --maxMAF_in_groupTest=0.5 --is_output_markerList_in_groupTest=TRUE
+h_sk_b_empty1	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/empty_chunks.txt --groups_per_chunk=1 --maxMAF_in_groupTest=0.5
+h_sk_q_empty3	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/empty_chunks.txt --groups_per_chunk=3 --maxMAF_in_groupTest=0.5
+h_bu_b_empty	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/empty_chunks.txt --groups_per_chunk=2 --maxMAF_in_groupTest=0.5 --is_output_markerList_in_groupTest=TRUE
+h_sk_b_snpid	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$IN/group_new_snpid.txt
+h_bu_q_snpid	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$IN/group_new_snpid.txt --maxMAF_in_groupTest=0.01,0.5
+h_sk_b_nomarker	b_default	@SMALL --chrom=1 --minMAF=0.4 --minMAC=0.5 --groupFile=$IN/group_new_snpid.txt --maxMAF_in_groupTest=0.01
+h_sk_b_chrom2	b_default	@SMALL --chrom=2 --minMAF=0 --minMAC=0.5 --groupFile=$IN/group_new_snpid.txt
+# --- the other genotype formats
+f_bgen_sk_b	b_default	@B100 --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$IN/group_new_chrposa1a2.txt --maxMAF_in_groupTest=0.01,0.5 --is_output_markerList_in_groupTest=TRUE
+f_bgen_sk_q	q_default	@B100 --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$IN/group_new_chrposa1a2.txt --maxMAF_in_groupTest=0.5 --markers_per_chunk_in_groupTest=9
+f_bgen_bu_b	b_default	@B100 --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$IN/group_new_chrposa1a2.txt --maxMAF_in_groupTest=0.01,0.5 --is_single_in_groupTest=TRUE --is_output_moreDetails=TRUE
+f_bgen_sk_b_w	b_default	@B100 --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$IN/group_new_chrposa1a2_withWeights.txt --maxMAF_in_groupTest=0.01,0.5
+f_bgen_bu_q_w	q_default	@B100 --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$IN/group_new_chrposa1a2_withWeights.txt --maxMAF_in_groupTest=0.5 --is_single_in_groupTest=TRUE
+f_bgen_sk_b_emptychunk	b_default	@B100 --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$IN/group_new_chrposa1a2_emptychunk.txt --maxMAF_in_groupTest=0.5 --groups_per_chunk=1
+f_bgen_sk_b_test	b_default	@B100 --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$IN/group_new_chrposa1a2_test.txt --maxMAF_in_groupTest=0.5
+f_bgen_sk_b_noloco	b_noloco	@B100 --LOCO=FALSE --minMAF=0 --minMAC=0.5 --groupFile=$IN/group_new_chrposa1a2.txt --maxMAF_in_groupTest=0.5
+f_bgen_sk_q_2chr	q_noloco	--bgenFile=$IN/genotype_100markers_2chr.bgen --bgenFileIndex=$IN/genotype_100markers_2chr.bgen.bgi --sampleFile=$IN/samplelist.txt --AlleleOrder=ref-first --LOCO=FALSE --minMAF=0 --minMAC=0.5 --groupFile=$IN/group_new_chrposa1a2_2chr.txt --maxMAF_in_groupTest=0.5
+f_bgen_bu_b_2chr	b_default	--bgenFile=$IN/genotype_100markers_2chr.bgen --bgenFileIndex=$IN/genotype_100markers_2chr.bgen.bgi --sampleFile=$IN/samplelist.txt --AlleleOrder=ref-first --chrom=2 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$IN/group_new_chrposa1a2_2chr.txt --maxMAF_in_groupTest=0.5 --is_single_in_groupTest=TRUE
+f_bgen_sk_b_sp	v_b	@B100 --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$IN/group_new_chrposa1a2.txt --maxMAF_in_groupTest=0.01,0.5 @SPGRM --is_fastTest=TRUE --pval_cutoff_for_fastTest=0.9
+f_bgen_altfirst	b_default	--bgenFile=$IN/genotype_100markers.bgen --bgenFileIndex=$IN/genotype_100markers.bgen.bgi --sampleFile=$IN/samplelist.txt --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$IN/group_new_chrposa1a2.txt
+f_vcf_sk_b	b_default	@V100 --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$IN/group_new_chrposa1a2.txt --maxMAF_in_groupTest=0.01,0.5 --is_output_markerList_in_groupTest=TRUE
+f_vcf_sk_q	q_default	@V100 --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$IN/group_new_chrposa1a2.txt --maxMAF_in_groupTest=0.5 --markers_per_chunk_in_groupTest=9
+f_vcf_bu_b	b_default	@V100 --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$IN/group_new_chrposa1a2.txt --maxMAF_in_groupTest=0.01,0.5 --is_single_in_groupTest=TRUE --is_output_moreDetails=TRUE
+f_vcf_sk_b_w	b_default	@V100 --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$IN/group_new_chrposa1a2_withWeights.txt --maxMAF_in_groupTest=0.01,0.5
+f_vcf_sk_b_emptychunk	b_default	@V100 --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$IN/group_new_chrposa1a2_emptychunk.txt --maxMAF_in_groupTest=0.5 --groups_per_chunk=1
+f_vcf_sk_b_test	b_default	@V100 --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$IN/group_new_chrposa1a2_test.txt --maxMAF_in_groupTest=0.5
+f_vcf_sk_b_missgt	b_default	--vcfFile=$IN/genotype_100markers_missGT.vcf.bgz --vcfFileIndex=$IN/genotype_100markers_missGT.vcf.bgz.csi --vcfField=GT --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$IN/group_new_chrposa1a2.txt --maxMAF_in_groupTest=0.5 --impute_method=mean
+f_vcf_bu_q_withchr	q_noloco	--vcfFile=$IN/genotype_100markers_missGT.withchr.vcf.gz --vcfFileIndex=$IN/genotype_100markers_missGT.withchr.vcf.gz.csi --vcfField=GT --chrom=chr1 --LOCO=FALSE --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$IN/group_new_chrposa1a2_withchr.txt --maxMAF_in_groupTest=0.5 --is_single_in_groupTest=TRUE
+f_vcf_sk_b_wrongchr	b_noloco	--vcfFile=$IN/genotype_100markers_missGT.withchr.vcf.gz --vcfFileIndex=$IN/genotype_100markers_missGT.withchr.vcf.gz.csi --vcfField=GT --chrom=chr1 --LOCO=FALSE --minMAF=0 --minMAC=0.5 --groupFile=$IN/group_new_chrposa1a2.txt --maxMAF_in_groupTest=0.5
+f_vcf_sk_q_2chr	q_noloco	--vcfFile=$IN/genotype_100markers_2chr.vcf.gz --vcfFileIndex=$IN/genotype_100markers_2chr.vcf.gz.csi --vcfField=GT --chrom=1 --LOCO=FALSE --minMAF=0 --minMAC=0.5 --groupFile=$IN/group_new_chrposa1a2_2chr.txt --maxMAF_in_groupTest=0.5
+f_vcf_sk_b_2chr2	b_default	--vcfFile=$IN/genotype_100markers_2chr.vcf.gz --vcfFileIndex=$IN/genotype_100markers_2chr.vcf.gz.csi --vcfField=GT --chrom=2 --minMAF=0 --minMAC=0.5 --groupFile=$IN/group_new_chrposa1a2_2chr.txt --maxMAF_in_groupTest=0.5
+f_vcf_sk_b_sp	v_b	@V100 --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$IN/group_new_chrposa1a2.txt --maxMAF_in_groupTest=0.01,0.5 @SPGRM --is_fastTest=TRUE --pval_cutoff_for_fastTest=0.9
+f_vcf_ds_sk_q	q_default	--vcfFile=$IN/dosage_10markers.vcf.gz --vcfFileIndex=$IN/dosage_10markers.vcf.gz.csi --vcfField=DS --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/ds10.txt --maxMAF_in_groupTest=0.5 --is_imputed_data=TRUE
+f_sav_ds_sk_b	b_default	--savFile=$IN/dosage_10markers.sav --savFileIndex=$IN/dosage_10markers.sav.s1r --vcfField=DS --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/ds10.txt --maxMAF_in_groupTest=0.5
+f_sav_ds_bu_q	q_default	--savFile=$IN/dosage_10markers.sav --savFileIndex=$IN/dosage_10markers.sav.s1r --vcfField=DS --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/ds10.txt --maxMAF_in_groupTest=0.5 --is_single_in_groupTest=TRUE --is_imputed_data=TRUE
+f_pgen_sk_b	b_default	--pgenPrefix=$PG/g100 --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/pg100.txt --maxMAF_in_groupTest=0.01,0.5 --is_output_markerList_in_groupTest=TRUE
+f_pgen_bu_q	q_default	--pgenPrefix=$PG/g100 --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/pg100.txt --maxMAF_in_groupTest=0.5 --is_single_in_groupTest=TRUE
+f_pgen_sk_b_big	b_default	--pgenPrefix=$PG/big --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/pgbig1.txt
+f_pgen_sk_q_big_w	q_default	--pgenPrefix=$PG/big --AlleleOrder=ref-first --chrom=2 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/pgbig2w.txt --markers_per_chunk_in_groupTest=30
+f_pgen_bu_b_big	b_default	--pgenPrefix=$PG/big --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/pgbig1.txt --is_single_in_groupTest=TRUE --is_output_moreDetails=TRUE
+f_pgen_sk_b_sp	v_b	--pgenPrefix=$PG/big --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/pgbig1.txt @SPGRM --is_fastTest=TRUE
+f_pgen_ids	b_default	--pgenPrefix=$PG/g100 --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$IN/group_new_snpid.txt
+# --- wrong inputs: where SAIGE stops
+e_rcorr	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=0.5 --groupFile=$SETS/hand.txt
+e_nofile	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/not_there.txt
+e_count	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/bad_count.txt
+e_incomplete	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/bad_incomplete.txt
+e_duplicate	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/bad_duplicate.txt
+e_duplicate_bu	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/bad_duplicate.txt --groups_per_chunk=1
+e_names	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/bad_names.txt
+e_order	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/bad_order.txt
+e_twice	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/bad_twice.txt
+e_twice_bu	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/bad_twice.txt
+e_weights	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/bad_weights.txt
+e_weight_text	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/bad_weight_text.txt
+e_empty	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/bad_empty.txt
+e_empty_bu	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/bad_empty.txt
+e_noweight	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/weights100.txt --is_no_weight_in_groupTest=TRUE
+e_old_format	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$IN/groupFile_geneBasedtest.txt
+e_old_triallelic	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$IN/groupFile_geneBasedtest_simulation.triallelic.txt
+e_old_chrx	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$IN/groupFile_geneBasedtest_simulation.chrX.txt
+e_old_weights	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$IN/groupFile_geneBasedtest_withWeights.txt
+e_maxmaf	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/hand.txt --maxMAF_in_groupTest=0.01,0.6
+e_maxmaf0	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/hand.txt --maxMAF_in_groupTest=0
+e_maxmaf_text	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/hand.txt --maxMAF_in_groupTest=0.01,x
+e_maxmac	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/hand.txt --maxMAC_in_groupTest=-1
+e_maxmac_big	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/hand.txt --maxMAC_in_groupTest=1500
+e_ur	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/hand.txt --MACCutoff_to_CollapseUltraRare=-1
+e_mchunk0	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/hand.txt --markers_per_chunk_in_groupTest=0
+e_mchunk_big	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/hand.txt --markers_per_chunk_in_groupTest=10001
+e_gchunk0	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/hand.txt --groups_per_chunk=0
+e_noanno	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/hand.txt --annotation_in_groupTest=
+e_loco_nochrom	b_default	@SMALL --minMAF=0 --minMAC=0.5 --groupFile=$SETS/hand.txt
+e_beta_text	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/hand.txt --weights.beta=1,x
+e_beta_zero	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/hand.txt --weights.beta=0,25 --maxMAF_in_groupTest=0.5
+e_sp_novrrows	s_b	@SMALL --chrom=1 --LOCO=FALSE --minMAF=0 --minMAC=0.5 --groupFile=$SETS/hand.txt @SPGRM
