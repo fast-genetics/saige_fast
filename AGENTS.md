@@ -375,7 +375,7 @@ Steps 1 and 2:
 | `src/step2/pgen.rs` | PLINK 2: the variant and sample tables as SAIGE reads them, the records of the genotype file as pgenlib decodes one variant (the record types, the lists of differences, records that refer to an earlier variant, dosages) |
 | `src/step2/vcf.rs` | VCF and SAV as SAIGE reads them through savvy: the CSI index and which records a query of a region returns, the text of a record, a FORMAT field as numbers, what SAIGE computes from them; opens SAV files through `sav.rs` |
 | `src/step2/bgzf.rs` | a bgzip-compressed file block by block, with the virtual offsets the index is compared with |
-| `src/step2/region.rs`, `provisional.rs` | the set tests (`SAIGE.Region()` with `mainRegionInCPP()`); routines of R and Boost not yet in fast_core (the beta density of Boost in `long double`, with glibc's x87 functions) |
+| `src/step2/region.rs` | the set tests (`SAIGE.Region()` with `mainRegionInCPP()`), on fast_core's `fast_boost::v190` (Boost's beta density in `long double` and Cauchy distribution), `fast_rlib::nmath::r452` (`dbeta`, `qchisq(log.p = TRUE)`), `fast_base::fwrite` and `fast_rstats::text::as_numeric` |
 | `validation/step2/cases_sets.txt`, `cases_small_sets.txt`, `make_set_inputs.sh`, `validation/synthetic/make_groups.py` | the set-test cases (SAIGE's example files; the bundled key, `tests/key/step12/s2g`) and their group files |
 | `src/step2/sav.rs` | SAV: the zstd frames, the S1R index, the records of format versions 1 and 2 (sparse vectors, the positional Burrows-Wheeler transform undone) |
 | `tests/step12.rs`, `tests/key/step12/` | the bundled answer key of both steps (SAIGE 1.5.3 on 240 simulated people); `fmt/` the same fileset in the other formats, `s2f/` SAIGE's results on them |

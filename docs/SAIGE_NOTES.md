@@ -475,13 +475,16 @@ was found on the way:
   `powl`, which rest on the x87 instructions `fyl2x`, `fyl2xp1` and `f2xm1`. These are not
   correctly rounded and are documented to differ between processors, so SAIGE's weights,
   in their last bit, can depend on the processor. saige_fast reproduces the glibc routines
-  step by step with those three instructions correctly rounded (`src/step2/provisional.rs`,
-  module `x87`). Against SAIGE's image on AMD processors: of a table of 41,205 densities
-  (five pairs of shapes, frequencies of samples of 240 to 20,000 people) all but two are
-  the same (one value of the shapes 2 and 30); with the default shapes 1 and 25 all are.
-  The functions themselves differ more often in the last bits of the 64-bit result (`logl`
-  in 1,045 of 40,000 arguments, `powl` in 192), almost never after rounding to `double`.
-  Intel processors were not compared.
+  step by step with those three instructions correctly rounded (fast_core's
+  `fast_libm::v231::x87`, under `fast_boost::v190::BetaDistribution`). Against SAIGE's image
+  on AMD processors (families 23 and 25, which gave the same bytes): of fast_core's key of
+  6,046 densities (counts of up to 60 in samples of 240 to 100,000 people on twelve pairs of
+  shapes, the default 1 and 25 among them, and random shapes and frequencies) all but two
+  are the same; those two, found on a larger key of 69,041 (shapes 1.5 and 7.25, and two
+  random shapes), differ in the last bit and are listed in fast_core with both values. No
+  set-test result of saige_fast's cases differs. The functions themselves differ more often
+  in the last bit of the 64-bit result (about 2 to 3% of the arguments of `logl` and
+  `log1pl`), almost never after rounding to `double`. Intel processors were not compared.
 * **`--weights.beta` is used in C++ only.** In R the SKAT-O weights of a group file without
   weights are `dbeta(MAF, 1, 25)` whatever `--weights.beta` says, so with other shapes the
   sums (C++) and the SKAT-O statistic (R) are weighted differently.

@@ -8,7 +8,6 @@ pub mod bgen;
 pub mod er;
 pub mod num;
 pub mod pgen;
-pub mod provisional;
 pub mod region;
 pub mod sigma;
 pub mod source;

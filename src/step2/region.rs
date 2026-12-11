@@ -8,10 +8,9 @@
 //! order, the files written where SAIGE writes them (also the places where it writes
 //! something else than one would expect; docs/SAIGE_NOTES.md, section 12).
 use super::num::{accu, dot, fmt_g, gemv_into, mean};
-use super::provisional as pv;
 use super::{header, read_bim, spa, BimLine, Ctx, Model, Opts, Ratios, Variant, Work};
 use fast_r_openblas::Matrix;
-use fast_rlib::nmath::r452::{pcauchy, pchisq};
+use fast_rlib::nmath::r452::{pcauchy, pchisq, qnchisq_log};
 use fast_rlib::nmath::qnorm;
 use fast_rstats::stats::summary::sum as rsum;
 use std::collections::HashMap;
@@ -313,8 +312,10 @@ struct Region {
 
 struct RRow { region: usize, snp: String, anno: String, weight: Option<String>, chrom: String, pos: i64, gi: u64, gi_prev: u64 }
 
-/// `as.numeric()` of a text, NaN where R gives NA.
-fn as_numeric(t: &str) -> f64 { pv::r_decimal(t).or_else(|| t.trim().parse::<f64>().ok()).unwrap_or(f64::NAN) }
+/// `as.numeric()` of a text (R 4.5.2), with R's NA (a NaN) where R gives NA. Text with a byte
+/// outside ASCII is NA too, which R gives unless the text is a number followed by white space
+/// of the locale outside ASCII (not ported).
+fn as_numeric(t: &str) -> f64 { fast_rstats::text::as_numeric(t.as_bytes()).map_or(f64::NAN, |(v, _)| v) }
 
 /// `SAIGE.getRegionList_new()`; `None` for `RegionList = NULL`.
 fn region_list(lines: &[String], per: usize, annos: &[String], info: Option<&MarkerInfo>, chrom: &str) -> Result<Option<Vec<Region>>, String> {
@@ -563,6 +564,27 @@ fn gemm_cols(a_rows: &[Vec<f64>], b_cols: &[Vec<f64>], chunks: &[(usize, usize)]
 #[target_feature(enable = "avx2,fma")]
 unsafe fn gemm_cols_fma(a_rows: &[Vec<f64>], b_cols: &[Vec<f64>], chunks: &[(usize, usize)], j0: usize, cols: &mut [f64]) { gemm_cols_body(a_rows, b_cols, chunks, j0, cols) }
 
+/// The beta weights of `mainRegionInCPP()`: `boost::math::pdf(beta_dist, MAF)` with
+/// `beta_dist(weights.beta)` made at the start of each region (`fast_boost::v190`, Boost 1.90 in
+/// `long double` through glibc 2.31's x87 functions). The densities are kept, as a frequency
+/// comes back for many markers.
+struct BetaWeights { dist: fast_boost::v190::BetaDistribution, seen: std::sync::Mutex<HashMap<u64, f64>> }
+
+impl BetaWeights {
+    /// The distribution, or the message of Boost's constructor.
+    fn new(a: f64, b: f64) -> Result<BetaWeights, String> {
+        Ok(BetaWeights { dist: fast_boost::v190::BetaDistribution::new(a, b)?, seen: Default::default() })
+    }
+
+    /// The density at `x`, or the message of Boost's exception.
+    fn pdf(&self, x: f64) -> Result<f64, String> {
+        if let Some(&v) = self.seen.lock().unwrap().get(&x.to_bits()) { return Ok(v); }
+        let v = self.dist.pdf(x)?;
+        self.seen.lock().unwrap().insert(x.to_bits(), v);
+        Ok(v)
+    }
+}
+
 /// `CCT_cpp()`.
 fn cct_cpp(p: &[f64]) -> Result<f64, String> {
     let np = p.len();
@@ -576,7 +598,7 @@ fn cct_cpp(p: &[f64]) -> Result<f64, String> {
     let small: Vec<f64> = p.iter().filter(|&&v| v < 1e-16).map(|&v| (weight / v) / pi).collect();
     let rest: Vec<f64> = p.iter().filter(|&&v| !(v < 1e-16)).map(|&v| fast_libm::v231::tan((0.5 - v) * pi) * weight).collect();
     let stat = if small.is_empty() { accu(&rest) } else { accu(&small) + accu(&rest) };
-    Ok(if stat > 1e15 { (1.0 / stat) / pi } else { pv::cauchy_upper(stat) })
+    Ok(if stat > 1e15 { (1.0 / stat) / pi } else { fast_boost::v190::cauchy_cdf(stat, 0.0, 1.0, true)? })
 }
 
 /// `CCT()` of R through `get_CCT_pvalue()`: the values that are NA are left out; NA without any.
@@ -682,7 +704,7 @@ impl Tester<'_> {
     }
 
     #[allow(clippy::too_many_lines)]
-    fn main_region(&mut self, geno: &mut Geno, reg: &Region, weight: &[f64], beta: &pv::BetaPdf) -> Result<RegionOut, String> {
+    fn main_region(&mut self, geno: &mut Geno, reg: &Region, weight: &[f64], beta: &BetaWeights) -> Result<RegionOut, String> {
         let (m, o, n) = (self.ctx.m, self.ctx.o, self.ctx.m.n);
         let two_n = (2 * n) as f64;
         let snp = reg.snp.as_ref().expect("markers");
@@ -732,7 +754,7 @@ impl Tester<'_> {
             chr[i] = v.chr.clone(); pos[i] = v.pos.clone(); refa[i] = v.allele1.clone(); alta[i] = v.allele2.clone(); marker[i] = v.id.clone();
             alt_freq_v[i] = alt_freq; missing_v[i] = v.missing_rate; alt_counts_v[i] = alt_counts; maf_v[i] = maf; info_v[i] = v.info;
             if v.missing_rate > o.max_missing || maf > self.max_maf_limit || maf < o.min_maf || mac < o.min_mac || v.info < o.min_info { continue; }
-            let w0 = if custom { weight[i] } else { beta.pdf(maf) };
+            let w0 = if custom { weight[i] } else { beta.pdf(maf)? };
             let nonzero: Vec<usize> = (0..n).filter(|&k| g[k] != 0.0).collect();
             let in_maf: Vec<bool> = self.max_maf.iter().map(|&c| c >= maf).collect();
             if mac > self.g.mac_cutoff {
@@ -821,7 +843,7 @@ impl Tester<'_> {
                             let now = &geno_ur_now[jm * n..(jm + 1) * n];
                             for &k in &nz0 { col[k] += ur[k]; count_now[jm] += now[k]; }
                         } else {
-                            let w0 = beta.pdf(maf);
+                            let w0 = beta.pdf(maf)?;
                             for &k in &nz0 { col[k] += ur[k] * w0; count_now[jm] += ur[k]; }
                         }
                         if !self.burden {
@@ -1018,7 +1040,7 @@ fn new_phi(m: &Model, tol: f64, q_sum: f64, g_sum: &[f64], p_new: &[f64], score:
         spa::spa(&c, g_sum, q_sum, qinv, pval_noadj, tol, true).0
     };
     let var_org: Vec<f64> = (0..k).map(|i| phi[i + i * k]).collect();
-    let mut var_s: Vec<f64> = (0..k).map(|i| if p_new[i].is_nan() { score[i] * score[i] / 500.0 } else { score[i] * score[i] / pv::qnchisq_log(p_new[i], 1.0, 0.0, false) }).collect();
+    let mut var_s: Vec<f64> = (0..k).map(|i| if p_new[i].is_nan() { score[i] * score[i] / 500.0 } else { score[i] * score[i] / qnchisq_log(p_new[i], 1.0, 0.0, false) }).collect();
     for i in 0..k {
         if var_s[i] == f64::INFINITY {
             var_s[i] = 0.0;
@@ -1030,7 +1052,7 @@ fn new_phi(m: &Model, tol: f64, q_sum: f64, g_sum: &[f64], p_new: &[f64], score:
     let var_q = rsum(phi, false);
     let sb = rsum(score, false);
     let q_b = sb * sb;
-    let var_q2 = q_b / pv::qnchisq_log(p_burden, 1.0, 0.0, false);
+    let var_q2 = q_b / qnchisq_log(p_burden, 1.0, 0.0, false);
     if var_q2.is_nan() { return Err(NA_CONDITION.to_string()); }
     let mut r = if var_q2 == 0.0 { 1.0 } else { var_q / var_q2 };
     if !r.is_nan() && r > 1.0 { r = 1.0; }
@@ -1069,7 +1091,7 @@ fn skato(t: &Tester, reg: &Region, out: &RegionOut, weight: &[f64], threads: usi
     let w: Vec<f64> = if rsum(weight, false) > 0.0 {
         idx.iter().map(|&i| if i < weight.len() { weight[i] } else if i < weight.len() + out.qam { 1.0 } else { f64::NAN }).collect()
     } else {
-        idx.iter().map(|&i| pv::dbeta(out.maf[i], 1.0, 25.0)).collect()
+        idx.iter().map(|&i| fast_rlib::nmath::r452::dbeta(out.maf[i], 1.0, 25.0, false)).collect()
     };
     let stat: Vec<f64> = (0..k).map(|a| out.tstat_flip[idx[a]] * w[a]).collect();
     let mut wvar = vec![0.0f64; k * k];
@@ -1164,7 +1186,8 @@ fn as_char(x: f64) -> String {
 /// The rows of a chunk of regions as `fwrite()` writes the data frame R has built of them.
 fn sk_text(regions: &[SkRegion], binary: bool, with_header: bool) -> String {
     let text = regions.iter().any(|r| r.text);
-    let num = |x: f64| if text { as_char(x) } else { pv::fwrite_double(x, "NA") };
+    let na = fast_base::fwrite::WriteOptions { na: "NA".to_string(), ..Default::default() };
+    let num = |x: f64| if text { as_char(x) } else { fast_base::fwrite::write_double(x, &na) };
     let opt = |x: Option<f64>| match x { Some(v) => num(v), None => "NA".to_string() };
     let mut t = String::new();
     if with_header {
@@ -1283,7 +1306,7 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Opti
     let no_group: Vec<u8> = Vec::new();
     let ctx = Ctx { m, o, ratios, cate_max, pos_in_fam: &none, group: &no_group, tol1: fast_libm::pow(f64::EPSILON, 0.25), sigma, fast };
     let mut t = Tester { ctx, g, max_maf, max_maf_limit, burden, single, flag_cur: sigma.is_some(), work: Work::default(), n_case_last: 0.0, n_ctrl_last: 0.0 };
-    let mut beta: Option<pv::BetaPdf> = None;
+    let mut beta: Option<BetaWeights> = None;
     let index_path = format!("{}.index", o.out);
     let list_path = format!("{}.markerList.txt", o.out);
     let write = |w: &mut std::io::BufWriter<std::fs::File>, s: &str| w.write_all(s.as_bytes()).map_err(|e| e.to_string());
@@ -1380,7 +1403,7 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Opti
             }
             let weight: Vec<f64> = if g.no_weight { vec![1.0; snp.len()] } else { reg.weight.iter().map(|s| as_numeric(s)).collect() };
             if beta.is_none() {
-                match pv::BetaPdf::new(g.weights_beta[0], g.weights_beta[1]) { Ok(b) => beta = Some(b), Err(e) => { flush!(); return Err(e); } }
+                match BetaWeights::new(g.weights_beta[0], g.weights_beta[1]) { Ok(b) => beta = Some(b), Err(e) => { flush!(); return Err(e); } }
             }
             let beta_pdf = beta.as_ref().unwrap();
             t.flag_cur = if !fast { sigma.is_some() } else { false };
