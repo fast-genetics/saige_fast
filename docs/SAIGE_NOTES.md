@@ -461,3 +461,38 @@ of a record are expanded in the workers. A batch of VCF or SAV records holds at 
   sparse matrix are analysed. The model file is the one of a run without the option. Where
   R would leave the Cholesky factorisation for another route (a pivot that is exactly zero,
   an ordering by METIS), saige_fast stops with a message.
+* **Damaged files of the sparse matrix are read as R reads them** (`src/rsparse.rs`), in
+  both steps (the cases: `validation/step1/cases_small_odd.txt` and the `sp_` cases of
+  `validation/step2/cases_small_sparse.txt` with the damaged files of
+  `validation/step2/make_sparse_inputs.sh`):
+  * `Matrix::readMM()` reads the entries with `scan()`, number after number across lines,
+    at most as many as the header counts; more are ignored. A file that ends early gives the
+    entries read, with a warning. An entry cut after its column gets the value NA: in step 2
+    every variance with the matrix is then NaN (BETA, SE and var print as `nan` or `-nan`,
+    the p-value as 1); in step 1 the ratio `sparse` is `NA`, and a fit on the matrix stops
+    (`spsolve(): solution not found`), as it does when entries of the diagonal are missing.
+    An entry cut before its column stops (`readMM(): column indices 'j' are not in
+    1:ncol`).
+  * `data.table::fread()` of the sample IDs skips blank lines before the first ID only: a
+    blank line further down is an ID of its own, and the IDs after it move down by one. In
+    step 2 the last ID then points past the matrix (`subscript out of bounds`, no result
+    file); a blank line at the end is harmless there. Step 1 stops on either (`number of
+    samples in the sparse GRM is not the same to the number of sample IDs`).
+  * An ID that is there twice gives its sample two rows of the matrix in `merge()`, in the
+    order R's Shell sort of the matches leaves them (`isort_with_index()`, not stable). In
+    step 2, when another ID of the model is missing for it, the matrix keeps its size and its
+    rows are paired with the samples by place: the run ends normally, with other numbers.
+    Otherwise the matrix has more rows than the model has samples, and SAIGE stops at the
+    first solve (step 2: after the header, `element-wise multiplication: incompatible matrix
+    dimensions`; step 1: `Mat::operator(): index out of bounds` in a fit on the matrix, or
+    `dims [product n] do not match the length of object` in the variance ratios, where step
+    1 leaves the sample of the missing ID out first).
+  * fast_core's `fast_cholmod::matrix176::read_mm` stops where a file ends within an entry;
+    the reader here does what R does.
+* **Step 1 creates its two files before its checks:** `fitNULLGLMM()` empties
+  `<prefix>.rda` (also one that is there) and creates `<prefix>.varianceRatio.txt` when none
+  is there, before it checks the files of the sparse matrix, the phenotype file, the
+  covariates and everything after. A stop from there on leaves the two files empty; a stop in
+  the variance ratios leaves the model written and the ratio file empty (or as it was). Up to
+  0.4.0 saige_fast left no file behind on such a stop and kept a model file that was there;
+  it now leaves what SAIGE leaves.
