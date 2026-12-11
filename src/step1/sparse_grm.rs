@@ -16,48 +16,38 @@ pub struct SparseGrm {
 }
 
 impl SparseGrm {
-    /// `getsubGRM(sparseGRMFile, sparseGRMSampleIDFile, relatednessCutoff, modelID)`.
+    /// `getsubGRM(sparseGRMFile, sparseGRMSampleIDFile, relatednessCutoff, modelID)`. The order
+    /// of the result is the number of rows of the merge of the IDs: more than the samples of the
+    /// model when an ID is there twice (then SAIGE stops where the fit first uses the matrix).
     pub fn load(mtx: &str, ids_file: &str, cutoff: f64, model_ids: &[String], log: &mut Vec<String>) -> Result<SparseGrm, String> {
-        let text = std::fs::read_to_string(mtx).map_err(|_| format!("sparseGRMFile {mtx} does not exist!"))?;
-        let mut lines = text.lines();
-        let head = lines.next().unwrap_or("");
-        let h: Vec<&str> = head.split_whitespace().collect();
-        if h.len() < 5 || !h[0].starts_with("%%MatrixMarket") || h[2] != "coordinate" { return Err(format!("{mtx}: not a Matrix Market coordinate file")); }
-        let pattern = h[3] == "pattern";
-        let symmetric = h[4] == "symmetric";
-        let mut body = lines.filter(|l| !l.starts_with('%') && !l.trim().is_empty());
-        let size: Vec<usize> = body.next().ok_or(format!("{mtx}: no size line"))?.split_whitespace().map(|t| t.parse().map_err(|_| format!("{mtx}: bad size line"))).collect::<Result<_, _>>()?;
-        if size.len() < 3 { return Err(format!("{mtx}: bad size line")); }
-        let (nr, nc) = (size[0], size[1]);
-        let ids_text = std::fs::read_to_string(ids_file).map_err(|_| format!("ERROR! sparseSigmaSampleIDFile {ids_file} does not exist\n"))?;
-        let grm_ids: Vec<&str> = ids_text.lines().map(|l| l.trim_end_matches('\r')).filter(|l| !l.is_empty()).collect();
+        if !std::path::Path::new(mtx).is_file() { return Err(format!("sparseGRMFile {mtx} does not exist!")); }
+        let mm = crate::rsparse::read_mm(mtx)?;
+        for w in &mm.warnings { eprintln!("Warning: {w}"); }
+        let (nr, nc) = (mm.nr, mm.nc);
+        if !std::path::Path::new(ids_file).is_file() { return Err(format!("ERROR! sparseSigmaSampleIDFile {ids_file} does not exist\n")); }
+        let grm_ids = crate::rsparse::read_ids(ids_file)?;
         if grm_ids.len() != nr || grm_ids.len() != nc {
             return Err(format!("ERROR! number of samples in the sparse GRM is not the same to the number of sample IDs in the specified sparseGRMSampleIDFile {ids_file}\n"));
         }
         log.push(format!("{}  samples have been used to fit the glmm null model", model_ids.len()));
-        // the place in the model of every sample of the matrix
-        let mut place: std::collections::HashMap<&str, usize> = std::collections::HashMap::with_capacity(grm_ids.len());
-        for (k, id) in grm_ids.iter().enumerate() { place.entry(id).or_insert(k); }
-        let mut pos = vec![usize::MAX; grm_ids.len()];
-        let mut missing = 0;
-        for (m, id) in model_ids.iter().enumerate() {
-            match place.get(id.as_str()) { Some(&k) => pos[k] = m, None => missing += 1 }
-        }
+        let (index, missing) = crate::rsparse::merge_rows(model_ids, &grm_ids);
         if missing > 0 { return Err(format!("ERROR: {missing}samples used for model fitting are not in the specified GRM\n")); }
-        let n = model_ids.len();
+        // sparseGRMLarge[indexIDofGRM, indexIDofGRM]: the place of every row of the matrix
+        let n = index.len();
+        let mut pos = vec![usize::MAX; nr];
+        for (p, &k) in index.iter().enumerate() {
+            if pos[k] != usize::MAX { return Err("a sample ID is there twice in the model".to_string()); }
+            pos[k] = p;
+        }
         let mut entries: Vec<(usize, usize, f64)> = Vec::new();
-        for l in body {
-            let mut t = l.split_whitespace();
-            let i: usize = t.next().and_then(|v| v.parse().ok()).ok_or(format!("{mtx}: bad line: {l}"))?;
-            let j: usize = t.next().and_then(|v| v.parse().ok()).ok_or(format!("{mtx}: bad line: {l}"))?;
-            let x: f64 = if pattern { 1.0 } else { t.next().and_then(|v| v.parse().ok()).ok_or(format!("{mtx}: bad line: {l}"))? };
-            if i == 0 || j == 0 || i > nr || j > nc { return Err(format!("{mtx}: an index out of range: {l}")); }
-            // drop0(tol = relatednessCutoff)
+        for e in 0..mm.i.len() {
+            let x = mm.x[e];
+            // drop0(tol = relatednessCutoff): NA is kept
             if x.abs() <= cutoff { continue; }
-            let (a, b) = (pos[i - 1], pos[j - 1]);
+            let (a, b) = (pos[mm.i[e]], pos[mm.j[e]]);
             if a == usize::MAX || b == usize::MAX { continue; }
             entries.push((b, a, x));
-            if symmetric && a != b { entries.push((a, b, x)); }
+            if mm.symmetric && a != b { entries.push((a, b, x)); }
         }
         // by column, then row
         entries.sort_by(|p, q| (p.0, p.1).cmp(&(q.0, q.1)));
@@ -106,7 +96,8 @@ impl Sigma for SparseGrm {
         }
         let rhs: Vec<f64> = b.iter().map(|&v| v as f64).collect();
         let r = dgssv(n, &vals, &rows, &col_ptr, &rhs);
-        if r.info != 0 { panic!("spsolve(): solution not found (the sparse covariance matrix is singular: info {})", r.info); }
+        // Armadillo throws, and SAIGE stops
+        if r.info != 0 { std::panic::panic_any(super::SolveFailed("spsolve(): solution not found".to_string())); }
         r.x.iter().map(|&v| v as f32).collect()
     }
 }

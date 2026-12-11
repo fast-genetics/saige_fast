@@ -1,0 +1,29 @@
+# Step 1 with damaged or missing files of the sparse matrix, on the small simulated fileset of
+# the bundled answer key (tests/key/step12): a name, then the options added to the common ones.
+# $G is the bundled matrix (its sample IDs beside it), $SP the directory of
+# validation/step2/make_sparse_inputs.sh made from it. Where SAIGE stops, what counts is the exit
+# status and the files it leaves (<name>.files: each absent, empty or written).
+# --- the variance ratios with the sparse matrix (the model with the full one)
+o1_vr_dup	--phenoCol=y_binary --traitType=binary --covarColList=x1,x2 --qCovarColList=x2 --useSparseGRMforVarRatio=TRUE --sparseGRMFile=$G --sparseGRMSampleIDFile=$SP/dup.ids.txt
+o1_vr_dupx	--phenoCol=y_binary --traitType=binary --covarColList=x1,x2 --qCovarColList=x2 --useSparseGRMforVarRatio=TRUE --sparseGRMFile=$SP/dupx.mtx --sparseGRMSampleIDFile=$SP/dupx.ids.txt
+o1_vr_blank	--phenoCol=y_binary --traitType=binary --covarColList=x1,x2 --qCovarColList=x2 --useSparseGRMforVarRatio=TRUE --sparseGRMFile=$G --sparseGRMSampleIDFile=$SP/blank.ids.txt
+o1_vr_blankend	--phenoCol=y_binary --traitType=binary --covarColList=x1,x2 --qCovarColList=x2 --useSparseGRMforVarRatio=TRUE --sparseGRMFile=$G --sparseGRMSampleIDFile=$SP/blankend.ids.txt
+o1_vr_trunc	--phenoCol=y_binary --traitType=binary --covarColList=x1,x2 --qCovarColList=x2 --useSparseGRMforVarRatio=TRUE --sparseGRMFile=$SP/trunc_x.mtx --sparseGRMSampleIDFile=$G.sampleIDs.txt
+o1_vr_truncdiag	--phenoCol=y_binary --traitType=binary --covarColList=x1,x2 --qCovarColList=x2 --useSparseGRMforVarRatio=TRUE --sparseGRMFile=$SP/truncdiag.mtx --sparseGRMSampleIDFile=$G.sampleIDs.txt
+o1_vr_truncline	--phenoCol=y_binary --traitType=binary --covarColList=x1,x2 --qCovarColList=x2 --useSparseGRMforVarRatio=TRUE --sparseGRMFile=$SP/trunc_line.mtx --sparseGRMSampleIDFile=$G.sampleIDs.txt
+o1_vr_trunci	--phenoCol=y_binary --traitType=binary --covarColList=x1,x2 --qCovarColList=x2 --useSparseGRMforVarRatio=TRUE --sparseGRMFile=$SP/trunc_i.mtx --sparseGRMSampleIDFile=$G.sampleIDs.txt
+o1_vr_more	--phenoCol=y_binary --traitType=binary --covarColList=x1,x2 --qCovarColList=x2 --useSparseGRMforVarRatio=TRUE --sparseGRMFile=$SP/moreentries.mtx --sparseGRMSampleIDFile=$G.sampleIDs.txt
+# --- the model fitted with the sparse matrix
+o1_fit_dup	--phenoCol=y_binary --traitType=binary --covarColList=x1,x2 --qCovarColList=x2 --useSparseGRMtoFitNULL=TRUE --sparseGRMFile=$G --sparseGRMSampleIDFile=$SP/dup.ids.txt
+o1_fit_dupx	--phenoCol=y_binary --traitType=binary --covarColList=x1,x2 --qCovarColList=x2 --useSparseGRMtoFitNULL=TRUE --sparseGRMFile=$SP/dupx.mtx --sparseGRMSampleIDFile=$SP/dupx.ids.txt
+o1_fit_blank	--phenoCol=y_binary --traitType=binary --covarColList=x1,x2 --qCovarColList=x2 --useSparseGRMtoFitNULL=TRUE --sparseGRMFile=$G --sparseGRMSampleIDFile=$SP/blank.ids.txt
+o1_fit_trunc	--phenoCol=y_quantitative --traitType=quantitative --invNormalize=TRUE --covarColList=x1,x2 --useSparseGRMtoFitNULL=TRUE --sparseGRMFile=$SP/trunc_x.mtx --sparseGRMSampleIDFile=$G.sampleIDs.txt
+o1_fit_truncline	--phenoCol=y_quantitative --traitType=quantitative --invNormalize=TRUE --covarColList=x1,x2 --useSparseGRMtoFitNULL=TRUE --sparseGRMFile=$SP/trunc_line.mtx --sparseGRMSampleIDFile=$G.sampleIDs.txt
+o1_fit_more	--phenoCol=y_quantitative --traitType=quantitative --invNormalize=TRUE --covarColList=x1,x2 --useSparseGRMtoFitNULL=TRUE --sparseGRMFile=$SP/moreentries.mtx --sparseGRMSampleIDFile=$G.sampleIDs.txt
+# --- stops of fitNULLGLMM() after it has created the two files
+o1_e_nomtx	--phenoCol=y_binary --traitType=binary --covarColList=x1,x2 --qCovarColList=x2 --useSparseGRMforVarRatio=TRUE --sparseGRMFile=$SP/nonexistent.mtx --sparseGRMSampleIDFile=$G.sampleIDs.txt
+o1_e_noids	--phenoCol=y_binary --traitType=binary --covarColList=x1,x2 --qCovarColList=x2 --useSparseGRMforVarRatio=TRUE --sparseGRMFile=$G --sparseGRMSampleIDFile=$SP/nonexistent.txt
+o1_e_noidsarg	--phenoCol=y_binary --traitType=binary --covarColList=x1,x2 --qCovarColList=x2 --useSparseGRMforVarRatio=TRUE --sparseGRMFile=$G
+o1_e_fit_noidsarg	--phenoCol=y_binary --traitType=binary --covarColList=x1,x2 --useSparseGRMtoFitNULL=TRUE --sparseGRMFile=$G
+o1_e_qcovar	--phenoCol=y_binary --traitType=binary --covarColList=x1 --qCovarColList=x2
+o1_e_phenocol	--phenoCol=y_none --traitType=binary --covarColList=x1,x2

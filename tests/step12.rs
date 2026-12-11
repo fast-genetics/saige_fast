@@ -210,3 +210,60 @@ fn step2_with_a_sparse_matrix_gives_the_file_of_saige() {
     let _ = std::fs::remove_dir_all(&dir);
     assert!(bad.is_empty(), "different from SAIGE 1.5.3: {bad:?}");
 }
+
+/// What a file of the state of a run says: each of the two files absent, empty or written.
+fn left(prefix: &str) -> String {
+    ["rda", "varianceRatio.txt"].iter().map(|f| {
+        let p = format!("{prefix}.{f}");
+        let s = match std::fs::metadata(&p) { Err(_) => "absent", Ok(m) if m.len() == 0 => "empty", Ok(_) => "written" };
+        format!("{f}={s} ")
+    }).collect()
+}
+
+/// Step 1 with damaged or missing files of the sparse matrix (validation/step1/cases_small_odd.txt),
+/// the whole command: where SAIGE stops, the files it leaves behind (created empty before its
+/// checks, the model written before the variance ratios), and the files it writes otherwise.
+#[test]
+fn step1_with_damaged_files_does_what_saige_does() {
+    let dir = scratch("s1odd");
+    let models = std::fs::read_to_string(format!("{KEY}/s1odd/models.tsv")).unwrap();
+    let same: HashMap<&str, &str> = models.lines().filter_map(|l| l.split_once('\t')).collect();
+    let mut bad = Vec::new();
+    for c in cases("step1/cases_small_odd.txt") {
+        let name = &c[0];
+        let prefix = format!("{dir}/{name}");
+        let mut a = options(&c[1..]);
+        a.insert("plinkFile".into(), format!("{KEY}/small"));
+        a.insert("phenoFile".into(), format!("{KEY}/pheno.txt"));
+        a.insert("sampleIDColinphenoFile".into(), "IID".into());
+        a.insert("outputPrefix".into(), prefix.clone());
+        let r = saige_fast::step1::cli::run(a);
+        let stops = std::fs::read_to_string(format!("{KEY}/s1odd/{name}.exit")).unwrap().trim() != "0";
+        if r.is_err() != stops { bad.push(format!("{name}: {r:?}, SAIGE {}", if stops { "stops" } else { "does not stop" })); }
+        let want = std::fs::read_to_string(format!("{KEY}/s1odd/{name}.files")).unwrap();
+        if left(&prefix).trim() != want.trim() { bad.push(format!("{name}: left {}, SAIGE {}", left(&prefix), want.trim())); }
+        if want.contains("rda=written") {
+            let k = same.get(name.as_str()).map(|m| format!("{KEY}/s1/{m}.rda")).unwrap_or(format!("{KEY}/s1odd/{name}.rda"));
+            let gz = |p: &str| std::fs::read(p).ok().and_then(|b| fast_rstats::serialize::gunzip(&b).ok());
+            if gz(&format!("{prefix}.rda")) != gz(&k) || gz(&k).is_none() { bad.push(format!("{name}: the model")); }
+        }
+        if want.contains("varianceRatio.txt=written") && std::fs::read(format!("{prefix}.varianceRatio.txt")).ok() != std::fs::read(format!("{KEY}/s1odd/{name}.varianceRatio.txt")).ok() {
+            bad.push(format!("{name}: the variance ratios"));
+        }
+    }
+    // a variance ratio file that is there, without --IsOverwriteVarianceRatioFile=TRUE: SAIGE has
+    // emptied the model file by then and leaves the ratio file as it was
+    let prefix = format!("{dir}/vr_there");
+    std::fs::write(format!("{prefix}.rda"), b"a model").unwrap();
+    std::fs::write(format!("{prefix}.varianceRatio.txt"), b"old\n").unwrap();
+    let mut a = options(&["--phenoCol=y_binary".into(), "--traitType=binary".into(), "--covarColList=x1,x2".into()]);
+    a.insert("plinkFile".into(), format!("{KEY}/small"));
+    a.insert("phenoFile".into(), format!("{KEY}/pheno.txt"));
+    a.insert("outputPrefix".into(), prefix.clone());
+    let r = saige_fast::step1::cli::run(a);
+    if r.is_ok() || std::fs::read(format!("{prefix}.rda")).unwrap().len() != 0 || std::fs::read(format!("{prefix}.varianceRatio.txt")).unwrap() != b"old\n" {
+        bad.push(format!("a ratio file that is there: {r:?}, {}", left(&prefix)));
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(bad.is_empty(), "different from SAIGE 1.5.3: {bad:?}");
+}

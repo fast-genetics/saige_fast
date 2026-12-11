@@ -9,7 +9,7 @@ use super::fit::Hook;
 use super::geno1::Markers;
 use super::prep::Named;
 use super::solver::Sigma;
-use fast_cholmod::matrix176::{read_mm, Solver, SymCsc};
+use fast_cholmod::matrix176::{Solver, SymCsc, Triplets};
 use fast_r_openblas::glm::Family;
 use fast_r_openblas::{matprod, solve_inverse, t, Matrix};
 use fast_rlib::rng::Rng;
@@ -37,21 +37,20 @@ pub struct SparseVr<'a> {
 /// and the factorisation R's `solve(sparseSigma, g, sparse = TRUE)` makes of it (CHOLMOD,
 /// through fast_core). The cut-off of the relatedness is not applied here, as in SAIGE.
 fn sparse_solver(sv: &SparseVr, w: &[f64], tau: [f64; 2]) -> Result<Solver, String> {
-    let text = std::fs::read(sv.mtx).map_err(|_| format!("sparseGRMFile {} does not exist!", sv.mtx))?;
-    let trip = read_mm(&text).map_err(|e| format!("{}: {e}", sv.mtx))?;
-    let ids_text = std::fs::read_to_string(sv.ids_file).map_err(|_| format!("ERROR! sparseSigmaSampleIDFile {} does not exsit\n", sv.ids_file))?;
-    let mut place: std::collections::HashMap<&str, Option<usize>> = std::collections::HashMap::new();
-    for (k, id) in ids_text.lines().map(|l| l.trim_end_matches('\r')).filter(|l| !l.is_empty()).enumerate() {
-        place.entry(id).and_modify(|v| *v = None).or_insert(Some(k));
-    }
-    let mut index = Vec::with_capacity(sv.model_ids.len());
-    for id in sv.model_ids {
-        match place.get(id.as_str()) {
-            Some(Some(k)) => index.push(*k),
-            Some(None) => return Err(format!("{}: the sample {id} is there more than once", sv.ids_file)),
-            None => return Err(format!("the sample {id} of the model is not in {}", sv.ids_file)),
-        }
-    }
+    if !std::path::Path::new(sv.mtx).is_file() { return Err(format!("sparseGRMFile {} does not exist!", sv.mtx)); }
+    // Matrix::readMM(), with its warnings for a file that ends early
+    let mm = crate::rsparse::read_mm(sv.mtx)?;
+    for msg in &mm.warnings { eprintln!("Warning: {msg}"); }
+    if mm.pattern { return Err(format!("{}: a matrix of the kind 'pattern' is not read here", sv.mtx)); }
+    let trip = Triplets { nrow: mm.nr, ncol: mm.nc, symmetric: mm.symmetric, i: mm.i, j: mm.j, x: mm.x };
+    if !std::path::Path::new(sv.ids_file).is_file() { return Err(format!("ERROR! sparseSigmaSampleIDFile {} does not exsit\n", sv.ids_file)); }
+    let ids = crate::rsparse::read_ids(sv.ids_file)?;
+    // merge() and sparseGRMLarge[indexIDofGRM, indexIDofGRM]: an ID that is there twice gives
+    // the matrix more rows than the model has samples
+    let (index, _) = crate::rsparse::merge_rows(sv.model_ids, &ids);
+    // diag(sparseSigma) + (1/W) * tauVecNew[1], with W of the samples of the model
+    if index.len() > w.len() { return Err(format!("dims [product {}] do not match the length of object [{}]", w.len(), index.len())); }
+    if index.len() < w.len() { return Err(format!("{} samples of the model are not in {}", w.len() - index.len(), sv.ids_file)); }
     let sub = SymCsc::from_mm(&trip).and_then(|m| m.subset(&index)).map_err(|e| format!("{}: {e}", sv.mtx))?;
     let mut sigma = sub;
     for v in sigma.x.iter_mut() { *v *= tau[1]; }
