@@ -201,3 +201,47 @@ fn step2_with_a_sparse_matrix_gives_the_file_of_saige() {
     let _ = std::fs::remove_dir_all(&dir);
     assert!(bad.is_empty(), "different from SAIGE 1.5.3: {bad:?}");
 }
+
+#[test]
+fn the_set_tests_give_the_files_of_saige() {
+    // every file SAIGE left beside the result file (<name>.txt*), the same bytes, and no other
+    let dir = scratch("s2g");
+    let g = format!("{KEY}/sparse_relatednessCutoff_0.125_1000_randomMarkersUsed.sparseGRM.mtx");
+    let mut bad = Vec::new();
+    for c in cases("step2/cases_small_sets.txt") {
+        let (name, model) = (&c[0], &c[1]);
+        let prefix = format!("{name}.txt");
+        let listed = |d: &str| -> Vec<String> {
+            let mut v: Vec<String> = std::fs::read_dir(d).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().to_string()).filter(|f| f.starts_with(&prefix)).collect();
+            v.sort();
+            v
+        };
+        let want = listed(&format!("{KEY}/s2g"));
+        assert!(!want.is_empty(), "{name}: no files of SAIGE in the key");
+        let words: Vec<String> = c[2..].iter().flat_map(|w| match w.as_str() {
+            "@BIG" => vec![format!("--bedFile={KEY}/small.bed")],
+            "@SPGRM" => vec![format!("--sparseGRMFile={g}"), format!("--sparseGRMSampleIDFile={g}.sampleIDs.txt")],
+            _ => vec![w.replace("$PG", &format!("{KEY}/fmt")).replace("$SETS", &format!("{KEY}/s2g/groups"))],
+        }).collect();
+        for threads in [1, 3] {
+            for f in listed(&dir) { std::fs::remove_file(format!("{dir}/{f}")).unwrap(); }
+            let mut a = options(&words);
+            a.entry("AlleleOrder".into()).or_insert("alt-first".into());
+            a.entry("LOCO".into()).or_insert("TRUE".into());
+            // the model file of svb is, byte for byte, the one of sb_default: only the variance ratios differ
+            let rda = if model == "svb" { "sb_default" } else { model.as_str() };
+            a.insert("GMMATmodelFile".into(), format!("{KEY}/s1/{rda}.rda"));
+            a.insert("varianceRatioFile".into(), format!("{KEY}/s1/{model}.varianceRatio.txt"));
+            a.insert("nThreads".into(), threads.to_string());
+            a.insert("SAIGEOutputFile".into(), format!("{dir}/{prefix}"));
+            if let Err(e) = saige_fast::step2::run(a) { bad.push(format!("{name}, {threads} thread(s): {e}")); continue; }
+            let got = listed(&dir);
+            if got != want { bad.push(format!("{name}, {threads} thread(s): files {got:?}, SAIGE {want:?}")); continue; }
+            for f in &want {
+                if bytes_of(&format!("{dir}/{f}")) != bytes_of(&format!("{KEY}/s2g/{f}")) { bad.push(format!("{name}, {threads} thread(s): {f}")); }
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(bad.is_empty(), "different from SAIGE 1.5.3: {bad:?}");
+}
