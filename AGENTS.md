@@ -21,12 +21,12 @@ null model, and the single-variant and set tests (SAIGE 1.5.3).
 | `createSparseGRM.R`, with its options, and `SAIGE::createSparseGRM()` | `createSparseGRM`, `createSparseGRM_fast()` in R |
 | The matrix in the formats of GCTA fastGWA and GRAB, and read into R for GMMAT, STAAR and GENESIS | `--export`, `exportSparseGRM`, `read_sparse_grm()` |
 | `step1_fitNULLGLMM.R` and `SAIGE::fitNULLGLMM()` for binary and quantitative traits, with the full relationship matrix or a sparse one | `fitNULLGLMM`, `fitNULLGLMM_fast()` in R |
-| `step2_SPAtests.R` and `SAIGE::SPAGMMATtest()`: the single-variant tests, with the saddlepoint approximation and the exact test of the rarest variants, on the genotype files SAIGE reads: PLINK 1 (`--bedFile`), PLINK 2 (`--pgenPrefix`), BGEN (`--bgenFile`), VCF (`--vcfFile`) and SAV (`--savFile`) | `SPAtests`, `SPAGMMATtest_fast()` in R |
+| `step2_SPAtests.R` and `SAIGE::SPAGMMATtest()`: the single-variant tests, with the saddlepoint approximation and the exact test of the rarest variants, on the genotype files SAIGE reads: PLINK 1 (`--bedFile`), PLINK 2 (`--pgenPrefix`), BGEN (`--bgenFile`), VCF (`--vcfFile`) and SAV (`--savFile`); with the full relationship matrix (through the variance ratios) or with a sparse one (`--sparseGRMFile`), and the fast test (`--is_fastTest`) | `SPAtests`, `SPAGMMATtest_fast()` in R |
 | The set tests of SAIGE-GENE+ in `step2_SPAtests.R` (`--groupFile`): BURDEN (`--r.corr=1`) and SKAT-O (`--r.corr=0`), with a sparse matrix and `--is_fastTest` | `SPAtests --groupFile=...` |
 
 | Not here | Why |
 |---|---|
-| Survival traits, the sex-specific options, the low-memory leave-one-chromosome-out of step 1, a sparse matrix for the variance ratios only | not ported yet; refused with a message |
+| Survival traits, the sex-specific options, the low-memory leave-one-chromosome-out of step 1, the sparse variance ratios together with a fit on the sparse matrix | not ported yet; refused with a message |
 | Conditioning, Firth estimates, `--vcfFilters`, BCF files and VCF files that are not compressed with bgzip | not ported yet; refused with a message |
 | SAIGE-QTL, RareEffect, the LD matrices of SAIGE-GENE+ (step 3) | not ported |
 
@@ -137,11 +137,26 @@ thread, all as in SAIGE; it takes seconds to minutes where the full matrix takes
 fileset is still needed, for the markers of the variance ratios. Every solve factorises the
 sparse covariance matrix anew, as SAIGE does (SuperLU's order of operations is reproduced).
 
+With `--useSparseGRMforVarRatio=TRUE` and the files of a sparse matrix the model is fitted with
+the full matrix, and the variance ratio file gets the rows `sparse` that step 2 with
+`--sparseGRMFile` needs: for every marker of the ratios, the variance with the sparse
+covariance matrix from the sparse Cholesky factorisation R's Matrix package makes (CHOLMOD,
+reproduced in fast_core). Only the samples of the sparse matrix are analysed.
+
+As SAIGE does, step 1 first creates `<prefix>.rda` (empty, also over one that is there) and
+`<prefix>.varianceRatio.txt` (when none is there), then checks the files and options; a stop
+after that leaves the two files empty, and a stop in the variance ratios leaves the model
+written. Damaged files of the sparse matrix (cut short, an entry that is there more than once,
+blank lines or a repeated ID in the file of IDs, no ID among the samples of the model) are read
+as R reads them and give SAIGE's result or stop (`docs/SAIGE_NOTES.md`, section 11).
+
 Refused with a message: `--traitType=survival` and the other trait types,
-`--useSparseGRMforVarRatio=TRUE` and `--sparseGRMFile` without `--useSparseGRMtoFitNULL=TRUE`,
-`--usePCGwithSparseGRM=TRUE`, `--skipVarianceRatioEstimation=TRUE` with a sparse matrix, `--isLowMemLOCO=TRUE`, `--skipModelFitting=TRUE`, the
+`--useSparseGRMforVarRatio=TRUE` together with `--useSparseGRMtoFitNULL=TRUE`, a matrix for
+which R would leave the Cholesky factorisation for another route (a pivot that is exactly
+zero, the ordering of METIS), `--sparseGRMFile` without either option,
+`--usePCGwithSparseGRM=TRUE`, `--skipVarianceRatioEstimation=TRUE` with a fit on the sparse matrix, `--isLowMemLOCO=TRUE`, `--skipModelFitting=TRUE`, the
 sex-specific options, more than 32 covariates fitted in the mixed model
-(`--isCovariateOffset=FALSE`), sample IDs outside printable ASCII.
+(`--isCovariateOffset=FALSE`), sample IDs outside printable ASCII, files of the sparse matrix that R reads by rules not ported here: a file of sample IDs that `fread()` could read as several columns or with quotes (a comma, `|`, `;`, a tab, a quote or a space within an ID), or with control characters or a carriage return within a line, and a matrix file with hexadecimal numbers, quotes in its header or control characters.
 
 ## `SPAtests` (step 2)
 
@@ -160,6 +175,37 @@ SAIGE: the first allele of the marker table is the one tested (`Allele2` of the 
 
 Per CPU second step 2 costs what SAIGE's costs: both spend it on the same sums over the
 carriers of each marker. What is gained is threads, memory and the start-up of R.
+
+With a sparse relationship matrix, as in SAIGE (any genotype format):
+
+```bash
+saige_fast SPAtests --bedFile=chr1.bed --bimFile=chr1.bim --famFile=chr1.fam --LOCO=FALSE \
+    --sparseGRMFile=out_relatednessCutoff_0.125_2000_randomMarkersUsed.sparseGRM.mtx \
+    --sparseGRMSampleIDFile=out_relatednessCutoff_0.125_2000_randomMarkersUsed.sparseGRM.mtx.sampleIDs.txt \
+    --GMMATmodelFile=out.rda --varianceRatioFile=out.varianceRatio.txt --SAIGEOutputFile=chr1.txt [--is_fastTest=TRUE]
+```
+
+* The model is either one fitted on the sparse matrix (`--useSparseGRMtoFitNULL=TRUE`), then
+  without `--varianceRatioFile` (its ratio file has no rows `sparse`, and SAIGE stops on it),
+  or one fitted on the full matrix whose ratio file has the rows `sparse` (step 1 with
+  `--useSparseGRMforVarRatio=TRUE`), from SAIGE or from saige_fast.
+* Each marker's variance comes from a solve with the sparse covariance matrix by conjugate
+  gradients, stopped where SAIGE stops it (a squared residual of at most 0.02, or 100
+  steps); the p-values rest on that accuracy, in both programs.
+* `--is_fastTest=TRUE` tests every marker without the matrix first, and again with it only
+  when the p-value is below 0.05 (`--pval_cutoff_for_fastTest`, an argument of SAIGE's
+  function that its script does not take; the script's value is 0.05). SAIGE switches the
+  fast test off without a message in some cases (no variance ratio file, a cut-off of 0);
+  so does saige_fast.
+* Damaged files of the sparse matrix are read as R reads them: a matrix file cut short
+  gives NaN results where R reads a value as NA, an entry that is there more than once is
+  added up as R adds it, a blank line in the file of IDs is an ID (the IDs after it move by
+  one), and an ID that is there twice pairs the rows as R's `merge()` does; where SAIGE stops, saige_fast stops (`docs/SAIGE_NOTES.md`, section 11).
+* A variance ratio file of one column stops, with or without the matrix, as in SAIGE 1.5.3.
+  Up to 0.4.0 saige_fast read such a file when no matrix was given.
+* The result file is SAIGE's byte for byte, with any number of threads. Here the solves take
+  most of the time, and saige_fast needs less CPU time than SAIGE for them
+  (`docs/BENCHMARKS.md`).
 
 The genotype file is given as SAIGE takes it; the rest of the command stays the same:
 
@@ -233,7 +279,7 @@ what is copied: `docs/SAIGE_NOTES.md`, section 12.
 Refused with a message: BCF files, VCF files that are not compressed with bgzip, `--vcfFilters`,
 `--condition`, `--is_Firth_beta=TRUE`, `--subSampleFile`, the X chromosome rewrite for males,
 `--is_overwrite_output=FALSE` (no restart; for the single-variant tests SAIGE's `.index` file
-is not written), `--max_MAC_for_ER` above 12.
+is not written), `--max_MAC_for_ER` above 12, files of the sparse matrix that R reads by rules not ported here: a file of sample IDs that `fread()` could read as several columns or with quotes (a comma, `|`, `;`, a tab, a quote or a space within an ID), or with control characters or a carriage return within a line, and a matrix file with hexadecimal numbers, quotes in its header or control characters.
 
 ## For other programs
 
@@ -365,8 +411,9 @@ Steps 1 and 2:
 |---|---|
 | `src/step1/frame.rs`, `prep.rs` | the phenotype table as R builds it; the transform of the covariates and the fits without the relationship matrix |
 | `src/step1/geno1.rs`, `kernel.rs`, `solver.rs` | the packed genotypes; the two inner loops with AVX2 and FMA; the product with the relationship matrix and the conjugate-gradient solve, on one or several threads |
+| `src/rsparse.rs` | the two files of a sparse matrix as R reads them in steps 1 and 2, also when they are damaged, through fast_core: `readMM` (`fast_cholmod::matrix176::read_mm_scan`), `fread` of the IDs (`fast_base::fread::one_character_column`), `merge` (`fast_rstats::text::merge_rows_with_repeats`) |
 | `src/step1/sparse_grm.rs` | the sparse relationship matrix cut to the samples of the model, its product with a vector and the solve through `fast_superlu` |
-| `src/step1/fit.rs`, `varratio.rs`, `model.rs` | the average-information fit, the variance ratios, the model as R saves it |
+| `src/step1/fit.rs`, `varratio.rs`, `model.rs` | the average-information fit, the variance ratios (with `--useSparseGRMforVarRatio=TRUE` also those with the sparse matrix, through `fast_cholmod`), the model as R saves it |
 | `src/step1/arma.rs`, `cli.rs` | Armadillo's operations on floats; the options of step 1 |
 | `src/step2/mod.rs` | the model, the order of the markers, the score tests, the result file, the options; the PLINK 1 fileset |
 | `src/step2/spa.rs`, `er.rs`, `num.rs` | the saddlepoint approximation; the exact test; printing, sums and tails |

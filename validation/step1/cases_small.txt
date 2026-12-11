@@ -10,3 +10,6 @@ sq_raw_noloco	--phenoCol=y_quantitative --traitType=quantitative --covarColList=
 ssb_default	--phenoCol=y_binary --traitType=binary --covarColList=x1,x2 --qCovarColList=x2 @SPARSE
 ssb_covfit	--phenoCol=y_binary --traitType=binary --covarColList=x1,x2 --isCovariateOffset=FALSE @SPARSE --relatednessCutoff=0.2
 ssq_default	--phenoCol=y_quantitative --traitType=quantitative --invNormalize=TRUE --covarColList=x1,x2 @SPARSE
+# @SPVR: the full matrix for the fit, the sparse one for a second set of variance ratios (the rows "sparse")
+svb	--phenoCol=y_binary --traitType=binary --covarColList=x1,x2 --qCovarColList=x2 @SPVR
+svq_cate	--phenoCol=y_quantitative --traitType=quantitative --invNormalize=TRUE --covarColList=x1,x2 --LOCO=FALSE --isCateVarianceRatio=TRUE @SPVR

@@ -106,6 +106,8 @@ pub struct Run {
     pub score: model::ScoreNull,
     /// The lines of the variance ratio file, when the ratios were estimated.
     pub var_ratio: Option<Vec<varratio::VrLine>>,
+    /// Where the variance ratios stopped: SAIGE has saved the model by then.
+    pub vr_error: Option<String>,
     /// R's random number generator as the whole step leaves it.
     pub rng_final: Rng,
     pub log: Vec<String>,
@@ -148,18 +150,41 @@ pub fn chr_ranges(chr: &[&String], log: &mut Vec<String>) -> Result<(bool, Vec<O
     Ok((loco, v))
 }
 
-/// The fit of the null model with the full relationship matrix, without the
-/// leave-one-chromosome-out fits and without the variance ratios.
+/// SAIGE's stop where `arma::spsolve` finds no solution for the sparse covariance matrix (one
+/// with a sample without a diagonal entry, or with a value R read as NA). It is raised inside a
+/// solve, as Armadillo's exception is, and comes out of [`fit_full`] as its error.
+pub struct SolveFailed(pub String);
+
+/// `f()`, with a [`SolveFailed`] raised in it as the error.
+fn stops_of_solves<T>(f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    static QUIET: std::sync::Once = std::sync::Once::new();
+    QUIET.call_once(|| {
+        let shown = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| if !info.payload().is::<SolveFailed>() { shown(info) }));
+    });
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
+        Ok(r) => r,
+        Err(p) => match p.downcast::<SolveFailed>() { Ok(e) => Err(e.0), Err(p) => std::panic::resume_unwind(p) },
+    }
+}
+
+/// The null model and the variance ratios (`fitNULLGLMM()` after its checks of the options).
+/// A stop in the variance ratios is returned in `vr_error`, with the model.
 pub fn fit_full(o: &Opts, hook: &mut dyn Hook) -> Result<Run, String> {
+    stops_of_solves(|| fit_inner(o, hook))
+}
+
+fn fit_inner(o: &Opts, hook: &mut dyn Hook) -> Result<Run, String> {
     let mut log = Vec::new();
     let binary = match o.trait_type.as_str() { "binary" => true, "quantitative" => false, t => return Err(format!("traitType {t} is not ported: binary and quantitative are")) };
     let mut fs = Fileset::open(&o.bed, &o.bim, &o.fam)?;
     log.push(format!("{}  samples have genotypes", fs.n));
     // with a sparse matrix only its samples are analysed, and no chromosome is left out
-    let sparse_ids: Option<Vec<String>> = if o.use_sparse_grm_null {
+    let sparse_ids: Option<Vec<String>> = if o.use_sparse_grm_null || o.use_sparse_grm_vr {
         if !std::path::Path::new(&o.sparse_grm_file).exists() { return Err(format!("sparseGRMFile {} does not exist!", o.sparse_grm_file)); }
-        let t = std::fs::read_to_string(&o.sparse_grm_ids).map_err(|_| format!("sparseGRMSampleIDFile {} does not exist!", o.sparse_grm_ids))?;
-        Some(t.lines().map(|l| l.trim_end_matches('\r').to_string()).filter(|l| !l.is_empty()).collect())
+        if !std::path::Path::new(&o.sparse_grm_ids).is_file() { return Err(format!("sparseGRMSampleIDFile {} does not exist!", o.sparse_grm_ids)); }
+        // mmat_nomissing$IID %in% the IDs as fread() reads them
+        Some(crate::rsparse::read_ids(&o.sparse_grm_ids)?.into_iter().flatten().collect())
     } else { None };
     let fo = frame::FrameOpts { pheno_file: &o.pheno_file, pheno_col: &o.pheno_col, covars: &o.covars, qcovars: &o.qcovars, id_col: &o.id_col,
                                 include_file: &o.include_file, geno_ids: &fs.ids, grm_ids: sparse_ids.as_deref() };
@@ -193,12 +218,16 @@ pub fn fit_full(o: &Opts, hook: &mut dyn Hook) -> Result<Run, String> {
     let (mut full, mut sparse);
     let s: &mut dyn solver::Sigma = if o.use_sparse_grm_null {
         sparse = sparse_grm::SparseGrm::load(&o.sparse_grm_file, &o.sparse_grm_ids, o.relatedness_cutoff, &fr.ids, &mut log)?;
+        // an ID that is there twice: more rows than samples, and SAIGE's fit stops at its first product
+        if sparse.n != fr.ids.len() { return Err("Mat::operator(): index out of bounds".to_string()); }
         &mut sparse
     } else {
         full = solver::FullGrm::new(&g, o.diag_one, o.maxiter_pcg, o.tol_pcg as f32);
         full.threads = o.n_threads.max(1);
         &mut full
     };
+    // getsubGRM() is also called when the sparse matrix is for the variance ratios only: its stops
+    if o.use_sparse_grm_vr { sparse_grm::SparseGrm::load(&o.sparse_grm_file, &o.sparse_grm_ids, o.relatedness_cutoff, &fr.ids, &mut log)?; }
     let fitted = if binary {
         fit::fit_binary(s, pr.family, &pr.y, &x, &offset, &pr.fit0.coefficients, &pr.fit0.linear_predictors, &fopts, hook)?
     } else {
@@ -228,10 +257,16 @@ pub fn fit_full(o: &Opts, hook: &mut dyn Hook) -> Result<Run, String> {
     let score = model::score_null(&fitted.mu, &model::mu2_of(binary, &fitted.mu, fitted.tau), &pr.y, x_score)?;
     // the generator after the fit: where the last trace estimate left it, or untouched since the markers were drawn
     let mut rng = fitted.rng.clone().unwrap_or(rng);
-    let var_ratio = if !o.skip_variance_ratio {
+    // SAIGE saves the model here, before the variance ratios
+    let (mut var_ratio, mut vr_error) = (None, None);
+    if !o.skip_variance_ratio {
         log.push("Start estimating variance ratios".to_string());
         let vo = varratio::VrOpts { num_markers: o.num_markers_vr, ratio_cv_cutoff: o.ratio_cv_cutoff, cate: o.cate_vr, cate_min_mac: o.cate_min_mac.clone(), cate_max_mac: o.cate_max_mac.clone(), include_nonauto: o.include_nonauto_vr };
-        Some(varratio::variance_ratios(s, &g.vr, pr.family, binary, &pr.y, x_score, &score.xv, &score.xxvx_inv, &fitted.eta, &fitted.mu, fitted.tau, &chr_all, &mut rng, &vo, hook, &mut log)?)
-    } else { None };
-    Ok(Run { frame: fr, prep: pr, geno: Some(g), fitted, loco: loco_fits, score, var_ratio, rng_final: rng, log })
+        let sv = varratio::SparseVr { mtx: &o.sparse_grm_file, ids_file: &o.sparse_grm_ids, model_ids: &fr.ids };
+        match stops_of_solves(|| varratio::variance_ratios(s, if o.use_sparse_grm_vr { Some(&sv) } else { None }, &g.vr, pr.family, binary, &pr.y, x_score, &score.xv, &score.xxvx_inv, &fitted.eta, &fitted.mu, fitted.tau, &chr_all, &mut rng, &vo, hook, &mut log)) {
+            Ok(v) => var_ratio = Some(v),
+            Err(e) => vr_error = Some(e),
+        }
+    }
+    Ok(Run { frame: fr, prep: pr, geno: Some(g), fitted, loco: loco_fits, score, var_ratio, vr_error, rng_final: rng, log })
 }

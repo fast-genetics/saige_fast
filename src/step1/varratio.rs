@@ -9,6 +9,7 @@ use super::fit::Hook;
 use super::geno1::Markers;
 use super::prep::Named;
 use super::solver::Sigma;
+use fast_cholmod::matrix176::{Solver, SymCsc, Triplets};
 use fast_r_openblas::glm::Family;
 use fast_r_openblas::{matprod, solve_inverse, t, Matrix};
 use fast_rlib::rng::Rng;
@@ -22,6 +23,41 @@ pub struct VrOpts {
     pub cate_min_mac: Vec<f64>,
     pub cate_max_mac: Vec<f64>,
     pub include_nonauto: bool,
+}
+
+/// `--useSparseGRMforVarRatio=TRUE`: the files of the sparse relationship matrix and the samples of the model.
+pub struct SparseVr<'a> {
+    pub mtx: &'a str,
+    pub ids_file: &'a str,
+    pub model_ids: &'a [String],
+}
+
+/// `getSparseSigma()`: the sparse matrix of the file cut to the samples of the model in their
+/// order, times the second variance component, with `(1 / W) * tau[1]` added to the diagonal;
+/// and the factorisation R's `solve(sparseSigma, g, sparse = TRUE)` makes of it (CHOLMOD,
+/// through fast_core). The cut-off of the relatedness is not applied here, as in SAIGE.
+fn sparse_solver(sv: &SparseVr, w: &[f64], tau: [f64; 2]) -> Result<Solver, String> {
+    if !std::path::Path::new(sv.mtx).is_file() { return Err(format!("sparseGRMFile {} does not exist!", sv.mtx)); }
+    // Matrix::readMM(), with its warnings for a file that ends early
+    let mm = crate::rsparse::read_mm(sv.mtx)?;
+    for msg in &mm.warnings { eprintln!("Warning: {msg}"); }
+    if mm.pattern { return Err(format!("{}: a matrix of the kind 'pattern' is not read here", sv.mtx)); }
+    let trip = Triplets { nrow: mm.nr, ncol: mm.nc, symmetric: mm.symmetric, i: mm.i, j: mm.j, x: mm.x };
+    if !std::path::Path::new(sv.ids_file).is_file() { return Err(format!("ERROR! sparseSigmaSampleIDFile {} does not exsit\n", sv.ids_file)); }
+    let ids = crate::rsparse::read_ids(sv.ids_file)?;
+    // merge() and sparseGRMLarge[indexIDofGRM, indexIDofGRM]: an ID that is there twice gives
+    // the matrix more rows than the model has samples
+    let (index, _) = crate::rsparse::merge_rows(sv.model_ids, &ids);
+    // diag(sparseSigma) + (1/W) * tauVecNew[1], with W of the samples of the model
+    if index.len() > w.len() { return Err(format!("dims [product {}] do not match the length of object [{}]", w.len(), index.len())); }
+    if index.len() < w.len() { return Err(format!("{} samples of the model are not in {}", w.len() - index.len(), sv.ids_file)); }
+    let sub = SymCsc::from_mm(&trip).and_then(|m| m.subset(&index)).map_err(|e| format!("{}: {e}", sv.mtx))?;
+    let mut sigma = sub;
+    for v in sigma.x.iter_mut() { *v *= tau[1]; }
+    let d = sigma.diag();
+    let nd: Vec<f64> = (0..d.len()).map(|i| d[i] + (1.0 / w[i]) * tau[0]).collect();
+    let sigma = sigma.with_diag(&nd);
+    Solver::new(&sigma).map_err(|e| format!("the variance ratios with the sparse matrix: {e}. R takes another route for this matrix (a sparse LU factorisation, or the ordering of METIS), which is not ported"))
 }
 
 /// One line of the variance ratio file: the ratio, its kind and its category.
@@ -51,7 +87,7 @@ fn chr_number(s: &str) -> Option<f64> {
 /// transformed covariates), `xv` and `xxvx_inv` its companions from `ScoreTest_NULL_Model`;
 /// `chr` gives the chromosome of every marker of the fileset.
 #[allow(clippy::too_many_arguments)]
-pub fn variance_ratios(s: &mut dyn Sigma, vr: &Markers, family: Family, binary: bool, y: &[f64], x: &Named, xv: &Matrix, xxvx_inv: &Matrix, eta: &[f64], mu: &[f64],
+pub fn variance_ratios(s: &mut dyn Sigma, sparse: Option<&SparseVr>, vr: &Markers, family: Family, binary: bool, y: &[f64], x: &Named, xv: &Matrix, xxvx_inv: &Matrix, eta: &[f64], mu: &[f64],
                        tau: [f64; 2], chr: &[String], rng: &mut Rng, o: &VrOpts, hook: &mut dyn Hook, log: &mut Vec<String>) -> Result<Vec<VrLine>, String> {
     let n = y.len();
     let p = x.m.ncol;
@@ -66,6 +102,7 @@ pub fn variance_ratios(s: &mut dyn Sigma, vr: &Markers, family: Family, binary: 
         sigma_ix.data[j * n..(j + 1) * n].copy_from_slice(&dvec(&col));
     }
     hook.at("getSigma_X", &[("", &sigma_ix.data)]);
+    let mut sparse_solver = match sparse { Some(sv) => Some(sparse_solver(sv, &w, tau)?), None => None };
     if vr.is_empty() { return Err("No markers were found for variance ratio estimation. Please make sure there are at least 200 markers in each MAC category\n".to_string()); }
     log.push(format!("length(MACvector_forVarRatio):  {} ", vr.len()));
     // the markers of each category, in the random order they are tried in
@@ -108,6 +145,7 @@ pub fn variance_ratios(s: &mut dyn Sigma, vr: &Markers, family: Family, binary: 
     for (k, list) in lists.iter().enumerate() {
         let mut num_markers0 = o.num_markers;
         let (mut ratios, mut ratios_noxadj): (Vec<f64>, Vec<f64>) = (Vec::new(), Vec::new());
+        let mut ratios_sparse: Vec<f64> = Vec::new();
         let mut at = 0usize;                 // indexInMarkerList - 1
         let mut tested = 0usize;
         loop {
@@ -141,6 +179,8 @@ pub fn variance_ratios(s: &mut dyn Sigma, vr: &Markers, family: Family, binary: 
                     let b = matprod(&matprod(&matprod(&matprod(&gt, &sigma_ix)?, &xtsix_inv)?, &xt)?, &sig)?;
                     let var1 = (a.data[0] - b.data[0]) / ac;
                     let m1 = inner(mu, &g);
+                    // pcginvSigma = solve(sparseSigma, g, sparse = T); var2sparseGRM = (t(g) %*% pcginvSigma)[1, 1]
+                    if let Some(solver) = sparse_solver.as_mut() { ratios_sparse.push(var1 / solver.quad(&g)); }
                     hook.at("innerProduct", &[("", &[m1])]);
                     let gg: Vec<f64> = g.iter().map(|&v| v * v).collect();
                     let gg_n: Vec<f64> = g_noxadj.iter().map(|&v| v * v).collect();
@@ -176,6 +216,7 @@ pub fn variance_ratios(s: &mut dyn Sigma, vr: &Markers, family: Family, binary: 
             }
             if !(ratio_cv > o.ratio_cv_cutoff) { break; }
         }
+        if !ratios_sparse.is_empty() { out.push(VrLine { value: as_character(mean(&ratios_sparse)), kind: "sparse", category: k + 1 }); }
         out.push(VrLine { value: as_character(mean(&ratios)), kind: "null", category: k + 1 });
         out.push(VrLine { value: as_character(mean(&ratios_noxadj)), kind: "null_noXadj", category: k + 1 });
     }

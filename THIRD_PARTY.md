@@ -99,6 +99,13 @@ notices (`THIRD_PARTY.md` there):
   0.14.0), for step 1 with a sparse relationship matrix (`src/step1/sparse_grm.rs`, which
   follows `gen_sp_Sigma`, `gen_spsolve_v4`, `getCrossprodMatAndKin` of
   `src/SAIGE_fitGLMM_fast.cpp` and `getsubGRM()` of `R/SAIGE_fitGLMM_fast.R`).
+* The R package Matrix 1.7-6 (GPL-2 or later; Douglas Bates, Martin Maechler, Mikael Jagan)
+  with the CHOLMOD 5.2.0 (LGPL-2.1 or later and GPL-2 or later, Timothy A. Davis) and AMD
+  3.3.1 (BSD-3-Clause; Timothy A. Davis, Patrick R. Amestoy, Iain S. Duff) it bundles:
+  `readMM`, the subset, `diag<-` and `solve(<dsCMatrix>, b, sparse = TRUE)`, in
+  `fast_cholmod` (fast_core 0.17.0), for the variance ratios of step 1 with
+  `--useSparseGRMforVarRatio=TRUE` (`src/step1/varratio.rs`, which follows `getSparseSigma()`
+  and `extractVarianceRatio()` of `R/SAIGE_fitGLMM_fast.R`).
 * Boost 1.90 (Boost Software License): for the single-variant tests no code was followed;
   the two functions SAIGE takes from it there (the upper tail of the chi-square distribution
   with one degree of freedom, the normal quantile) are computed from their definitions in
