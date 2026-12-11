@@ -352,12 +352,13 @@ saige_fast on SAIGE's own model gave SAIGE's result file byte for byte. Details:
 <summary><b>Limitations</b></summary>
 
 * Step 1 for binary and quantitative traits, with the full relationship matrix or a sparse
-  one; not survival traits, a sparse matrix for the variance ratios only
-  (`--useSparseGRMforVarRatio`), the conjugate-gradient solver on a sparse matrix
+  one, and the variance ratios with a sparse matrix (`--useSparseGRMforVarRatio`); not
+  survival traits, those ratios together with a fit on the sparse matrix, the
+  conjugate-gradient solver on a sparse matrix
   (`--usePCGwithSparseGRM`), the low-memory leave-one-chromosome-out, the sex-specific
   options. Of step 2 only the single-variant tests (on PLINK 1, PLINK 2, BGEN, VCF and SAV
-  files); not the set-based tests of SAIGE-GENE+, conditioning, Firth estimates,
-  `--is_fastTest`, a sparse matrix in step 2, `--vcfFilters`, BCF files and VCF files that
+  files, also with a sparse matrix and `--is_fastTest`); not the set-based tests of
+  SAIGE-GENE+, conditioning, Firth estimates, `--vcfFilters`, BCF files and VCF files that
   are not compressed with bgzip, a restart. What is not ported stops with a message.
 * The other genotype formats are read as SAIGE 1.5.3 reads them, with its restrictions: BGEN
   of layout 2 with two alleles, diploid, unphased, 8 bits per probability; a `.pvar` that is

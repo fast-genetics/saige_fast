@@ -25,8 +25,8 @@ null model and the single-variant tests (SAIGE 1.5.3).
 
 | Not here | Why |
 |---|---|
-| Survival traits, the sex-specific options, the low-memory leave-one-chromosome-out of step 1, a sparse matrix for the variance ratios only | not ported yet; refused with a message |
-| Conditioning, Firth estimates, `--is_fastTest`, a sparse matrix in step 2, `--vcfFilters`, BCF files and VCF files that are not compressed with bgzip | not ported yet; refused with a message |
+| Survival traits, the sex-specific options, the low-memory leave-one-chromosome-out of step 1, the sparse variance ratios together with a fit on the sparse matrix | not ported yet; refused with a message |
+| Conditioning, Firth estimates, `--vcfFilters`, BCF files and VCF files that are not compressed with bgzip | not ported yet; refused with a message |
 | The set-based tests of SAIGE-GENE+, SAIGE-QTL, RareEffect, the LD matrices | not ported; SAIGE-GENE+ is the next part proposed in fast-genetics/skills, issue 56 |
 
 To have a part added, look first whether it is listed here, then propose it in an issue of
@@ -136,8 +136,16 @@ thread, all as in SAIGE; it takes seconds to minutes where the full matrix takes
 fileset is still needed, for the markers of the variance ratios. Every solve factorises the
 sparse covariance matrix anew, as SAIGE does (SuperLU's order of operations is reproduced).
 
+With `--useSparseGRMforVarRatio=TRUE` and the files of a sparse matrix the model is fitted with
+the full matrix, and the variance ratio file gets the rows `sparse` that step 2 with
+`--sparseGRMFile` needs: for every marker of the ratios, the variance with the sparse
+covariance matrix from the sparse Cholesky factorisation R's Matrix package makes (CHOLMOD,
+reproduced in fast_core). Only the samples of the sparse matrix are analysed.
+
 Refused with a message: `--traitType=survival` and the other trait types,
-`--useSparseGRMforVarRatio=TRUE` and `--sparseGRMFile` without `--useSparseGRMtoFitNULL=TRUE`,
+`--useSparseGRMforVarRatio=TRUE` together with `--useSparseGRMtoFitNULL=TRUE`, a matrix for
+which R would leave the Cholesky factorisation for another route (a pivot that is exactly
+zero, the ordering of METIS), `--sparseGRMFile` without either option,
 `--usePCGwithSparseGRM=TRUE`, `--skipVarianceRatioEstimation=TRUE` with a sparse matrix, `--isLowMemLOCO=TRUE`, `--skipModelFitting=TRUE`, the
 sex-specific options, more than 32 covariates fitted in the mixed model
 (`--isCovariateOffset=FALSE`), sample IDs outside printable ASCII.
@@ -223,8 +231,8 @@ outside SAIGE's range (`--maxMissing` 0 to 1, `--minMAC` at least 0.5, `--minMAF
 `--dosage_zerod_MAC_cutoff` from `--dosage_zerod_cutoff` to 100, `--max_MAC_for_ER` at
 least 0), `--markers_per_chunk` below 1000.
 
-Refused with a message: BCF files, VCF files that are not compressed with bgzip, `--vcfFilters`, `--groupFile` (set-based tests), a
-sparse matrix, `--condition`, `--is_Firth_beta=TRUE`, `--is_fastTest=TRUE`,
+Refused with a message: BCF files, VCF files that are not compressed with bgzip, `--vcfFilters`, `--groupFile` (set-based tests),
+`--condition`, `--is_Firth_beta=TRUE`,
 `--subSampleFile`, the X chromosome rewrite for males, `--is_overwrite_output=FALSE` (no
 restart; SAIGE's `.index` file is not written), `--max_MAC_for_ER` above 12.
 
@@ -359,7 +367,7 @@ Steps 1 and 2:
 | `src/step1/frame.rs`, `prep.rs` | the phenotype table as R builds it; the transform of the covariates and the fits without the relationship matrix |
 | `src/step1/geno1.rs`, `kernel.rs`, `solver.rs` | the packed genotypes; the two inner loops with AVX2 and FMA; the product with the relationship matrix and the conjugate-gradient solve, on one or several threads |
 | `src/step1/sparse_grm.rs` | the sparse relationship matrix cut to the samples of the model, its product with a vector and the solve through `fast_superlu` |
-| `src/step1/fit.rs`, `varratio.rs`, `model.rs` | the average-information fit, the variance ratios, the model as R saves it |
+| `src/step1/fit.rs`, `varratio.rs`, `model.rs` | the average-information fit, the variance ratios (with `--useSparseGRMforVarRatio=TRUE` also those with the sparse matrix, through `fast_cholmod`), the model as R saves it |
 | `src/step1/arma.rs`, `cli.rs` | Armadillo's operations on floats; the options of step 1 |
 | `src/step2/mod.rs` | the model, the order of the markers, the score tests, the result file, the options; the PLINK 1 fileset |
 | `src/step2/spa.rs`, `er.rs`, `num.rs` | the saddlepoint approximation; the exact test; printing, sums and tails |

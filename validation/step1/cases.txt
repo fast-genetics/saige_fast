@@ -44,3 +44,6 @@ qs_covfit	@Q @COV @SPARSE --invNormalize=TRUE --isCovariateOffset=FALSE
 qs_raw	@Q @COV @SPARSE
 qs_notransform	@Q @COV @SPARSE --invNormalize=TRUE --isCovariateTransform=FALSE
 qs_shuffled	@Q @COV @SPARSE --invNormalize=TRUE --phenoFile=$D/pheno_shuffled.txt
+# with the full matrix for the fit and the sparse one for a second set of variance ratios
+# (--useSparseGRMforVarRatio=TRUE): the models v_* of validation/step2/models_sparse.txt, a list
+# of step 1 cases in this format whose SAIGE files are made with those of step 2

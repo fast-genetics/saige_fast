@@ -60,12 +60,14 @@ fn step1_gives_the_files_of_saige() {
         let want = fast_rstats::serialize::gunzip(&bytes_of(&format!("{KEY}/s1/{rda}.rda"))).unwrap();
         let want_vr = String::from_utf8(bytes_of(&format!("{KEY}/s1/{name}.varianceRatio.txt"))).unwrap();
         if stream != want { bad.push(format!("{name}: the model")); }
+        if vr != want_vr { bad.push(format!("{name}: the variance ratios")); }
         // the same on several threads (the sparse route runs on one)
         if c.iter().any(|w| w == "@SPARSE") { continue; }
         let mut threaded = c[1..].to_vec();
         threaded.push("--nThreads=3".to_string());
-        if step1(&threaded, &format!("{dir}/{name}_t3")).0 != want { bad.push(format!("{name}: the model on three threads")); }
-        if vr != want_vr { bad.push(format!("{name}: the variance ratios")); }
+        let (stream3, vr3) = step1(&threaded, &format!("{dir}/{name}_t3"));
+        if stream3 != want { bad.push(format!("{name}: the model on three threads")); }
+        if vr3 != want_vr { bad.push(format!("{name}: the variance ratios on three threads")); }
     }
     let _ = std::fs::remove_dir_all(&dir);
     assert!(bad.is_empty(), "different from SAIGE 1.5.3: {bad:?}");
