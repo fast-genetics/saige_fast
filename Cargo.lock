@@ -9,6 +9,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
+name = "autocfg"
+version = "1.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
+
+[[package]]
 name = "cfg-if"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -25,26 +31,41 @@ dependencies = [
 
 [[package]]
 name = "fast_base"
-version = "0.14.0"
-source = "git+https://github.com/fast-genetics/fast_core?tag=v0.14.0#e59cd59e18dba3476424785f23b7917b6b5a7f74"
+version = "0.19.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.19.0#f9580b4ee8778d9fc2670be6d83cc99984e592b8"
 
 [[package]]
 name = "fast_libm"
-version = "0.14.0"
-source = "git+https://github.com/fast-genetics/fast_core?tag=v0.14.0#e59cd59e18dba3476424785f23b7917b6b5a7f74"
+version = "0.19.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.19.0#f9580b4ee8778d9fc2670be6d83cc99984e592b8"
+dependencies = [
+ "fast_base",
+ "fast_mpfr",
+]
+
+[[package]]
+name = "fast_mpfr"
+version = "0.19.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.19.0#f9580b4ee8778d9fc2670be6d83cc99984e592b8"
+dependencies = [
+ "num-bigint",
+ "num-integer",
+ "num-traits",
+]
 
 [[package]]
 name = "fast_openblas"
-version = "0.14.0"
-source = "git+https://github.com/fast-genetics/fast_core?tag=v0.14.0#e59cd59e18dba3476424785f23b7917b6b5a7f74"
+version = "0.19.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.19.0#f9580b4ee8778d9fc2670be6d83cc99984e592b8"
 dependencies = [
  "fast_base",
+ "fast_libm",
 ]
 
 [[package]]
 name = "fast_r_openblas"
-version = "0.14.0"
-source = "git+https://github.com/fast-genetics/fast_core?tag=v0.14.0#e59cd59e18dba3476424785f23b7917b6b5a7f74"
+version = "0.19.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.19.0#f9580b4ee8778d9fc2670be6d83cc99984e592b8"
 dependencies = [
  "fast_base",
  "fast_libm",
@@ -54,8 +75,8 @@ dependencies = [
 
 [[package]]
 name = "fast_rlib"
-version = "0.14.0"
-source = "git+https://github.com/fast-genetics/fast_core?tag=v0.14.0#e59cd59e18dba3476424785f23b7917b6b5a7f74"
+version = "0.19.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.19.0#f9580b4ee8778d9fc2670be6d83cc99984e592b8"
 dependencies = [
  "fast_base",
  "fast_libm",
@@ -63,8 +84,8 @@ dependencies = [
 
 [[package]]
 name = "fast_rstats"
-version = "0.14.0"
-source = "git+https://github.com/fast-genetics/fast_core?tag=v0.14.0#e59cd59e18dba3476424785f23b7917b6b5a7f74"
+version = "0.19.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.19.0#f9580b4ee8778d9fc2670be6d83cc99984e592b8"
 dependencies = [
  "fast_base",
  "fast_libm",
@@ -73,8 +94,8 @@ dependencies = [
 
 [[package]]
 name = "fast_superlu"
-version = "0.14.0"
-source = "git+https://github.com/fast-genetics/fast_core?tag=v0.14.0#e59cd59e18dba3476424785f23b7917b6b5a7f74"
+version = "0.19.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.19.0#f9580b4ee8778d9fc2670be6d83cc99984e592b8"
 dependencies = [
  "fast_openblas",
 ]
@@ -98,6 +119,34 @@ checksum = "b63fbc4a50860e98e7b2aa7804ded1db5cbc3aff9193adaff57a6931bf7c4b4c"
 dependencies = [
  "adler2",
  "simd-adler32",
+]
+
+[[package]]
+name = "num-bigint"
+version = "0.4.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c89e69e7e0f03bea5ef08013795c25018e101932225a656383bd384495ecc367"
+dependencies = [
+ "num-integer",
+ "num-traits",
+]
+
+[[package]]
+name = "num-integer"
+version = "0.1.47"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7ce2d95d4b3734dc35aa2f45e1aa22cd416814592a4f9d9205e11affd5b8e10b"
+dependencies = [
+ "num-traits",
+]
+
+[[package]]
+name = "num-traits"
+version = "0.2.19"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "071dfc062690e90b734c0b2273ce72ad0ffa95f0c74596bc250dcfd960262841"
+dependencies = [
+ "autocfg",
 ]
 
 [[package]]
