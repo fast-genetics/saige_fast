@@ -724,6 +724,7 @@ impl Ctx<'_> {
         let (m, o, n) = (self.m, self.o, self.m.n);
         let n_zero = n - nonzero.len();
         work.has_adj = false;
+        if sparse { if let Some(sg) = self.sigma { sg.check(self.m.n)?; } }
         let mut sc = if !sparse && noadj { self.score_noadj(g1, nonzero, ratio) } else if sparse { self.score_sparse(g1, nonzero, ratio, work) } else { self.score_fast(g1, nonzero, ratio, work) };
         let pval_nospa = sc.pval_str.clone();
         let std_stat = sc.tstat.abs() / sc.var1.sqrt();

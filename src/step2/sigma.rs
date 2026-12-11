@@ -37,50 +37,33 @@ impl Sigma {
         let exists = |f: &str| std::path::Path::new(f).is_file();
         if !exists(mtx) { return Err(format!("ERROR! sparseGRMFile {mtx} does not exsit\n")); }
         if !exists(ids_file) { return Err(format!("ERROR! sparseGRMSampleIDFile {ids_file} does not exsit\n")); }
-        let text = std::fs::read_to_string(mtx).map_err(|e| format!("cannot read {mtx}: {e}"))?;
-        let mut lines = text.lines();
-        let head = lines.next().unwrap_or("");
-        let h: Vec<String> = head.split_whitespace().map(|t| t.to_ascii_lowercase()).collect();
-        if h.len() < 5 || !h[0].starts_with("%%matrixmarket") || h[1] != "matrix" || h[2] != "coordinate" { return Err(format!("{mtx}: not a Matrix Market coordinate file")); }
-        if h[3] != "real" && h[3] != "integer" { return Err(format!("{mtx}: a matrix of the kind '{}' has no values for the covariance matrix (SAIGE stops as well)", h[3])); }
-        let symmetric = match h[4].as_str() { "symmetric" => true, "general" => false, k => return Err(format!("{mtx}: a matrix of the kind '{k}' is not read")) };
-        let mut body = lines.filter(|l| !l.starts_with('%') && !l.trim().is_empty());
-        let size: Vec<usize> = body.next().ok_or(format!("{mtx}: no size line"))?.split_whitespace().map(|t| t.parse().map_err(|_| format!("{mtx}: bad size line"))).collect::<Result<_, _>>()?;
-        if size.len() < 3 { return Err(format!("{mtx}: bad size line")); }
-        let (nr, nc) = (size[0], size[1]);
-        let ids_text = std::fs::read_to_string(ids_file).map_err(|e| format!("cannot read {ids_file}: {e}"))?;
-        let grm_ids: Vec<&str> = ids_text.lines().map(|l| l.trim_end_matches('\r')).filter(|l| !l.is_empty()).collect();
-        // merge(model, matrix) by the ID, in the order of the model: the row of the matrix of every sample of the model
-        let mut place: std::collections::HashMap<&str, usize> = std::collections::HashMap::with_capacity(grm_ids.len());
-        for (k, id) in grm_ids.iter().enumerate() {
-            if place.insert(id, k).is_some() { return Err(format!("{ids_file}: the sample ID {id} is there twice")); }
+        // Matrix::readMM(), with its warnings for a file that ends early
+        let mm = crate::rsparse::read_mm(mtx)?;
+        for w in &mm.warnings { eprintln!("Warning: {w}"); }
+        if mm.pattern { return Err(format!("{mtx}: a matrix of the kind 'pattern' has no values for the covariance matrix (SAIGE stops as well)")); }
+        let (nr, nc) = (mm.nr, mm.nc);
+        let grm_ids = crate::rsparse::read_ids(ids_file)?;
+        // merge(model, matrix) by the ID, in the order of the model: the rows of the matrix
+        // (indexIDofGRM); a sample whose ID is there twice has two, one more than the model has
+        let (index, _) = crate::rsparse::merge_rows(&m.sample_ids, &grm_ids);
+        // sparseGRM[indexIDofGRM, indexIDofGRM]
+        if index.iter().any(|&k| k >= nr || k >= nc) { return Err("subscript out of bounds (the file of sample IDs has more lines than the sparse GRM has samples)".to_string()); }
+        if index.len() < m.n { return Err(format!("{} samples were not found in the sparse GRM\n", m.n - index.len())); }
+        // the order of the matrix: the rows of the merge, which may be more than the samples of
+        // the model (then the first solve stops, as SAIGE's does)
+        let n = index.len();
+        let mut pos = vec![usize::MAX; nr.max(nc)];
+        for (p, &k) in index.iter().enumerate() {
+            if pos[k] != usize::MAX { return Err("a sample ID is there twice in the model".to_string()); }
+            pos[k] = p;
         }
-        let n = m.n;
-        let mut pos = vec![usize::MAX; grm_ids.len().max(nr).max(nc)];
-        let mut found = 0usize;
-        for (at, id) in m.sample_ids.iter().enumerate() {
-            if let Some(&k) = place.get(id.as_str()) {
-                // sparseGRM[indexIDofGRM, indexIDofGRM]
-                if k >= nr || k >= nc { return Err("subscript out of bounds (the file of sample IDs has more lines than the sparse GRM has samples)".to_string()); }
-                if pos[k] != usize::MAX { return Err(format!("the sample ID {id} is twice in the model")); }
-                pos[k] = at;
-                found += 1;
-            }
-        }
-        if found < n { return Err(format!("{} samples were not found in the sparse GRM\n", n - found)); }
         // the entries among the samples of the model: (column, row, value), both triangles
         let mut entries: Vec<(u32, u32, f64)> = Vec::new();
-        for l in body {
-            let mut t = l.split_whitespace();
-            let i: usize = t.next().and_then(|v| v.parse().ok()).ok_or(format!("{mtx}: bad line: {l}"))?;
-            let j: usize = t.next().and_then(|v| v.parse().ok()).ok_or(format!("{mtx}: bad line: {l}"))?;
-            let x: f64 = t.next().and_then(|v| v.parse().ok()).ok_or(format!("{mtx}: bad line: {l}"))?;
-            if i == 0 || j == 0 || i > nr || j > nc { return Err(format!("{mtx}: an index out of range: {l}")); }
-            if symmetric && i < j { return Err(format!("{mtx}: a symmetric matrix with an entry above the diagonal ({l}) is not read by R's Matrix either")); }
-            let (a, b) = (pos[i - 1], pos[j - 1]);
+        for e in 0..mm.i.len() {
+            let (a, b) = (pos[mm.i[e]], pos[mm.j[e]]);
             if a == usize::MAX || b == usize::MAX { continue; }
-            entries.push((b as u32, a as u32, x));
-            if symmetric && a != b { entries.push((a as u32, b as u32, x)); }
+            entries.push((b as u32, a as u32, mm.x[e]));
+            if mm.symmetric && a != b { entries.push((a as u32, b as u32, mm.x[e])); }
         }
         // the triplets as R holds them after the subset: by column
         entries.sort_by(|p, q| (p.0, p.1).cmp(&(q.0, q.1)));
@@ -94,7 +77,8 @@ impl Sigma {
         for e in entries.iter_mut() {
             e.2 *= m.tau[1];
             if e.0 == e.1 {
-                if m.binary { e.2 += 1.0 / m.mu2[k]; } else { e.2 = m.tau[0] + e.2; }
+                // (1 / W recycled when the matrix has more diagonal entries than the model has samples)
+                if m.binary { e.2 += 1.0 / m.mu2[k % m.n]; } else { e.2 = m.tau[0] + e.2; }
                 k += 1;
             }
         }
@@ -113,6 +97,12 @@ impl Sigma {
     }
 
     pub fn nnz(&self) -> usize { self.vals.len() }
+
+    /// SAIGE's stop at the first solve when the matrix has more rows than the model has samples
+    /// (an ID that is there twice): `minvVec % rVec` of vectors of two lengths.
+    pub fn check(&self, n: usize) -> Result<(), String> {
+        if self.n == n { Ok(()) } else { Err(format!("element-wise multiplication: incompatible matrix dimensions: {}x1 and {n}x1", self.n)) }
+    }
 
     /// `m_spSigmaMat * pVec`
     fn times(&self, p: &[f64], out: &mut [f64]) {

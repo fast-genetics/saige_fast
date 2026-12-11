@@ -20,7 +20,8 @@ fn options(words: &[String]) -> HashMap<String, String> {
     let sparse = [format!("--useSparseGRMtoFitNULL=TRUE"), format!("--sparseGRMFile={g}"), format!("--sparseGRMSampleIDFile={g}.sampleIDs.txt")];
     // @SPVR: that matrix for a second set of variance ratios only
     let spvr = [format!("--useSparseGRMforVarRatio=TRUE"), sparse[1].clone(), sparse[2].clone()];
-    let words: Vec<String> = words.iter().flat_map(|w| if w == "@SPARSE" { sparse.to_vec() } else if w == "@SPVR" { spvr.to_vec() } else { vec![w.clone()] }).collect();
+    // $SP: the damaged files of validation/step2/make_sparse_inputs.sh made from it; $G: the matrix
+    let words: Vec<String> = words.iter().flat_map(|w| if w == "@SPARSE" { sparse.to_vec() } else if w == "@SPVR" { spvr.to_vec() } else { vec![w.replace("$SP", &format!("{KEY}/sp")).replace("$G", &g)] }).collect();
     words.iter().map(|w| { let (k, v) = w.trim_start_matches("--").split_once('=').unwrap_or_else(|| panic!("an option without a value: {w}")); (k.to_string(), v.to_string()) }).collect()
 }
 
@@ -180,13 +181,15 @@ fn step2_with_a_sparse_matrix_gives_the_file_of_saige() {
     let mut bad = Vec::new();
     for c in cases("step2/cases_small_sparse.txt") {
         let (name, model) = (&c[0], &c[1]);
-        let want = bytes_of(&format!("{KEY}/s2s/{name}.txt"));
         let no_ratios = c.iter().any(|w| w == "@NOVR");
         let words: Vec<String> = c[2..].iter().filter(|w| *w != "@NOVR").flat_map(|w| match w.as_str() {
             "@BIG" => vec![format!("--bedFile={KEY}/small.bed")],
             "@SPGRM" => vec![format!("--sparseGRMFile={g}"), format!("--sparseGRMSampleIDFile={g}.sampleIDs.txt")],
             _ => vec![w.replace("$PG", &format!("{KEY}/fmt"))],
         }).collect();
+        // where SAIGE stops (<name>.exit), the result file it leaves, if any
+        let stops = std::fs::read_to_string(format!("{KEY}/s2s/{name}.exit")).map(|t| t.trim() != "0").unwrap_or(false);
+        let want = if std::path::Path::new(&format!("{KEY}/s2s/{name}.txt")).exists() { Some(bytes_of(&format!("{KEY}/s2s/{name}.txt"))) } else { None };
         for threads in [1, 3] {
             let mut a = options(&words);
             a.entry("AlleleOrder".into()).or_insert("alt-first".into());
@@ -197,11 +200,11 @@ fn step2_with_a_sparse_matrix_gives_the_file_of_saige() {
             if !no_ratios { a.insert("varianceRatioFile".into(), format!("{KEY}/s1/{model}.varianceRatio.txt")); }
             a.insert("nThreads".into(), threads.to_string());
             let out = format!("{dir}/{name}.txt");
+            let _ = std::fs::remove_file(&out);
             a.insert("SAIGEOutputFile".into(), out.clone());
-            match saige_fast::step2::run(a) {
-                Ok(()) => if bytes_of(&out) != want { bad.push(format!("{name}, {threads} thread(s)")); },
-                Err(e) => bad.push(format!("{name}, {threads} thread(s): {e}")),
-            }
+            let r = saige_fast::step2::run(a);
+            if r.is_err() != stops { bad.push(format!("{name}, {threads} thread(s): {r:?}, SAIGE {}", if stops { "stops" } else { "does not stop" })); }
+            if std::fs::read(&out).ok() != want { bad.push(format!("{name}, {threads} thread(s): the result file")); }
         }
     }
     let _ = std::fs::remove_dir_all(&dir);

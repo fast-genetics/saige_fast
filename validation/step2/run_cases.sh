@@ -40,6 +40,7 @@ one() {
   opts=${opts//\$PM/$PM}
   opts=${opts//@SPGRM/--sparseGRMFile=$G --sparseGRMSampleIDFile=$G.sampleIDs.txt}
   opts=${opts//\$SP/$SP}
+  opts=${opts//\$G/$G}
   case "$opts" in *--AlleleOrder=*) ;; *) opts="$opts --AlleleOrder=alt-first" ;; esac
   case "$opts" in *--LOCO=*) ;; *) opts="$opts --LOCO=TRUE" ;; esac
   # the variance ratios of the model, unless the case names a file of its own or none (@NOVR)
@@ -54,14 +55,14 @@ one() {
     e=$?
     echo $e > $OUT/$name.exit
     cp $W/$name.log $OUT/
-    [ -s $W/$name.txt ] && cp $W/$name.txt $OUT/
+    [ -e $W/$name.txt ] && cp $W/$name.txt $OUT/
     echo "$name: exit $e, $(( $(date +%s) - t0 )) s, $(wc -l < $W/$name.txt 2>/dev/null) lines; $(grep -i "^Error" $W/$name.log | head -1 | cut -c1-150)"
   else
     saige_fast SPAtests $opts --nThreads=${THREADS:-1} --SAIGEOutputFile=$W/$name.txt > $W/$name.log 2>&1
     e=$?
     want=$(cat $OUT/$name.exit 2>/dev/null || echo "?")
     r="exit $e (SAIGE $want)"
-    if [ -s $OUT/$name.txt ]; then
+    if [ -e $OUT/$name.txt ]; then
       if cmp -s $W/$name.txt $OUT/$name.txt; then r="$r; results the same bytes"
       else r="$r; results DIFFERENT ($(cmp $W/$name.txt $OUT/$name.txt 2>&1 | head -1 | sed 's/.*differ: //'); lines $(wc -l < $W/$name.txt 2>/dev/null) and $(wc -l < $OUT/$name.txt))"; fi
     else [ -s $W/$name.txt ] && r="$r; results written, SAIGE wrote none: DIFFERENT"; fi
