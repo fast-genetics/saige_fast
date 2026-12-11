@@ -461,12 +461,13 @@ of a record are expanded in the workers. A batch of VCF or SAV records holds at 
   sparse matrix are analysed. The model file is the one of a run without the option. Where
   R would leave the Cholesky factorisation for another route (a pivot that is exactly zero,
   an ordering by METIS), saige_fast stops with a message.
-* **Damaged files of the sparse matrix are read as R reads them** (`src/rsparse.rs`), in
-  both steps (the cases: `validation/step1/cases_small_odd.txt` and the `sp_` cases of
+* **Damaged files of the sparse matrix are read as R reads them** (`src/rsparse.rs`, with
+  fast_core's readers, each held against R in SAIGE's image by its own key), in both steps (the cases: `validation/step1/cases_small_odd.txt` and the `sp_` cases of
   `validation/step2/cases_small_sparse.txt` with the damaged files of
   `validation/step2/make_sparse_inputs.sh`):
   * `Matrix::readMM()` reads the entries with `scan()`, number after number across lines,
-    at most as many as the header counts; more are ignored. A file that ends early gives the
+    as many as the header counts and the rest of the line of the last of them (`scan()`
+    looks at its limit only where a line ends); entries on later lines are ignored. A file that ends early gives the
     entries read, with a warning. An entry cut after its column gets the value NA: in step 2
     every variance with the matrix is then NaN (BETA, SE and var print as `nan` or `-nan`,
     the p-value as 1); in step 1 the ratio `sparse` is `NA`, and a fit on the matrix stops
@@ -487,8 +488,19 @@ of a record are expanded in the workers. A batch of VCF or SAV records holds at 
     dimensions`; step 1: `Mat::operator(): index out of bounds` in a fit on the matrix, or
     `dims [product n] do not match the length of object` in the variance ratios, where step
     1 leaves the sample of the missing ID out first).
-  * fast_core's `fast_cholmod::matrix176::read_mm` stops where a file ends within an entry;
-    the reader here does what R does.
+  * The readers are fast_core's (0.18.0): `fast_cholmod::matrix176::read_mm_scan` (`readMM`
+    with R's warnings and stops, numbers as `scan()` reads them: `NA`, `NaN`, `Inf`),
+    `fast_base::fread::one_character_column` (data.table 1.18.6.1: spaces around an ID are
+    dropped, line ends of `\n`, `\r\n`, `\n\r` and `\r` alone as fread tells them apart, and
+    fread's stops, which saige_fast prints as its error with exit status 1) and
+    `fast_rstats::text::merge_rows_with_repeats`. Up to 0.4.0 saige_fast read the IDs line
+    by line and the numbers with a correctly rounded parse; on every file of the validation
+    the two give the same.
+  * Refused with a message, as not ported: a file of IDs that fread could read as several
+    columns or with quotes (a comma, `|`, `;`, a tab, a quote or a space within an ID), with
+    control characters or with a carriage return within a line; a matrix file with
+    hexadecimal numbers, quotes in its header or control characters. Such files were read
+    line by line up to 0.4.0, where fread may give other IDs or columns.
 * **Step 1 creates its two files before its checks:** `fitNULLGLMM()` empties
   `<prefix>.rda` (also one that is there) and creates `<prefix>.varianceRatio.txt` when none
   is there, before it checks the files of the sparse matrix, the phenotype file, the

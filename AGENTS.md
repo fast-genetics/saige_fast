@@ -155,7 +155,7 @@ which R would leave the Cholesky factorisation for another route (a pivot that i
 zero, the ordering of METIS), `--sparseGRMFile` without either option,
 `--usePCGwithSparseGRM=TRUE`, `--skipVarianceRatioEstimation=TRUE` with a fit on the sparse matrix, `--isLowMemLOCO=TRUE`, `--skipModelFitting=TRUE`, the
 sex-specific options, more than 32 covariates fitted in the mixed model
-(`--isCovariateOffset=FALSE`), sample IDs outside printable ASCII.
+(`--isCovariateOffset=FALSE`), sample IDs outside printable ASCII, files of the sparse matrix that R reads by rules not ported here: a file of sample IDs that `fread()` could read as several columns or with quotes (a comma, `|`, `;`, a tab, a quote or a space within an ID), or with control characters or a carriage return within a line, and a matrix file with hexadecimal numbers, quotes in its header or control characters.
 
 ## `SPAtests` (step 2)
 
@@ -272,7 +272,7 @@ least 0), `--markers_per_chunk` below 1000.
 Refused with a message: BCF files, VCF files that are not compressed with bgzip, `--vcfFilters`, `--groupFile` (set-based tests),
 `--condition`, `--is_Firth_beta=TRUE`,
 `--subSampleFile`, the X chromosome rewrite for males, `--is_overwrite_output=FALSE` (no
-restart; SAIGE's `.index` file is not written), `--max_MAC_for_ER` above 12.
+restart; SAIGE's `.index` file is not written), `--max_MAC_for_ER` above 12, files of the sparse matrix that R reads by rules not ported here: a file of sample IDs that `fread()` could read as several columns or with quotes (a comma, `|`, `;`, a tab, a quote or a space within an ID), or with control characters or a carriage return within a line, and a matrix file with hexadecimal numbers, quotes in its header or control characters.
 
 ## For other programs
 
@@ -404,7 +404,7 @@ Steps 1 and 2:
 |---|---|
 | `src/step1/frame.rs`, `prep.rs` | the phenotype table as R builds it; the transform of the covariates and the fits without the relationship matrix |
 | `src/step1/geno1.rs`, `kernel.rs`, `solver.rs` | the packed genotypes; the two inner loops with AVX2 and FMA; the product with the relationship matrix and the conjugate-gradient solve, on one or several threads |
-| `src/rsparse.rs` | the two files of a sparse matrix as R reads them in steps 1 and 2 (`readMM`, `fread` of the IDs, `merge`), also when they are damaged |
+| `src/rsparse.rs` | the two files of a sparse matrix as R reads them in steps 1 and 2, also when they are damaged, through fast_core: `readMM` (`fast_cholmod::matrix176::read_mm_scan`), `fread` of the IDs (`fast_base::fread::one_character_column`), `merge` (`fast_rstats::text::merge_rows_with_repeats`) |
 | `src/step1/sparse_grm.rs` | the sparse relationship matrix cut to the samples of the model, its product with a vector and the solve through `fast_superlu` |
 | `src/step1/fit.rs`, `varratio.rs`, `model.rs` | the average-information fit, the variance ratios (with `--useSparseGRMforVarRatio=TRUE` also those with the sparse matrix, through `fast_cholmod`), the model as R saves it |
 | `src/step1/arma.rs`, `cli.rs` | Armadillo's operations on floats; the options of step 1 |
