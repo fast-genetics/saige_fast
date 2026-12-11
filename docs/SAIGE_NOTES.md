@@ -434,8 +434,9 @@ of a record are expanded in the workers. A batch of VCF or SAV records holds at 
   `--skipVarianceRatioEstimation=TRUE` carries a correction of the variance for the
   covariates (`Sigma_iXXSigma_iX`), which is then subtracted.
 * **A variance ratio file of one column stops SAIGE 1.5.3**, with or without the matrix
-  (`object 'ratioVec_null_noXadj' not found`). saige_fast stops with the matrix too;
-  without it it still reads such a file, as it did before.
+  (`object 'ratioVec_null_noXadj' not found`). saige_fast stops as well, with exit status 1.
+  This is a change to released behaviour: up to 0.4.0 saige_fast read such a file when no
+  matrix was given, and gave results where SAIGE gives none.
 * **`--is_fastTest`** tests every marker without the matrix first and, when the p-value is
   below the cut-off, again with the covariates and, unless the minor allele count is above
   the last value of `--cateVarRatioMinMACVecExclude`, with the matrix. It is switched off

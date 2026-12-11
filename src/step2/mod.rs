@@ -167,13 +167,12 @@ fn read_ratios(path: &str, sparse_grm: bool) -> Result<Ratios, String> {
         }
         Ok(Ratios { sparse, null: pick("null")?, null_noxadj: pick("null_noXadj")? })
     } else {
-        let v: Vec<f64> = rows.iter().map(|r| val(r[0])).collect::<Result<_, _>>()?;
-        if sparse_grm { return Err(ONE_COLUMN_WITH_SPARSE.to_string()); }
-        Ok(Ratios { sparse: vec![-1.0], null: v, null_noxadj: Vec::new() })
+        // Get_Variance_Ratio() never sets the ratios without covariate adjustment for such a file, and stops where it prints them
+        Err(ONE_COLUMN.to_string())
     }
 }
 
-const ONE_COLUMN_WITH_SPARSE: &str = "a variance ratio file of one column (written before SAIGE 1.0.6) with a sparse relationship matrix: SAIGE 1.5.3 stops on it as well (object 'ratioVec_null_noXadj' not found)";
+const ONE_COLUMN: &str = "a variance ratio file of one column (written before SAIGE 1.0.6): SAIGE 1.5.3 stops on it as well (object 'ratioVec_null_noXadj' not found). Run step 1 again";
 
 #[derive(Clone)]
 pub struct Opts {

@@ -130,6 +130,7 @@ impl Sigma {
     }
 
     /// `getPCG1ofSigmaAndGtilde(bVec, 100, 0.02)`: the solution is left in the vectors of `w`.
+    /// Three of four seconds here are the dot products (OpenBLAS's `ddot`, from fast_core).
     pub fn solve<'a>(&self, b: &[f64], w: &'a mut Pcg) -> &'a [f64] {
         let n = self.n;
         assert_eq!(b.len(), n);
