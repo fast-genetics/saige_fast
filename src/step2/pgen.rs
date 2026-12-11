@@ -880,6 +880,52 @@ impl Source for PgenSource {
     }
 }
 
+/// The fileset for the set tests (`SAIGE.Region()`): one marker at a time, by its place in the variant table.
+pub(crate) struct RegionPgen { shared: Arc<Shared>, pgen: Pgen, block: Vec<u8> }
+
+impl RegionPgen {
+    /// `PgenClass::getOneMarker(gIndex_prev, gIndex, ...)`
+    pub(crate) fn read(&mut self, gi: u64) -> Result<Option<Variant>, String> {
+        if gi >= self.pgen.m as u64 { return Err(format!("variant_num out of range ({}; must be 1..{})", gi + 1, self.pgen.m)); }
+        self.block.clear();
+        let plan = self.pgen.plan(gi as u32, &mut self.block).map_err(|code| format!("PgrGet1D() error {code}"))?;
+        self.shared.variant(gi as usize, &plan, &self.block).map(Some)
+    }
+}
+
+/// `setGenoInput()` for a PGEN fileset as the set tests use it: the reader, and the table of
+/// markers of R (ID `CHROM:POS:REF:ALT`, of `--chrom` only when it is given; empty when a
+/// list of markers or of ranges is given, which selects nothing for this format).
+pub(crate) fn open_region(o: &Opts, model_ids: &[String]) -> Result<(RegionPgen, super::region::MarkerInfo), String> {
+    let (pgen_file, psam_file, pvar_file) = (format!("{}.pgen", o.pgen), format!("{}.psam", o.pgen), format!("{}.pvar", o.pgen));
+    for (file, what) in [(&pgen_file, "pgen file (prefix + .pgen)"), (&psam_file, "psam file (prefix + .psam)"), (&pvar_file, "pvar file (prefix + .pvar)")] {
+        if !std::path::Path::new(file).exists() { return Err(format!("ERROR! {what} {file} does not exsit\n")); }
+    }
+    if o.alt_first { return Err("genotype is in pgen, please set AlleleOrder=ref-first\n".to_string()); }
+    let rows = read_pvar(&pvar_file)?;
+    let numeric = rows.iter().all(|r| !r.chr.is_empty() && r.chr.len() <= 9 && r.chr.bytes().all(|c| c.is_ascii_digit()));
+    let mut info = Vec::new();
+    if o.ids_file.is_empty() && o.ranges_file.is_empty() {
+        for (i, r) in rows.iter().enumerate() {
+            let chr = if numeric { r.chr.parse::<u64>().unwrap().to_string() } else { r.chr.clone() };
+            if !o.chrom.is_empty() && chr != o.chrom { continue; }
+            info.push(super::region::InfoRow { id: format!("{chr}:{}:{}:{}", r.pos, r.a_ref, r.a_alt), id2: None, chrom: chr, pos: r.pos, gi: i as u64, gi_prev: 0 });
+        }
+    }
+    let in_psam = read_psam(&psam_file)?;
+    let mut pos_sample: Vec<u32> = Vec::with_capacity(model_ids.len());
+    for s in model_ids {
+        match in_psam.get(s.as_str()) {
+            Some(&i) => pos_sample.push(u32::try_from(i).unwrap_or(u32::MAX)),
+            None => return Err(format!("At least one subject requested is not in pvar file({s}).")),
+        }
+    }
+    let pgen = Pgen::open(&pgen_file, in_psam.len())?;
+    if pos_sample.iter().any(|&i| i as usize >= pgen.n) { return Err(format!("{psam_file} repeats samples: SAIGE reads past the genotypes of {} samples", pgen.n)); }
+    let shared = Arc::new(Shared { rows, n: pgen.n, pos_sample });
+    Ok((RegionPgen { shared, pgen, block: Vec::new() }, super::region::MarkerInfo { rows: info, numeric_chrom: numeric }))
+}
+
 /// `checkGenoInput()` and `setGenoInput()` for a PGEN fileset.
 pub fn open(o: &Opts, model_ids: &[String]) -> Result<Box<dyn Source>, String> {
     let (pgen_file, psam_file, pvar_file) = (format!("{}.pgen", o.pgen), format!("{}.psam", o.pgen), format!("{}.pvar", o.pgen));

@@ -8,6 +8,8 @@ pub mod bgen;
 pub mod er;
 pub mod num;
 pub mod pgen;
+pub mod provisional;
+pub mod region;
 pub mod sigma;
 pub mod source;
 pub mod spa;
@@ -41,9 +43,16 @@ pub const HELP: &str = "  saige_fast SPAtests <genotype file> --GMMATmodelFile=<
       --sparseGRMFile=<.mtx> --sparseGRMSampleIDFile=<file> [--relatednessCutoff (0)]
       --is_fastTest (FALSE)                 the test without the matrix first; with it when p is below the cut-off
       --pval_cutoff_for_fastTest (0.05)     that cut-off (an argument of SAIGE's function; its script has no such option)
+      The set tests of SAIGE-GENE+ (BURDEN with --r.corr=1, SKAT-O with --r.corr=0; the region file, and
+      the files .singleAssoc.txt, .markerList.txt and .index as SAIGE writes them):
+      --groupFile=<file> [--annotation_in_groupTest (lof,missense:lof,missense:lof:synonymous)]
+      [--maxMAF_in_groupTest (0.0001,0.001,0.01)] [--maxMAC_in_groupTest (0)] [--MACCutoff_to_CollapseUltraRare (10)]
+      [--weights.beta (1,25)] [--is_no_weight_in_groupTest (FALSE)] [--is_single_in_groupTest (FALSE)]
+      [--is_output_markerList_in_groupTest (FALSE)] [--markers_per_chunk_in_groupTest (100)] [--groups_per_chunk (100)]
+      [--minGroupMAC_in_BurdenTest (5)] [--r.corr (0)]
       Not ported, and refused when asked for: BCF and VCF files that are not bgzip-compressed, --vcfFilters,
-      set-based tests (--groupFile), conditioning, Firth estimates, sample subsets, the X chromosome rewrite
-      for males, restarting an interrupted run.";
+      conditioning, Firth estimates, sample subsets, the X chromosome rewrite for males, restarting an
+      interrupted run, survival traits.";
 
 /// The null model as step 2 uses it (`ReadModel()` and `setSAIGEobjInCPP()`).
 pub struct Model {
@@ -221,6 +230,8 @@ pub struct Opts {
     pub threads: usize,
     pub cate_min: Vec<f64>,
     pub cate_max: Vec<f64>,
+    /// the set tests (`--groupFile`); `None` for the single-variant tests
+    pub group: Option<region::GroupOpts>,
 }
 
 fn logical(v: &str, name: &str) -> Result<bool, String> {
@@ -233,16 +244,18 @@ pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
     let (vcf, vcf_index, vcf_field) = (take("vcfFile").unwrap_or_default(), take("vcfFileIndex").unwrap_or_default(), take("vcfField").unwrap_or_else(|| "DS".to_string()));
     let (sav, sav_index) = (take("savFile").unwrap_or_default(), take("savFileIndex").unwrap_or_default());
     let pgen = take("pgenPrefix").unwrap_or_default();
-    for k in ["groupFile", "condition", "subSampleFile", "sampleFile_male", "X_PARregion"] {
-        if let Some(v) = take(k) { if !v.is_empty() { return Err(format!("--{k} is not ported yet: step 2 makes the single-variant tests, without conditioning or a subset of the samples")); } }
+    let group_file = take("groupFile").unwrap_or_default();
+    for k in ["condition", "subSampleFile", "sampleFile_male", "X_PARregion"] {
+        if let Some(v) = take(k) { if !v.is_empty() { return Err(format!("--{k} is not ported yet: step 2 makes the single-variant tests and the set tests, without conditioning or a subset of the samples")); } }
     }
-    for k in ["is_Firth_beta", "is_rewrite_XnonPAR_forMales", "is_single_in_groupTest", "is_no_weight_in_groupTest", "is_output_markerList_in_groupTest"] {
+    for k in ["is_Firth_beta", "is_rewrite_XnonPAR_forMales"] {
         if let Some(v) = take(k) { if logical(&v, k)? { return Err(format!("--{k}=TRUE is not ported yet")); } }
     }
+    // the options of the set tests: read as step2_SPAtests.R converts them, used with --groupFile only
+    let group_raw = region::GroupRaw::take(&mut take)?;
     if let Some(v) = take("is_overwrite_output") { if !logical(&v, "is_overwrite_output")? { return Err("--is_overwrite_output=FALSE (restarting an interrupted run) is not ported: the output file is always written anew".to_string()); } }
     if let Some(v) = take("vcfFilters") { if !v.is_empty() { return Err("--vcfFilters is not ported yet".to_string()); } }
-    for k in ["minGroupMAC_in_BurdenTest", "groups_per_chunk", "maxMAF_in_groupTest", "maxMAC_in_groupTest", "annotation_in_groupTest",
-              "MACCutoff_to_CollapseUltraRare", "markers_per_chunk_in_groupTest", "pCutoffforFirth", "weights.beta"] { let _ = take(k); }
+    let _ = take("pCutoffforFirth");
     let bed = take("bedFile").unwrap_or_default();
     if bed.is_empty() && bgen.is_empty() && vcf.is_empty() && sav.is_empty() && pgen.is_empty() { return Err("a genotype file is required: --bedFile, --pgenPrefix, --bgenFile, --vcfFile or --savFile".to_string()); }
     let swap = |ext: &str| -> String { match bed.strip_suffix("bed") { Some(s) => format!("{s}{ext}"), None => bed.clone() } };
@@ -287,9 +300,12 @@ pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
         ids_file: take("idstoIncludeFile").unwrap_or_default(),
         ranges_file: take("rangestoIncludeFile").unwrap_or_default(),
         threads: num(take("nThreads"), "nThreads", 1.0)?.max(1.0) as usize,
-        cate_min: list(take("cateVarRatioMinMACVecExclude"), "cateVarRatioMinMACVecExclude", vec![10.5, 20.5])?,
+        // the default of the script is 10,20.5; the single-variant tests were released with 10.5,20.5
+        cate_min: list(take("cateVarRatioMinMACVecExclude"), "cateVarRatioMinMACVecExclude", if group_file.is_empty() { vec![10.5, 20.5] } else { vec![10.0, 20.5] })?,
         cate_max: list(take("cateVarRatioMaxMACVecInclude"), "cateVarRatioMaxMACVecInclude", vec![20.5])?,
+        group: None,
     };
+    let mut o = o;
     // checkArgsListNumeric: checkArgNumeric(dosage_zerod_MAC_cutoff, ..., dosage_zerod_cutoff, 100)
     // the checks of checkArgsListNumeric before it, in its order (SAIGE stops before anything is read)
     let range = |v: f64, name: &str, lo: f64, hi: Option<f64>| -> Result<(), String> {
@@ -306,8 +322,10 @@ pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
     range(o.zerod_cutoff, "dosage_zerod_cutoff", 0.0, Some(0.5))?;
     if o.zerod_mac_cutoff < o.zerod_cutoff { return Err(format!("dosage_zerod_MAC_cutoff should be a numeric value greater than or equal to {}\n", o.zerod_cutoff)); }
     if o.zerod_mac_cutoff > 100.0 { return Err("dosage_zerod_MAC_cutoff should be a numeric value less than or equal to 100\n".to_string()); }
+    if group_raw.groups_per_chunk < 1.0 { return Err("groups_per_chunk should be a numeric value greater than or equal to 1\n".to_string()); }
     range(o.max_mac_er, "max_MAC_use_ER", 0.0, None)?;
     if let Some(k) = a.keys().next() { return Err(format!("unknown option: --{k}")); }
+    if !group_file.is_empty() { o.group = Some(group_raw.check(group_file)?); }
     Ok(o)
 }
 
@@ -861,6 +879,7 @@ pub fn run(a: HashMap<String, String>) -> Result<(), String> {
     }
     let mut cate_max = o.cate_max.clone();
     cate_max.push(m.n as f64);
+    if o.group.is_some() { return region::run(&o, &m, &ratios, cate_max, sigma.as_ref(), fast, t0); }
     if o.bed.is_empty() { return source::run(&o, &m, &ratios, cate_max, sigma.as_ref(), fast, t0); }
     let bim = read_bim(&o.bim)?;
     // the samples of the model in the fileset

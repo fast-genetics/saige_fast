@@ -1087,7 +1087,7 @@ impl Iter {
 // ---------------------------------------------------------------------------------------
 // VcfClass (src/VCF.cpp) and the part of SAIGE.Marker() for genoType "vcf"
 
-struct VcfSource {
+pub(crate) struct VcfSource {
     rdr: Box<dyn Reader>,
     it: Option<Iter>,
     /// the record the iterator stands on
@@ -1281,7 +1281,29 @@ fn read_ids(path: &str) -> Result<Vec<String>, String> {
 }
 
 /// `checkGenoInput()` and `setGenoInput()` for `--vcfFile` and `--savFile`.
-pub fn open(o: &Opts, model_ids: &[String]) -> Result<Box<dyn Source>, String> {
+pub fn open(o: &Opts, model_ids: &[String]) -> Result<Box<dyn Source>, String> { Ok(Box::new(open_vcf(o, model_ids)?)) }
+
+/// The set tests (`SAIGE.Region()`).
+impl VcfSource {
+    /// `set_iterator_inVcf("<set>\tID\tID...")` and `check_Vcf_end()`: whether the iterator is at its end.
+    pub(crate) fn region_list(&mut self, ids: &[String]) -> Result<bool, String> {
+        let it = Iter::list(self.rdr.as_mut(), &mut self.rec, ids)?;
+        let end = !it.live;
+        self.it = Some(it);
+        Ok(end)
+    }
+
+    /// `Unified_getOneMarker()`: the record the iterator stands on, and a step forward; `None` at the end.
+    pub(crate) fn region_read(&mut self) -> Result<Option<Variant>, String> {
+        let Some(it) = self.it.as_mut() else { return Ok(None) };
+        if !it.live { return Ok(None); }
+        let mut rec = hand_over(&mut self.rec);
+        it.increment(self.rdr.as_mut(), &mut self.rec)?;
+        self.sh.one_marker(&mut rec).map(Some)
+    }
+}
+
+pub(crate) fn open_vcf(o: &Opts, model_ids: &[String]) -> Result<VcfSource, String> {
     let exists = |p: &str| std::path::Path::new(p).exists();
     // checkGenoInput
     let (file, what, index_given, ext) = if !o.vcf.is_empty() { (&o.vcf, "vcf", &o.vcf_index, ".csi") } else { (&o.sav, "sav", &o.sav_index, ".s1r") };
@@ -1332,5 +1354,5 @@ pub fn open(o: &Opts, model_ids: &[String]) -> Result<Box<dyn Source>, String> {
     let sh = Arc::new(Shared { pos_in_model, n0, n: model_ids.len(), imputed: o.imputed });
     let mut src = VcfSource { rdr, it: None, rec: Rec::default(), sh, chrom: o.chrom.clone(), threads: o.threads };
     if let Some(ids) = ids { src.it = Some(Iter::list(src.rdr.as_mut(), &mut src.rec, &ids)?); }
-    Ok(Box::new(src))
+    Ok(src)
 }
