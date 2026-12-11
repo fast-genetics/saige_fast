@@ -7,13 +7,13 @@ description = "Three steps of SAIGE with SAIGE's files: the sparse relationship 
 repository = "https://github.com/fast-genetics/saige_fast"
 
 [dependencies]
-fast_base = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.14.0" }
-fast_rlib = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.14.0" }
-fast_rstats = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.14.0" }
-fast_openblas = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.14.0" }
-fast_r_openblas = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.14.0" }
-fast_libm = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.14.0" }
-fast_superlu = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.14.0" }
+fast_base = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.16.0" }
+fast_rlib = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.16.0" }
+fast_rstats = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.16.0" }
+fast_openblas = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.16.0" }
+fast_r_openblas = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.16.0" }
+fast_libm = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.16.0" }
+fast_superlu = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.16.0" }
 flate2 = "1"
 ruzstd = "0.8"
 
