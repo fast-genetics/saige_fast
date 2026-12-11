@@ -10,7 +10,6 @@
 use super::num::{accu, dot, fmt_g, gemv_into, mean};
 use super::provisional as pv;
 use super::{header, read_bim, spa, BimLine, Ctx, Model, Opts, Ratios, Variant, Work};
-use fast_openblas::v0334 as ob;
 use fast_r_openblas::Matrix;
 use fast_rlib::nmath::r452::{pcauchy, pchisq};
 use fast_rlib::nmath::qnorm;
@@ -445,24 +444,123 @@ fn to_string_stripped(x: f64) -> String { format!("{:.6}", x).trim_end_matches('
 fn put_g(x: f64) -> String { if x.is_nan() { if x.is_sign_negative() { "-nan".to_string() } else { "nan".to_string() } } else { fmt_g(x) } }
 
 /// `A * B` of Armadillo for `A` of `r` rows given as its rows and `B` of `c` columns given as its columns, by columns.
-fn product(a_rows: &[Vec<f64>], b_cols: &[Vec<f64>], n: usize) -> Vec<f64> {
+/// For two rows and columns or more this is OpenBLAS's `dgemm` (`ob::dgemm`), computed here
+/// with the same sums: every element on its own, the inner dimension in the chunks of the
+/// driver, each chunk one chain of fused multiply-adds (four accumulators for the rows in
+/// whole fours of the last of an odd number of columns), added to the element in turn. The
+/// rows are read where they lie, several elements are summed side by side, and the columns
+/// are shared among the threads; no sum changes its order.
+fn product(a_rows: &[Vec<f64>], b_cols: &[Vec<f64>], n: usize, threads: usize) -> Vec<f64> {
     let (r, c) = (a_rows.len(), b_cols.len());
     let mut out = vec![0.0f64; r * c];
     if r == 0 || c == 0 { return out; }
-    let b: Vec<f64> = b_cols.iter().flat_map(|v| v.iter().copied()).collect();
     if r == 1 {
+        let b: Vec<f64> = b_cols.iter().flat_map(|v| v.iter().copied()).collect();
         gemv_into(true, n, c, &b, &a_rows[0], &mut out);
         return out;
     }
-    let mut a = vec![0.0f64; r * n];
-    for (i, row) in a_rows.iter().enumerate() { for k in 0..n { a[i + k * r] = row[k]; } }
     if c == 1 {
-        gemv_into(false, r, n, &a, &b, &mut out);
+        let mut a = vec![0.0f64; r * n];
+        for (i, row) in a_rows.iter().enumerate() { for k in 0..n { a[i + k * r] = row[k]; } }
+        gemv_into(false, r, n, &a, &b_cols[0], &mut out);
+        return out;
+    }
+    let chunks = gemm_chunks(n);
+    let fast = gemm_fma();
+    let per = c.div_ceil(threads.clamp(1, c));
+    let run = |j0: usize, cols: &mut [f64]| {
+        #[cfg(target_arch = "x86_64")]
+        {
+            if fast {
+                // SAFETY: the processor has AVX2 and FMA (gemm_fma())
+                unsafe { gemm_cols_fma(a_rows, b_cols, &chunks, j0, cols) };
+                return;
+            }
+        }
+        let _ = fast;
+        gemm_cols(a_rows, b_cols, &chunks, j0, cols);
+    };
+    if per >= c {
+        run(0, &mut out);
     } else {
-        ob::dgemm(b'N', b'N', r, c, n, 1.0, &a, r, &b, n, 0.0, &mut out, r);
+        std::thread::scope(|sc| {
+            for (t, cols) in out.chunks_mut(per * r).enumerate() { let run = &run; sc.spawn(move || run(t * per, cols)); }
+        });
     }
     out
 }
+
+/// The chunks of the inner dimension of OpenBLAS's level-3 driver for `dgemm` (256 at a
+/// time while at least 512 remain; a remainder between 256 and 512 halved, in fours).
+fn gemm_chunks(k: usize) -> Vec<(usize, usize)> {
+    let mut v = Vec::new();
+    let mut ls = 0;
+    while ls < k {
+        let mut min_l = k - ls;
+        if min_l >= 512 { min_l = 256; } else if min_l > 256 { min_l = (min_l / 2).div_ceil(4) * 4; }
+        v.push((ls, min_l));
+        ls += min_l;
+    }
+    v
+}
+
+fn gemm_fma() -> bool {
+    #[cfg(target_arch = "x86_64")]
+    { is_x86_feature_detected!("avx2") && is_x86_feature_detected!("fma") && std::env::var_os("SAIGE_FAST_PLAIN").is_none() }
+    #[cfg(not(target_arch = "x86_64"))]
+    { false }
+}
+
+/// The columns `j0 ..` of the product that `cols` holds (`r` values each); see [`product`].
+#[inline(always)]
+fn gemm_cols_body(a_rows: &[Vec<f64>], b_cols: &[Vec<f64>], chunks: &[(usize, usize)], j0: usize, cols: &mut [f64]) {
+    let (r, c) = (a_rows.len(), b_cols.len());
+    let m4 = r & !3;
+    for (jj, col) in cols.chunks_mut(r).enumerate() {
+        let j = j0 + jj;
+        let last_odd = c & 1 == 1 && j == c - 1;
+        for &(ls, ml) in chunks {
+            let bb = &b_cols[j][ls..ls + ml];
+            let mut i = 0;
+            if last_odd {
+                let l8 = ml & !7;
+                while i < m4 {
+                    let ai = &a_rows[i][ls..ls + ml];
+                    let mut acc = [0.0f64; 4];
+                    for l in 0..l8 { acc[l & 3] = ai[l].mul_add(bb[l], acc[l & 3]); }
+                    for l in l8..ml { acc[0] = ai[l].mul_add(bb[l], acc[0]); }
+                    col[i] += (acc[0] + acc[1]) + (acc[2] + acc[3]);
+                    i += 1;
+                }
+            }
+            while i + 4 <= r {
+                let (a0, a1, a2, a3) = (&a_rows[i][ls..ls + ml], &a_rows[i + 1][ls..ls + ml], &a_rows[i + 2][ls..ls + ml], &a_rows[i + 3][ls..ls + ml]);
+                let (mut s0, mut s1, mut s2, mut s3) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
+                for l in 0..ml {
+                    let x = bb[l];
+                    s0 = a0[l].mul_add(x, s0); s1 = a1[l].mul_add(x, s1); s2 = a2[l].mul_add(x, s2); s3 = a3[l].mul_add(x, s3);
+                }
+                col[i] += s0; col[i + 1] += s1; col[i + 2] += s2; col[i + 3] += s3;
+                i += 4;
+            }
+            while i < r {
+                let ai = &a_rows[i][ls..ls + ml];
+                let mut s = 0.0f64;
+                for l in 0..ml { s = ai[l].mul_add(bb[l], s); }
+                col[i] += s;
+                i += 1;
+            }
+        }
+    }
+}
+
+fn gemm_cols(a_rows: &[Vec<f64>], b_cols: &[Vec<f64>], chunks: &[(usize, usize)], j0: usize, cols: &mut [f64]) { gemm_cols_body(a_rows, b_cols, chunks, j0, cols) }
+
+/// # Safety
+/// The processor must have AVX2 and FMA.
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2,fma")]
+unsafe fn gemm_cols_fma(a_rows: &[Vec<f64>], b_cols: &[Vec<f64>], chunks: &[(usize, usize)], j0: usize, cols: &mut [f64]) { gemm_cols_body(a_rows, b_cols, chunks, j0, cols) }
 
 /// `CCT_cpp()`.
 fn cct_cpp(p: &[f64]) -> Result<f64, String> {
@@ -775,7 +873,7 @@ impl Tester<'_> {
         if !self.burden {
             var_mat = vec![0.0f64; i1 * i1];
             if chunks.len() == 1 {
-                var_mat = product(&p1, &p2, n);
+                var_mat = product(&p1, &p2, n, o.threads);
             } else {
                 let mut starts = vec![0usize];
                 for &c in &chunks { starts.push(starts.last().unwrap() + c); }
@@ -783,7 +881,7 @@ impl Tester<'_> {
                     let (ra, rb) = (starts[a], starts[a + 1]);
                     for b in 0..=a {
                         let (ca, cb) = (starts[b], starts[b + 1]);
-                        let block = product(&p1[ra..rb], &p2[ca..cb], n);
+                        let block = product(&p1[ra..rb], &p2[ca..cb], n, o.threads);
                         let rows = rb - ra;
                         for (cc, col) in (ca..cb).enumerate() {
                             for (rr, row) in (ra..rb).enumerate() {
@@ -975,9 +1073,8 @@ fn skato(t: &Tester, reg: &Region, out: &RegionOut, weight: &[f64]) -> Result<(S
     let stat: Vec<f64> = (0..k).map(|a| out.tstat_flip[idx[a]] * w[a]).collect();
     let mut wvar = vec![0.0f64; k * k];
     for b in 0..k { for a in 0..k { wvar[a + b * k] = out.var_mat[a + b * k] * (w[a] * w[b]); } }
-    let mut rows: Vec<SkRow> = Vec::new();
-    let mut last: Option<([Option<f64>; 3], Option<f64>, Option<f64>)> = None;
-    let mut cells: Vec<usize> = Vec::new();
+    // the cells in SAIGE's order: a test of its own (`Some(markers)`), or the result of the test made last
+    let mut plan: Vec<(usize, usize, Option<Vec<usize>>)> = Vec::new();
     for j in 0..q_anno {
         let mut poly = true;
         for mm in 0..q_maf {
@@ -986,25 +1083,58 @@ fn skato(t: &Tester, reg: &Region, out: &RegionOut, weight: &[f64]) -> Result<(S
                 let pos: Vec<usize> = (0..k).filter(|&a| out.anno_maf[idx[a]][jm] == 1).collect();
                 if pos.is_empty() { poly = false; continue; }
                 poly = true;
-                cells.push(jm);
-                let kk = pos.len();
-                let mut phi = vec![0.0f64; kk * kk];
-                for (b, &pb) in pos.iter().enumerate() { for (a, &pa) in pos.iter().enumerate() { phi[a + b * kk] = wvar[pa + pb * k]; } }
-                let score: Vec<f64> = pos.iter().map(|&a| stat[a]).collect();
-                if m.binary {
-                    let p_new: Vec<f64> = pos.iter().map(|&a| logp[idx[a]].unwrap()).collect();
-                    let q_sum = rsum(&pos.iter().map(|&a| out.gy[idx[a]] * w[a]).collect::<Vec<f64>>(), false);
-                    new_phi(m, t.ctx.tol1, q_sum, &out.geno_sum[jm * n..(jm + 1) * n], &p_new, &score, &mut phi)?;
-                }
-                let res = skat_pvalue(&score, &phi);
-                rows.push(SkRow::Cell { group: reg.annos[j].clone(), max_maf: t.max_maf[mm], p: res.0, beta: res.1, se: res.2, mac: 0.0, mac_case: 0.0, mac_ctrl: 0.0, n_rare: 0.0, n_ur: 0.0 });
-                last = Some(res);
+                plan.push((j, mm, Some(pos)));
             } else if poly {
-                let Some(res) = last else { return Err("object 'resultDF' not found".to_string()) };
-                cells.push(jm);
-                rows.push(SkRow::Cell { group: reg.annos[j].clone(), max_maf: t.max_maf[mm], p: res.0, beta: res.1, se: res.2, mac: 0.0, mac_case: 0.0, mac_ctrl: 0.0, n_rare: 0.0, n_ur: 0.0 });
+                plan.push((j, mm, None));
             }
         }
+    }
+    type Res = ([Option<f64>; 3], Option<f64>, Option<f64>);
+    let cell = |jm: usize, pos: &[usize]| -> Result<Res, String> {
+        let kk = pos.len();
+        let mut phi = vec![0.0f64; kk * kk];
+        for (b, &pb) in pos.iter().enumerate() { for (a, &pa) in pos.iter().enumerate() { phi[a + b * kk] = wvar[pa + pb * k]; } }
+        let score: Vec<f64> = pos.iter().map(|&a| stat[a]).collect();
+        if m.binary {
+            let p_new: Vec<f64> = pos.iter().map(|&a| logp[idx[a]].unwrap()).collect();
+            let q_sum = rsum(&pos.iter().map(|&a| out.gy[idx[a]] * w[a]).collect::<Vec<f64>>(), false);
+            new_phi(m, t.ctx.tol1, q_sum, &out.geno_sum[jm * n..(jm + 1) * n], &p_new, &score, &mut phi)?;
+        }
+        Ok(skat_pvalue(&score, &phi))
+    };
+    // the tests of the cells, each on its own, shared among the threads
+    let jobs: Vec<usize> = (0..plan.len()).filter(|&c| plan[c].2.is_some()).collect();
+    let mut done: Vec<Option<Result<Res, String>>> = (0..plan.len()).map(|_| None).collect();
+    let threads = t.ctx.o.threads.clamp(1, jobs.len().max(1));
+    let run = |c: usize| { let (j, mm, pos) = &plan[c]; (c, cell(j * q_maf + mm, pos.as_ref().unwrap())) };
+    if threads > 1 {
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        let got: Vec<Vec<(usize, Result<Res, String>)>> = std::thread::scope(|sc| {
+            let hs: Vec<_> = (0..threads).map(|_| sc.spawn(|| {
+                let mut v = Vec::new();
+                loop {
+                    let q = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    if q >= jobs.len() { break; }
+                    v.push(run(jobs[q]));
+                }
+                v
+            })).collect();
+            hs.into_iter().map(|h| h.join().expect("a thread of the SKAT-O tests")).collect()
+        });
+        for v in got { for (c, r) in v { done[c] = Some(r); } }
+    } else {
+        for &c in &jobs { let (c, r) = run(c); done[c] = Some(r); }
+    }
+    let mut rows: Vec<SkRow> = Vec::new();
+    let mut last: Option<Res> = None;
+    let mut cells: Vec<usize> = Vec::new();
+    for (c, (j, mm, _)) in plan.iter().enumerate() {
+        let res = match done[c].take() {
+            Some(r) => { let r = r?; last = Some(r); r }
+            None => { let Some(r) = last else { return Err("object 'resultDF' not found".to_string()) }; r }
+        };
+        cells.push(j * q_maf + mm);
+        rows.push(SkRow::Cell { group: reg.annos[*j].clone(), max_maf: t.max_maf[*mm], p: res.0, beta: res.1, se: res.2, mac: 0.0, mac_case: 0.0, mac_ctrl: 0.0, n_rare: 0.0, n_ur: 0.0 });
     }
     if cells.is_empty() { return Err("a region without a set that can be tested, with markers that pass the filters: what SAIGE does then is not ported".to_string()); }
     for (row, &jm) in rows.iter_mut().zip(&cells) {
@@ -1231,4 +1361,32 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Opti
     eprintln!("saige_fast {}: {} samples, {} regions of {} tested, {} markers in them pass the filters, {} thread{}, {:.1} s", env!("CARGO_PKG_VERSION"), m.n, n_done, n_regions, n_markers, o.threads, if o.threads == 1 { "" } else { "s" }, t0.elapsed().as_secs_f64());
     eprintln!("Wrote {}", o.out);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use fast_openblas::v0334 as ob;
+
+    /// `product` gives the bits of OpenBLAS's `dgemm` (`ob::dgemm`), on one and several threads.
+    #[test]
+    fn product_is_dgemm() {
+        let mut x = 12345u64;
+        let mut next = || { x ^= x << 13; x ^= x >> 7; x ^= x << 17; (x >> 11) as f64 / (1u64 << 53) as f64 - 0.5 };
+        for &(r, c, n) in &[(2usize, 2usize, 7usize), (5, 3, 600), (9, 9, 1000), (4, 7, 255), (13, 5, 513), (8, 11, 2000), (3, 2, 1)] {
+            let a_rows: Vec<Vec<f64>> = (0..r).map(|_| (0..n).map(|_| next()).collect()).collect();
+            let b_cols: Vec<Vec<f64>> = (0..c).map(|_| (0..n).map(|_| next() * 1e3).collect()).collect();
+            let mut a = vec![0.0f64; r * n];
+            for i in 0..r { for k in 0..n { a[i + k * r] = a_rows[i][k]; } }
+            let b: Vec<f64> = b_cols.iter().flat_map(|v| v.iter().copied()).collect();
+            let mut want = vec![0.0f64; r * c];
+            ob::dgemm(b'N', b'N', r, c, n, 1.0, &a, r, &b, n, 0.0, &mut want, r);
+            for threads in [1, 3] {
+                let got = product(&a_rows, &b_cols, n, threads);
+                assert!(got.iter().zip(&want).all(|(g, w)| g.to_bits() == w.to_bits()), "r {r} c {c} n {n} threads {threads}");
+                let plain = { let chunks = gemm_chunks(n); let mut o = vec![0.0f64; r * c]; gemm_cols(&a_rows, &b_cols, &chunks, 0, &mut o); o };
+                assert!(plain.iter().zip(&want).all(|(g, w)| g.to_bits() == w.to_bits()), "plain: r {r} c {c} n {n}");
+            }
+        }
+    }
 }
