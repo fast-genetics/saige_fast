@@ -203,6 +203,85 @@ The bundled key is made by `examples/sim_fileset.rs` and `examples/sim_pheno.rs`
 `cases_small.txt` files through the same scripts (`FILESET`, `PHENO` and `CASES` in the
 environment).
 
+### Held-out review of the sparse matrix
+
+A review of step 2 with a sparse matrix and the fast test, and of step 1 with
+`--useSparseGRMforVarRatio=TRUE`, by a second model on a set of its own, as the
+[`review-port` skill](https://github.com/fast-genetics/skills/blob/main/plugins/fast-genetics/skills/review-port/SKILL.md)
+of the organisation prescribes.
+
+| | |
+|---|---|
+| Date | 2026-12-11 |
+| Directed by | the repository owner |
+| The port | written by Claude Fable 5.2 and Claude Opus 5.5 in Claude Code |
+| The review | Claude Sonnet 5.5, a subagent in Claude Code. Before it fixed its set it had read only `AGENTS.md`, the recipe of the original, the help of the binary and SAIGE's source: not the port's tests, validation files, other documents or source |
+| The set | `validation/heldout/2026-12-11/`; the SHA-256 of its `manifest.tsv`, `80ea138ad6bce00801df9eec90f42da9443a6a1c222a7a348382c6c1787dd525`, was posted in fast-genetics/skills, issue 86, before the port was run on it |
+| Binary of the first run | commit 5937ca5 |
+| Binary after the fixes | commit 835b689 |
+
+**The set.** 373 calls of `SPAtests` and 42 of `fitNULLGLMM`, on **simulated data**: 1,000
+people from the reference simulator (`simulate.py`), 40% of them in families of eight. Five
+sparse matrices made by SAIGE's own `createSparseGRM.R` (cut-offs 0.125 and 0.05, the
+samples in another order, 60 people left out, the diagonal set to one). The expected output
+is that of SAIGE 1.5.3 in the pinned image on one thread. SAIGE ran the whole set twice with
+the same bytes.
+
+*What it covers:* both traits; models fitted on the sparse matrix (with and without
+variance ratios) and on the full matrix with the rows `sparse`, with and without
+categorical ratios and leave-one-chromosome-out; the fast test, also without a matrix with
+`--is_noadjCov=TRUE`; `--relatednessCutoff` from 0.05 to 0.9; the five genotype formats; the
+marker filters, missing genotypes, `--SPAcutoff`, `--max_MAC_for_ER`, `--is_output_moreDetails`;
+ratio files of one column, without the rows `sparse`, with only those, empty or cut short;
+ID files in another order, with model samples missing or extra samples, duplicated,
+unknown or blank IDs; matrix files cut short, empty, with a shifted header; option values
+SAIGE stops on; an extreme trait (smallest p-value about 1e-172); 38 calls of step 2 on the
+model of saige_fast's own step 1, and 24 calls with options drawn at random (seed 20261211).
+
+*Overlap with the porter's key:* about 300 of the 373 calls of step 2 and 25 of the 42 of
+step 1 had a counterpart in substance in `validation/step2/cases_sparse.txt` and the step 1
+lists; none of the three wrong behaviours of the first run did.
+
+*What is compared:* step 2, the result file byte for byte or that there is none, and the
+exit status, zero against non-zero; step 1, the exit status, the variance ratio file byte
+for byte, and the model file as its uncompressed serialization (as claimed in this
+section). Messages and logs are not compared. The comparison was shown to fail: with one
+byte of one expected file changed it reports that call with the line and the column.
+
+*How to run it again:* `validation/heldout/2026-12-11/README.md`. The inputs, models and
+SAIGE's files (`set_small.tgz`, 38 MB, synthetic) are attached to the release v0.5.0.
+
+**The first run: 366 of 373 calls of step 2 and 32 of 42 of step 1 identical**, with 1 and
+with 8 threads alike:
+
+| | Calls | What differed | What became of it |
+|---:|---|---|---|
+| 1 | `mat_ids_duplicated` | an ID file of the matrix with an ID twice: SAIGE runs, saige_fast stopped | fixed: the files of the matrix are read as R reads them (fast_core 0.18.0): an ID that is there twice gives its sample two rows, as `merge()` does |
+| 2 | `mat_mtx_truncated` | a matrix file cut within a line: `readMM()` warns and SAIGE runs, saige_fast stopped | fixed: the file is read as far as `readMM()` reads it, an entry cut in the middle has the value NA |
+| 3 | `mat_ids_short_lines` | a blank line in the ID file: SAIGE stops, saige_fast ran | fixed: a blank line is the empty ID, as `fread()` reads it |
+| 4 to 6 | `e_nomtx`, `e_noids`, `e_noidsarg` | step 1 with a missing matrix or ID file: both stop, SAIGE leaves two empty files, saige_fast none | fixed: step 1 creates its two files before it checks its input, as SAIGE does |
+| 7, 8 | `bed_qF_vr_sparseonly`, `bed_bF_vr_sparseonly` | a ratio file with only the rows `sparse`: SAIGE crashes after writing the header, saige_fast stops before it writes the file | not changed: a crash of SAIGE is not reproduced |
+| 9 to 17 | 7 calls of step 1, 2 of step 2 | options the documents list as refused (the sparse ratios with a fit on the sparse matrix, `--skipVarianceRatioEstimation=TRUE` with that fit, `--sparseGRMFile` without either option, `--usePCGwithSparseGRM`, `--max_MAC_for_ER=20`) and a call on a refused model | not changed: not ported, refused with a message |
+
+**After the fixes: 369 of 373 calls of step 2 and 35 of 42 of step 1 identical**, with 1 and
+with 8 threads alike; the calls left are rows 7 to 17. The reviewer ran 25 further inputs of
+its own next to the three of rows 1 to 3 (a duplicated ID at other places, matrix files cut
+at other places, blank lines elsewhere, line ends of Windows, no final line end, an entry
+more than counted, a comment within the entries): all 25 gave SAIGE's files and exit status.
+
+**Other findings, and what became of each.**
+
+* The help of `fitNULLGLMM` listed the sparse variance ratios as refused. Corrected.
+* "Stops as in SAIGE" held for the stops of the porter's own cases, not for every damaged
+  file of the matrix and its IDs. After the review the porter also found that an entry of
+  the matrix file that is there twice gave another model in step 1 without a message (R
+  adds such entries up; now done here too) and that step 1 crashed when no ID of the matrix
+  is in the model (now SAIGE's stop). The cases of all of these are in the bundled key
+  (`validation/step1/cases_small_odd.txt`, the `sp_` cases of
+  `validation/step2/cases_small_sparse.txt`).
+* The reviewer found no test that cannot fail, no special-casing of a test input and no
+  tolerance in a comparison.
+
 ## 7. Step 2 on the other genotype formats (SAIGE 1.5.3)
 
 Step 2 reads BGEN, PLINK 2 (PGEN), VCF and SAV files with readers of its own

@@ -273,6 +273,14 @@ files on which SAIGE itself crashes. After the fixes 124 of 128 are identical; t
 left are those crashes, where saige_fast stops with a message
 ([docs/VALIDATION.md](docs/VALIDATION.md#held-out-review)).
 
+Step 2 with a sparse matrix and the variance ratios with a sparse matrix in step 1 were
+reviewed the same way, on 373 calls of step 2 and 42 of step 1: in the first run 366 and 32
+were identical. The rest were refusals the documents list, a crash of SAIGE, and six
+damaged or missing files of the sparse matrix that saige_fast read or left otherwise than
+SAIGE (all six fixed: these files are now read as R reads them). After the fixes 369 and 35
+are identical, and what is left are the refusals and SAIGE's crash
+([docs/VALIDATION.md](docs/VALIDATION.md#held-out-review-of-the-sparse-matrix)).
+
 </details>
 
 <details>
