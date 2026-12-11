@@ -488,6 +488,89 @@ The models and the variance ratios are SAIGE's byte for byte. This route is chea
 programs: most of what remains is reading the fileset, which both do because the variance
 ratios need its markers.
 
+### Step 2 with a sparse relationship matrix
+
+The 100,000 markers of the cohort tested with the sparse matrix of `createSparseGRM`
+(`--sparseGRMFile`, `--LOCO=FALSE --minMAF=0 --minMAC=0.5`), with three kinds of model, each
+for both traits:
+
+* **sparse fit:** a model fitted by SAIGE on the sparse matrix (`--useSparseGRMtoFitNULL=TRUE
+  --skipVarianceRatioEstimation=TRUE`), without a variance ratio file;
+* **full fit:** the model fitted on the full matrix, with the variance ratio file that has
+  the rows `sparse` (`--useSparseGRMforVarRatio=TRUE`);
+* **fast test:** the same with `--is_fastTest=TRUE`: every marker is tested without the
+  matrix first, and again with it when its p-value is below 0.05.
+
+Every marker of the first two kinds is solved with the sparse covariance matrix by
+conjugate gradients, the most of the time in both programs. SAIGE runs on one thread.
+
+**50,000 people**, both programs one after the other in one container (8 cores, Zen 3):
+
+| Model | Trait | SAIGE: CPU | wall | peak | saige_fast, 1 thread: CPU | wall | peak | saige_fast, 8 threads: CPU | wall | CPU ratio, 1 thread |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| sparse fit | quantitative | 291 s | 297 s | 0.39 GB | 188 s | 195 s | 0.07 GB | 190 s | 29.8 s | 1.5 |
+| sparse fit | binary | 273 s | 278 s | 0.40 GB | 206 s | 215 s | 0.07 GB | 209 s | 36.1 s | 1.3 |
+| full fit | quantitative | 242 s | 248 s | 0.39 GB | 140 s | 146 s | 0.07 GB | 141 s | 23.1 s | 1.7 |
+| full fit | binary | 251 s | 257 s | 0.39 GB | 161 s | 169 s | 0.07 GB | 166 s | 30.3 s | 1.6 |
+| fast test | quantitative | 112 s | 112 s | 0.39 GB | 68 s | 72 s | 0.07 GB | 70 s | 13.1 s | 1.6 |
+| fast test | binary | 197 s | 201 s | 0.39 GB | 166 s | 174 s | 0.07 GB | 166 s | 32.4 s | 1.2 |
+
+All 12 result files of saige_fast are SAIGE's byte for byte. saige_fast needs 1.2 to 1.7
+times less CPU time on one thread for the same sums in the same order, and with 8 threads the wall
+time is 6 to 11 times shorter than SAIGE's. Peak memory is a fifth of SAIGE's.
+
+**400,000 and 800,000 people**, each program in containers of its own (SAIGE and
+saige_fast on one thread in containers of 2 cores, saige_fast on 32 threads in one of 32
+cores); the sparse matrices were made by `saige_fast createSparseGRM` (the same bytes as
+SAIGE's script), the models by SAIGE (the variance ratios with the rows `sparse` on 32
+threads, `--skipModelFitting=TRUE` on the full-matrix models of section "Step 1"):
+
+| People | Model | Trait | SAIGE, 1 thread: CPU | wall | peak | saige_fast, 1 thread: CPU | wall | peak | saige_fast, 32 threads: CPU | wall | peak | Result file |
+|---:|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 400,000 | sparse fit | quantitative | 2,523 s | 2,570 s | 0.63 GB | 1,674 s | 1,702 s | 0.39 GB | 1,628 s | 61.4 s | 1.34 GB | same bytes |
+| 400,000 | sparse fit | binary | 2,514 s | 2,557 s | 0.91 GB | 1,799 s | 1,829 s | 0.39 GB | 1,949 s | 87.4 s | 1.56 GB | same bytes |
+| 400,000 | full fit | quantitative | 2,263 s | 2,301 s | 0.63 GB | 1,420 s | 1,444 s | 0.38 GB | 1,898 s | 75.3 s | 1.34 GB | same bytes |
+| 400,000 | full fit | binary | 2,306 s | 2,345 s | 0.90 GB | 1,290 s | 1,311 s | 0.38 GB | 1,593 s | 68.8 s | 1.55 GB | same bytes |
+| 400,000 | fast test | quantitative | 909 s | 924 s | 0.63 GB | 570 s | 579 s | 0.39 GB | 532 s | 21.3 s | 1.64 GB | same bytes |
+| 400,000 | fast test | binary | 1,275 s | 1,296 s | 0.90 GB | 871 s | 886 s | 0.40 GB | 868 s | 51.7 s | 1.90 GB | same bytes |
+| 800,000 | sparse fit | quantitative | 6,643 s | 6,790 s | 0.94 GB | 5,249 s | 5,347 s | 0.76 GB | 8,429 s | 337 s | 2.68 GB | same bytes |
+| 800,000 | sparse fit | binary | 5,593 s | 5,714 s | 1.44 GB | 4,366 s | 4,448 s | 0.78 GB | 4,309 s | 188 s | 3.05 GB | same bytes |
+| 800,000 | full fit | quantitative | 6,786 s | 6,937 s | 0.88 GB | 5,025 s | 5,125 s | 0.72 GB | 5,209 s | 217 s | 2.69 GB | same bytes |
+| 800,000 | full fit | binary | 5,718 s | 5,835 s | 1.29 GB | 4,383 s | 4,468 s | 0.74 GB | 5,723 s | 234 s | 2.96 GB | same bytes |
+| 800,000 | fast test | quantitative | 1,929 s | 1,975 s | 0.88 GB | 1,281 s | 1,307 s | 0.75 GB | 1,142 s | 46.5 s | 3.31 GB | same bytes |
+| 800,000 | fast test | binary | 2,292 s | 2,336 s | 1.29 GB | 1,749 s | 1,788 s | 0.76 GB | 2,221 s | 107 s | 3.78 GB | same bytes |
+
+All 24 result files of saige_fast are SAIGE's byte for byte, on one thread and on 32. SAIGE
+and saige_fast on one thread ran on AMD Zen 3 (family 25, model 1), saige_fast on 32 threads
+on AMD Zen 4 (family 25, model 17). On one thread saige_fast needs 1.4 to 1.8 times less CPU
+time than SAIGE at 400,000 people and 1.3 to 1.5 times less at 800,000, for the same solves
+in the same order. On 32 threads its wall time is 20 to 43 times shorter than SAIGE's on one
+thread: 21 seconds to 6 minutes where SAIGE needs 15 minutes to 2 hours. Its CPU time on 32 threads is
+0.9 to 1.6 times its CPU time on one thread (another processor, and threads that wait for
+each other). Peak memory on one thread is 0.4 to 0.9 of SAIGE's; on 32 threads it is 1.3 to
+3.8 GB, 1.7 to 3.8 times SAIGE's, because every thread holds its own vectors over all
+samples.
+
+### Step 1 with the sparse variance ratios, 400,000 people
+
+`saige_fast fitNULLGLMM --useSparseGRMforVarRatio=TRUE` with the sparse matrix above, on 32
+threads in a container of 32 cores (Zen 3): the whole step 1, the fit with the full matrix and
+the variance ratios with both matrices.
+
+| Trait | CPU | wall | peak |
+|---|---:|---:|---:|
+| quantitative | 9.8 h | 24.9 min | 18.9 GB |
+| binary | 5.2 h | 13.7 min | 18.9 GB |
+
+SAIGE was not run this way at this size. Its parts, on 32 threads: the fit with the full
+matrix took 92 and 52 minutes (section "Step 1", Zen 3), and the variance ratios alone with
+the rows `sparse` (`--skipModelFitting=TRUE` on those models, Zen 4) another 21 and 16 minutes
+(6.6 and 3.6 CPU hours, 12.0 and 11.5 GB). The ratios of the two programs agree to four
+digits (1.62156 against 1.62163 for the rows `sparse` of the quantitative trait) and not more,
+because SAIGE's models here come from its 32 threads, which give another model than one
+thread (section "Step 1"); at the sizes where SAIGE ran on one thread the files are the same
+bytes (VALIDATION.md, section 6).
+
 ### What this says
 
 * **Step 1** is where the time of an analysis goes, and it grows with people times markers

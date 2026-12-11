@@ -178,6 +178,7 @@ repeated run.
 | *Additional checks on simulated data* (`validation/synthetic/cohorts.tsv`; not counted in the README): | | |
 | Simulated cohort of 5,000 people, 100,000 markers, both traits: model, variance ratios, and the 100,000 tests of step 2 | 2 runs | **0** |
 | Simulated cohorts of 50,000, 400,000 and 800,000 people: the 100,000 tests of step 2 with SAIGE's model (SAIGE's models there come from its threads and are not comparable themselves) | 6 runs, 600,000 tests | **0** |
+| The same cohorts, step 2 with the sparse matrix of `createSparseGRM`: a model fitted on it, the full-matrix model with the rows `sparse`, and the fast test, both traits; saige_fast on one thread and on 8 (50,000) or 32 threads (400,000 and 800,000) against SAIGE on one ([BENCHMARKS.md](BENCHMARKS.md), section 8) | 18 result files, 36 runs of saige_fast, 1.8 million tests | **0** |
 | Called from R (`fitNULLGLMM_fast`, `SPAGMMATtest_fast` against SAIGE's functions): model, variance ratios, the state of R's random generator afterwards, the result of step 2 (one case with the sparse ratios and the fast test); step 2 with a sparse matrix and the fast test (`validation/step2_sparse_from_r.R`) | 5 + 3 cases | **0** |
 | SAIGE's own step 2 on the models of saige_fast | 9 cases | **0** |
 
