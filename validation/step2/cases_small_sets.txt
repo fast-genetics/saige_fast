@@ -7,3 +7,4 @@ gs_q_burden	sq_default	@BIG --LOCO=FALSE --minMAF=0 --minMAC=0.5 --r.corr=1 --gr
 gs_b_weights_loco	sb_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/small_w.txt --maxMAF_in_groupTest=0.5 --MACCutoff_to_CollapseUltraRare=3
 gs_q_pgen	sq_default	--pgenPrefix=$PG/g --AlleleOrder=ref-first --LOCO=FALSE --minMAF=0 --minMAC=0.5 --groupFile=$SETS/small_cpra.txt --maxMAF_in_groupTest=0.5 --markers_per_chunk_in_groupTest=7 --groups_per_chunk=3
 gs_b_sparse	svb	@BIG --LOCO=FALSE --minMAF=0 --minMAC=0.5 --groupFile=$SETS/small.txt --maxMAF_in_groupTest=0.5 --is_output_moreDetails=TRUE @SPGRM
+gs_b_beta_x87	sb_default	@BIG --LOCO=FALSE --minMAF=0 --minMAC=0.5 --groupFile=$SETS/small.txt --maxMAF_in_groupTest=0.5 --weights.beta=3,16 --r.corr=0

@@ -550,10 +550,21 @@ was found on the way:
   6,046 densities (counts of up to 60 in samples of 240 to 100,000 people on twelve pairs of
   shapes, the default 1 and 25 among them, and random shapes and frequencies) all but two
   are the same; those two, found on a larger key of 69,041 (shapes 1.5 and 7.25, and two
-  random shapes), differ in the last bit and are listed in fast_core with both values. No
-  set-test result of saige_fast's cases differs. The functions themselves differ more often
-  in the last bit of the 64-bit result (about 2 to 3% of the arguments of `logl` and
-  `log1pl`), almost never after rounding to `double`. Intel processors were not compared.
+  random shapes), differ in the last bit and are listed in fast_core with both values. The
+  functions themselves differ more often in the last bit of the 64-bit result (about 2 to 3%
+  of the arguments of `logl` and `log1pl`), almost never after rounding to `double`. Where a
+  weight differs, so do the last digits of a set test: the weight enters the sums of the
+  genotypes (`genoSumMat`), and for a binary trait through them SKAT-O's adjustment of the
+  covariance (the burden p-value, its ratio `r`). Found so far: one weight of 5,140 in the
+  simulated rare-variant cohort of 400,000 people (frequency 0.00187875, shapes 1 and 25:
+  `fyl2xp1` gives the neighbour of the correctly rounded value; with the processor's result
+  in its place the port's density is SAIGE's), which changes 44 values of binary SKAT-O at
+  400,000 and 800,000 people; and, on the bundled fileset, the case `gs_b_beta_x87`
+  (`--weights.beta=3,16`, frequency 15/480), in `cargo test`. Both are listed with SAIGE's
+  text and saige_fast's in `validation/step2/known_differences_*.tsv`, and the test requires
+  exactly those differences. SAIGE gave the same bytes on an AMD and on an Intel processor
+  (family 6, model 143) for the bundled case, and on Intel for one of the cohort runs: the
+  Intel processors' instructions gave the same results there as AMD's.
 * **`--weights.beta` is used in C++ only.** In R the SKAT-O weights of a group file without
   weights are `dbeta(MAF, 1, 25)` whatever `--weights.beta` says, so with other shapes the
   sums (C++) and the SKAT-O statistic (R) are weighted differently.

@@ -1,0 +1,19 @@
+# The values of SAIGE's files of the bundled set cases (tests/key/step12/s2g) that saige_fast writes
+# otherwise, with both texts. tests/step12.rs (the_set_tests_give_the_files_of_saige) compares every
+# line of every file; a line that differs is compared field by field, and the fields that differ
+# must be exactly the ones listed here, with these texts. Nothing else of those files differs.
+#
+# gs_b_beta_x87: one beta weight. With --weights.beta=3,16 the marker of frequency 15/480 = 0.03125
+# has Boost's density 1.4848657487920496 (bits 3ff7c202966032cf) in SAIGE and 1.4848657487920494
+# (3ff7c202966032ce) in saige_fast. Boost computes it in long double through glibc's long double
+# functions, which rest on the x87 instructions f2xm1, fyl2x and fyl2xp1; saige_fast computes those
+# three correctly rounded (fast_core's fast_libm::v231::x87), the processors do not always
+# (docs/SAIGE_NOTES.md, section 12). The weight enters the sums of the genotypes, hence the binary
+# trait's adjustment of SKAT-O, in the last digits of the row and of the Cauchy row. SAIGE gave these
+# same bytes on an AMD processor (family 25, model 1) and on an Intel processor (family 6, model 143).
+# file	line	column	SAIGE	saige_fast
+gs_b_beta_x87.txt	23	Pvalue	0.852943178282892	0.852943178282891
+gs_b_beta_x87.txt	23	Pvalue_SKAT	0.68744778651787	0.687447786517869
+gs_b_beta_x87.txt	23	BETA_Burden	0.00426685074327219	0.0042668507432722
+gs_b_beta_x87.txt	23	SE_Burden	0.0291877419849251	0.029187741984925
+gs_b_beta_x87.txt	25	Pvalue	0.822102767909879	0.822102767909878

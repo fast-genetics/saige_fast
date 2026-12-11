@@ -424,6 +424,7 @@ Steps 1 and 2:
 | `src/step2/bgzf.rs` | a bgzip-compressed file block by block, with the virtual offsets the index is compared with |
 | `src/step2/region.rs` | the set tests (`SAIGE.Region()` with `mainRegionInCPP()`), on fast_core's `fast_boost::v190` (Boost's beta density in `long double` and Cauchy distribution), `fast_rlib::nmath::r452` (`dbeta`, `qchisq(log.p = TRUE)`), `fast_base::fwrite` and `fast_rstats::text::as_numeric` |
 | `validation/step2/cases_sets.txt`, `cases_small_sets.txt`, `make_set_inputs.sh`, `validation/synthetic/make_groups.py` | the set-test cases (SAIGE's example files; the bundled key, `tests/key/step12/s2g`) and their group files |
+| `validation/step2/known_differences_small_sets.tsv`, `known_differences_rare_cohorts.tsv` | the values of SAIGE's set-test files that saige_fast writes otherwise, with both texts (a beta weight whose x87 instructions the processor does not round correctly; `docs/SAIGE_NOTES.md`, section 12); the test of the bundled key requires exactly the first list |
 | `src/step2/sav.rs` | SAV: the zstd frames, the S1R index, the records of format versions 1 and 2 (sparse vectors, the positional Burrows-Wheeler transform undone) |
 | `tests/step12.rs`, `tests/key/step12/` | the bundled answer key of both steps (SAIGE 1.5.3 on 240 simulated people); `fmt/` the same fileset in the other formats, `s2f/` SAIGE's results on them |
 | `validation/step2/cases_formats.txt`, `cases_small_formats.txt` | the step 2 cases on the other formats (SAIGE's example files; the bundled key) |
