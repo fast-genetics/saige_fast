@@ -21,7 +21,7 @@ null model and the single-variant tests (SAIGE 1.5.3).
 | `createSparseGRM.R`, with its options, and `SAIGE::createSparseGRM()` | `createSparseGRM`, `createSparseGRM_fast()` in R |
 | The matrix in the formats of GCTA fastGWA and GRAB, and read into R for GMMAT, STAAR and GENESIS | `--export`, `exportSparseGRM`, `read_sparse_grm()` |
 | `step1_fitNULLGLMM.R` and `SAIGE::fitNULLGLMM()` for binary and quantitative traits, with the full relationship matrix or a sparse one | `fitNULLGLMM`, `fitNULLGLMM_fast()` in R |
-| `step2_SPAtests.R` and `SAIGE::SPAGMMATtest()`: the single-variant tests, with the saddlepoint approximation and the exact test of the rarest variants, on the genotype files SAIGE reads: PLINK 1 (`--bedFile`), PLINK 2 (`--pgenPrefix`), BGEN (`--bgenFile`), VCF (`--vcfFile`) and SAV (`--savFile`) | `SPAtests`, `SPAGMMATtest_fast()` in R |
+| `step2_SPAtests.R` and `SAIGE::SPAGMMATtest()`: the single-variant tests, with the saddlepoint approximation and the exact test of the rarest variants, on the genotype files SAIGE reads: PLINK 1 (`--bedFile`), PLINK 2 (`--pgenPrefix`), BGEN (`--bgenFile`), VCF (`--vcfFile`) and SAV (`--savFile`); with the full relationship matrix (through the variance ratios) or with a sparse one (`--sparseGRMFile`), and the fast test (`--is_fastTest`) | `SPAtests`, `SPAGMMATtest_fast()` in R |
 
 | Not here | Why |
 |---|---|
@@ -167,6 +167,33 @@ SAIGE: the first allele of the marker table is the one tested (`Allele2` of the 
 
 Per CPU second step 2 costs what SAIGE's costs: both spend it on the same sums over the
 carriers of each marker. What is gained is threads, memory and the start-up of R.
+
+With a sparse relationship matrix, as in SAIGE (any genotype format):
+
+```bash
+saige_fast SPAtests --bedFile=chr1.bed --bimFile=chr1.bim --famFile=chr1.fam --LOCO=FALSE \
+    --sparseGRMFile=out_relatednessCutoff_0.125_2000_randomMarkersUsed.sparseGRM.mtx \
+    --sparseGRMSampleIDFile=out_relatednessCutoff_0.125_2000_randomMarkersUsed.sparseGRM.mtx.sampleIDs.txt \
+    --GMMATmodelFile=out.rda --varianceRatioFile=out.varianceRatio.txt --SAIGEOutputFile=chr1.txt [--is_fastTest=TRUE]
+```
+
+* The model is either one fitted on the sparse matrix (`--useSparseGRMtoFitNULL=TRUE`), then
+  without `--varianceRatioFile` (its ratio file has no rows `sparse`, and SAIGE stops on it),
+  or one fitted on the full matrix whose ratio file has the rows `sparse` (step 1 with
+  `--useSparseGRMforVarRatio=TRUE`), from SAIGE or from saige_fast.
+* Each marker's variance comes from a solve with the sparse covariance matrix by conjugate
+  gradients, stopped where SAIGE stops it (a squared residual of at most 0.02, or 100
+  steps); the p-values rest on that accuracy, in both programs.
+* `--is_fastTest=TRUE` tests every marker without the matrix first, and again with it only
+  when the p-value is below 0.05 (`--pval_cutoff_for_fastTest`, an argument of SAIGE's
+  function that its script does not take; the script's value is 0.05). SAIGE switches the
+  fast test off without a message in some cases (no variance ratio file, a cut-off of 0);
+  so does saige_fast.
+* A variance ratio file of one column stops, with or without the matrix, as in SAIGE 1.5.3.
+  Up to 0.4.0 saige_fast read such a file when no matrix was given.
+* The result file is SAIGE's byte for byte, with any number of threads. Here the solves take
+  most of the time, and saige_fast needs less CPU time than SAIGE for them
+  (`docs/BENCHMARKS.md`).
 
 The genotype file is given as SAIGE takes it; the rest of the command stays the same:
 
