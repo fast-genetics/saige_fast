@@ -297,6 +297,7 @@ fn check_group_file(path: &str) -> Result<(Vec<String>, usize, usize), String> {
 }
 
 /// A region of `RegionList`.
+#[derive(Clone)]
 struct Region {
     name: String,
     /// `None`: no marker of the region is in the genotype file (`SNP = NULL`)
@@ -1058,7 +1059,7 @@ fn skat_pvalue(score: &[f64], phi: &[f64]) -> ([Option<f64>; 3], Option<f64>, Op
 
 /// The SKAT-O part of `SAIGE.Region()` for one region: its rows, and the combined p-value
 /// the fast test looks at (1 without a Cauchy row).
-fn skato(t: &Tester, reg: &Region, out: &RegionOut, weight: &[f64]) -> Result<(SkRegion, f64), String> {
+fn skato(t: &Tester, reg: &Region, out: &RegionOut, weight: &[f64], threads: usize) -> Result<(SkRegion, f64), String> {
     let (m, q_maf, q_anno) = (t.ctx.m, t.max_maf.len(), reg.annos.len());
     let n = m.n;
     let logp: Vec<Option<f64>> = out.pval.iter().map(|p| str_to_log(p)).collect();
@@ -1105,7 +1106,7 @@ fn skato(t: &Tester, reg: &Region, out: &RegionOut, weight: &[f64]) -> Result<(S
     // the tests of the cells, each on its own, shared among the threads
     let jobs: Vec<usize> = (0..plan.len()).filter(|&c| plan[c].2.is_some()).collect();
     let mut done: Vec<Option<Result<Res, String>>> = (0..plan.len()).map(|_| None).collect();
-    let threads = t.ctx.o.threads.clamp(1, jobs.len().max(1));
+    let threads = threads.clamp(1, jobs.len().max(1));
     let run = |c: usize| { let (j, mm, pos) = &plan[c]; (c, cell(j * q_maf + mm, pos.as_ref().unwrap())) };
     if threads > 1 {
         let next = std::sync::atomic::AtomicUsize::new(0);
@@ -1193,10 +1194,54 @@ fn append(path: &str, text: &str, truncate: bool) -> Result<(), String> {
     f.write_all(text.as_bytes()).map_err(|e| e.to_string())
 }
 
+/// A region whose SKAT-O part waits to be run beside others (see `run()`).
+struct Deferred { reg: Region, out: RegionOut, weight: Vec<f64>, i: usize, cth: usize }
+
+/// The SKAT-O part of the regions of a window, the regions shared among the threads; `None`
+/// for a region without a marker to test (SAIGE does not call it then).
+fn skato_window(t: &Tester, w: &[Deferred]) -> Vec<Option<Result<(SkRegion, f64), String>>> {
+    let need: Vec<usize> = (0..w.len()).filter(|&k| rsum(&w[k].out.num_ur, false) + rsum(&w[k].out.num_rare, false) > 0.0).collect();
+    let mut res: Vec<Option<Result<(SkRegion, f64), String>>> = (0..w.len()).map(|_| None).collect();
+    let threads = t.ctx.o.threads.clamp(1, need.len().max(1));
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let got: Vec<Vec<(usize, Result<(SkRegion, f64), String>)>> = std::thread::scope(|sc| {
+        let hs: Vec<_> = (0..threads).map(|_| sc.spawn(|| {
+            let mut v = Vec::new();
+            loop {
+                let q = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                if q >= need.len() { break; }
+                let d = &w[need[q]];
+                v.push((need[q], skato(t, &d.reg, &d.out, &d.weight, 1)));
+            }
+            v
+        })).collect();
+        hs.into_iter().map(|h| h.join().expect("a thread of the SKAT-O tests")).collect()
+    });
+    for v in got { for (k, r) in v { res[k] = Some(r); } }
+    res
+}
+
+/// The rows of `.markerList.txt` of a region.
+fn marker_rows(reg: &Region, out: &RegionOut, max_maf: &[f64]) -> Result<Vec<[String; 5]>, String> {
+    let snp = reg.snp.as_ref().expect("markers");
+    let mut rows = Vec::new();
+    for j in 0..reg.annos.len() {
+        for mm in 0..max_maf.len() {
+            let jm = j * max_maf.len() + mm;
+            if !out.anno_maf.iter().any(|r| r[jm] > 0) { continue; }
+            let names = |kind: u8| -> String { (0..out.q0).filter(|&k| out.indicator[k] == kind && out.anno_maf[k][jm] > 0).map(|k| snp[k].as_str()).collect::<Vec<&str>>().join(",") };
+            rows.push([reg.name.clone(), reg.annos[j].clone(), as_char(max_maf[mm]), names(1), names(2)]);
+        }
+    }
+    if rows.is_empty() { return Err("attempt to set 'colnames' on an object with less than two dimensions".to_string()); }
+    Ok(rows)
+}
+
 // ---------------------------------------------------------------- SAIGE.Region()
 
 /// The set tests: `SAIGE.Region()`.
-#[allow(clippy::too_many_lines)]
+// unused_assignments: the macro `flush` sets what the end of a chunk writes, also where an error follows
+#[allow(clippy::too_many_lines, unused_assignments)]
 pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Option<&super::sigma::Sigma>, fast: bool, t0: std::time::Instant) -> Result<(), String> {
     let g = o.group.as_ref().expect("the options of the set tests");
     let (mut geno, info) = open_geno(o, m)?;
@@ -1251,90 +1296,37 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Opti
     let mut list: Option<Vec<Region>> = None;
     let mut line_at = 0usize;
     let (mut n_done, mut n_markers) = (0usize, 0usize);
-    'regions: while i <= n_regions {
-        if mth == in_chunk {
-            let to_read = if i + g.groups_per_chunk > n_regions { n_regions - i + 1 } else { g.groups_per_chunk };
-            let hi = lines.len().min(line_at + to_read * per);
-            list = region_list(&lines[line_at.min(hi)..hi], per, &g.annos, info.as_ref(), &o.chrom)?;
-            line_at = hi;
-            mth = 0;
-            in_chunk = to_read;
-        }
-        mth += 1;
-        let Some(regions) = &list else {
-            mth = in_chunk;
-            i += in_chunk;
-            continue;
-        };
-        let reg = regions.get(mth - 1).ok_or("subscript out of bounds")?;
-        i += 1;
-        if let (Some(snp), false) = (&reg.snp, reg.annos.is_empty()) {
-            // set_iterator_inVcf(): the markers of the region, and one that is not there when the region has one marker
-            let vcf_ids = || -> Vec<String> {
-                let mut ids = snp.clone();
-                if snp.len() == 1 {
-                    let f: Vec<&str> = snp[0].split(':').collect();
-                    let p = f.get(1).map(|s| as_numeric(s)).unwrap_or(f64::NAN) + 2.0;
-                    ids.push(format!("{}:{}:N:N", f[0], if p.is_nan() { "NA".to_string() } else { as_char(p) }));
+    // SKAT-O without the fast test, on several threads: the regions are read and their markers
+    // tested one after the other, and the SKAT-O part of a few regions (`skato()`) runs side by
+    // side; what follows it (the files, the counts, the errors) is then done region by region in
+    // SAIGE's order, before anything else that could stop or write
+    let defer = !burden && !fast && o.threads > 1;
+    let mut window: Vec<Deferred> = Vec::new();
+    let emit = |out: &RegionOut, temp: &mut Option<String>, main_out: &mut std::io::BufWriter<std::fs::File>, single_out: &mut Option<std::io::BufWriter<std::fs::File>>| -> Result<(), String> {
+        if burden && out.iswrite { write(main_out, &out.burden)?; }
+        if let Some(s) = single_out { if out.iswrite { write(s, &out.single)?; } else { *temp = Some(out.single.clone()); } }
+        Ok(())
+    };
+    macro_rules! flush { () => {
+        if !window.is_empty() {
+            let w = std::mem::take(&mut window);
+            let res = skato_window(&t, &w);
+            for (d, r) in w.into_iter().zip(res) {
+                emit(&d.out, &mut temp, &mut main_out, &mut single_out)?;
+                if single && rsum(&d.weight, false).is_nan() { return Err(NA_CONDITION.to_string()); }
+                n_done += 1;
+                n_markers += d.out.indicator.iter().filter(|&&x| x > 0).count();
+                if let Some(r) = r {
+                    pending.push(r?.0);
+                    if g.marker_list { pending_list.extend(marker_rows(&d.reg, &d.out, &t.max_maf)?); }
+                    index_chunk = d.i;
+                    start = d.cth == 1;
+                    end = d.i == n_regions;
                 }
-                ids
-            };
-            if let Geno::Vcf(v) = &mut geno { if v.region_list(&vcf_ids())? { continue 'regions; } }
-            let weight: Vec<f64> = if g.no_weight { vec![1.0; snp.len()] } else { reg.weight.iter().map(|s| as_numeric(s)).collect() };
-            if beta.is_none() { beta = Some(pv::BetaPdf::new(g.weights_beta[0], g.weights_beta[1])?); }
-            let beta_pdf = beta.as_ref().unwrap();
-            t.flag_cur = if !fast { sigma.is_some() } else { false };
-            let mut out = t.main_region(&mut geno, reg, &weight, beta_pdf)?;
-            let emit = |out: &RegionOut, temp: &mut Option<String>, main_out: &mut std::io::BufWriter<std::fs::File>, single_out: &mut Option<std::io::BufWriter<std::fs::File>>| -> Result<(), String> {
-                if burden && out.iswrite { write(main_out, &out.burden)?; }
-                if let Some(s) = single_out { if out.iswrite { write(s, &out.single)?; } else { *temp = Some(out.single.clone()); } }
-                Ok(())
-            };
-            emit(&out, &mut temp, &mut main_out, &mut single_out)?;
-            if burden && fast && !out.iswrite {
-                t.flag_cur = true;
-                if let Geno::Vcf(v) = &mut geno { v.region_list(&vcf_ids())?; }
-                out = t.main_region(&mut geno, reg, &weight, beta_pdf)?;
-                emit(&out, &mut temp, &mut main_out, &mut single_out)?;
-            }
-            if single && rsum(&weight, false).is_nan() { return Err(NA_CONDITION.to_string()); }
-            n_done += 1;
-            n_markers += out.indicator.iter().filter(|&&x| x > 0).count();
-            if rsum(&out.num_ur, false) + rsum(&out.num_rare, false) > 0.0 {
-                if !burden {
-                    let (mut rows, cct) = skato(&t, reg, &out, &weight)?;
-                    if fast {
-                        if cct.is_nan() { return Err(NA_CONDITION.to_string()); }
-                        if cct < o.pval_cutoff {
-                            t.flag_cur = true;
-                            if let Geno::Vcf(v) = &mut geno { v.region_list(&vcf_ids())?; }
-                            out = t.main_region(&mut geno, reg, &weight, beta_pdf)?;
-                            emit(&out, &mut temp, &mut main_out, &mut single_out)?;
-                            rows = skato(&t, reg, &out, &weight)?.0;
-                        } else if let (Some(s), Some(tmp)) = (&mut single_out, &temp) {
-                            write(s, tmp)?;
-                        }
-                    }
-                    pending.push(rows);
-                }
-                if g.marker_list {
-                    let before = pending_list.len();
-                    for j in 0..reg.annos.len() {
-                        for mm in 0..t.max_maf.len() {
-                            let jm = j * t.max_maf.len() + mm;
-                            if !out.anno_maf.iter().any(|r| r[jm] > 0) { continue; }
-                            let names = |kind: u8| -> String { (0..out.q0).filter(|&k| out.indicator[k] == kind && out.anno_maf[k][jm] > 0).map(|k| snp[k].as_str()).collect::<Vec<&str>>().join(",") };
-                            pending_list.push([reg.name.clone(), reg.annos[j].clone(), as_char(t.max_maf[mm]), names(1), names(2)]);
-                        }
-                    }
-                    if pending_list.len() == before { return Err("attempt to set 'colnames' on an object with less than two dimensions".to_string()); }
-                }
-                index_chunk = i;
-                start = cth == 1;
-                end = i == n_regions;
             }
         }
-        if mth == in_chunk {
+    } }
+    macro_rules! chunk_end { () => {
             if !burden && !pending.is_empty() {
                 main_out.flush().map_err(|e| e.to_string())?;
                 append(&o.out, &sk_text(&pending, m.binary, start), start)?;
@@ -1354,8 +1346,87 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Opti
             pending.clear();
             pending_list.clear();
             cth += 1;
+    } }
+    'regions: while i <= n_regions {
+        if mth == in_chunk {
+            let to_read = if i + g.groups_per_chunk > n_regions { n_regions - i + 1 } else { g.groups_per_chunk };
+            let hi = lines.len().min(line_at + to_read * per);
+            list = match region_list(&lines[line_at.min(hi)..hi], per, &g.annos, info.as_ref(), &o.chrom) { Ok(l) => l, Err(e) => { flush!(); return Err(e); } };
+            line_at = hi;
+            mth = 0;
+            in_chunk = to_read;
         }
+        mth += 1;
+        let Some(regions) = &list else {
+            mth = in_chunk;
+            i += in_chunk;
+            continue;
+        };
+        let Some(reg) = regions.get(mth - 1) else { flush!(); return Err("subscript out of bounds".to_string()) };
+        i += 1;
+        if let (Some(snp), false) = (&reg.snp, reg.annos.is_empty()) {
+            // set_iterator_inVcf(): the markers of the region, and one that is not there when the region has one marker
+            let vcf_ids = || -> Vec<String> {
+                let mut ids = snp.clone();
+                if snp.len() == 1 {
+                    let f: Vec<&str> = snp[0].split(':').collect();
+                    let p = f.get(1).map(|s| as_numeric(s)).unwrap_or(f64::NAN) + 2.0;
+                    ids.push(format!("{}:{}:N:N", f[0], if p.is_nan() { "NA".to_string() } else { as_char(p) }));
+                }
+                ids
+            };
+            if let Geno::Vcf(v) = &mut geno {
+                match v.region_list(&vcf_ids()) { Ok(true) => continue 'regions, Ok(false) => {} Err(e) => { flush!(); return Err(e); } }
+            }
+            let weight: Vec<f64> = if g.no_weight { vec![1.0; snp.len()] } else { reg.weight.iter().map(|s| as_numeric(s)).collect() };
+            if beta.is_none() {
+                match pv::BetaPdf::new(g.weights_beta[0], g.weights_beta[1]) { Ok(b) => beta = Some(b), Err(e) => { flush!(); return Err(e); } }
+            }
+            let beta_pdf = beta.as_ref().unwrap();
+            t.flag_cur = if !fast { sigma.is_some() } else { false };
+            let mut out = match t.main_region(&mut geno, reg, &weight, beta_pdf) { Ok(x) => x, Err(e) => { flush!(); return Err(e); } };
+            if defer {
+                window.push(Deferred { reg: reg.clone(), out, weight, i, cth });
+                if window.len() >= 2 * o.threads { flush!(); }
+                if mth == in_chunk { flush!(); chunk_end!(); }
+                continue 'regions;
+            }
+            emit(&out, &mut temp, &mut main_out, &mut single_out)?;
+            if burden && fast && !out.iswrite {
+                t.flag_cur = true;
+                if let Geno::Vcf(v) = &mut geno { v.region_list(&vcf_ids())?; }
+                out = t.main_region(&mut geno, reg, &weight, beta_pdf)?;
+                emit(&out, &mut temp, &mut main_out, &mut single_out)?;
+            }
+            if single && rsum(&weight, false).is_nan() { return Err(NA_CONDITION.to_string()); }
+            n_done += 1;
+            n_markers += out.indicator.iter().filter(|&&x| x > 0).count();
+            if rsum(&out.num_ur, false) + rsum(&out.num_rare, false) > 0.0 {
+                if !burden {
+                    let (mut rows, cct) = skato(&t, reg, &out, &weight, o.threads)?;
+                    if fast {
+                        if cct.is_nan() { return Err(NA_CONDITION.to_string()); }
+                        if cct < o.pval_cutoff {
+                            t.flag_cur = true;
+                            if let Geno::Vcf(v) = &mut geno { v.region_list(&vcf_ids())?; }
+                            out = t.main_region(&mut geno, reg, &weight, beta_pdf)?;
+                            emit(&out, &mut temp, &mut main_out, &mut single_out)?;
+                            rows = skato(&t, reg, &out, &weight, o.threads)?.0;
+                        } else if let (Some(s), Some(tmp)) = (&mut single_out, &temp) {
+                            write(s, tmp)?;
+                        }
+                    }
+                    pending.push(rows);
+                }
+                if g.marker_list { pending_list.extend(marker_rows(reg, &out, &t.max_maf)?); }
+                index_chunk = i;
+                start = cth == 1;
+                end = i == n_regions;
+            }
+        }
+        if mth == in_chunk { flush!(); chunk_end!(); }
     }
+    flush!();
     main_out.flush().map_err(|e| e.to_string())?;
     if let Some(s) = &mut single_out { s.flush().map_err(|e| e.to_string())?; }
     eprintln!("saige_fast {}: {} samples, {} regions of {} tested, {} markers in them pass the filters, {} thread{}, {:.1} s", env!("CARGO_PKG_VERSION"), m.n, n_done, n_regions, n_markers, o.threads, if o.threads == 1 { "" } else { "s" }, t0.elapsed().as_secs_f64());
