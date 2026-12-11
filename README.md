@@ -20,12 +20,12 @@ one program with no dependencies:
 |---|---|---|
 | `createSparseGRM.R`: the related pairs of a cohort as a sparse relationship matrix | `saige_fast createSparseGRM` | the same file; 4 to 51× less CPU time, 13× less wall time on 16 threads; also written for other programs |
 | `step1_fitNULLGLMM.R`: the null mixed model and the variance ratios, with the full or a sparse relationship matrix, binary and quantitative traits | `saige_fast fitNULLGLMM` | the same two files; about 5× less CPU time with the full matrix, 6× with a sparse one |
-| `step2_SPAtests.R`: the single-variant tests, for a PLINK fileset | `saige_fast SPAtests` | the same file; 1.2 to 2.3× less CPU time on one thread, and on many threads: 2 minutes at 800,000 people where SAIGE needs 25 |
+| `step2_SPAtests.R`: the single-variant tests, for a PLINK 1 or PLINK 2 fileset, a BGEN, VCF or SAV file | `saige_fast SPAtests` | the same file; 1.2 to 2.3× less CPU time on one thread, and on many threads: 2 minutes at 800,000 people where SAIGE needs 25 |
 
 The methods are unchanged and every operation is done in SAIGE's order, so the files are the
 same, and each program reads the other's files: a matrix or a model of saige_fast can go
 into SAIGE, and the other way round. Not here: survival traits, the set-based tests of
-SAIGE-GENE+, VCF, BGEN and PGEN input ([limitations](#limitations); the full list in
+SAIGE-GENE+, conditioning, Firth estimates ([limitations](#limitations); the full list in
 [AGENTS.md](AGENTS.md#what-of-the-original-is-here-and-what-is-not)). For a few thousand
 people SAIGE itself is fine, if it is held to one thread
 ([when SAIGE is fine](docs/BENCHMARKS.md#3-when-saige-itself-is-fine)).
@@ -77,6 +77,28 @@ about five times. Step 2 costs about what SAIGE's costs per CPU second, because 
 same sums over the carriers of each marker; the gain there is the threads, with the same
 result on any number of them.
 
+**The genotype files of step 2.** `SPAtests` reads what SAIGE's step 2 reads, under SAIGE's
+options:
+
+| Format | Options | Notes |
+|---|---|---|
+| PLINK 1 | `--bedFile`, `--bimFile`, `--famFile` | |
+| PLINK 2 | `--pgenPrefix` | with `--AlleleOrder=ref-first`, as SAIGE needs it |
+| BGEN | `--bgenFile`, `--bgenFileIndex`, `--sampleFile` | layout 2 with zlib or zstd, the `.bgi` index of bgenix |
+| VCF | `--vcfFile`, `--vcfFileIndex`, `--vcfField=GT\|DS` | compressed with bgzip, with a `.csi` index; `--chrom` is required |
+| SAV | `--savFile`, `--savFileIndex`, `--vcfField=GT\|DS` | with its `.s1r` index; `--chrom` is required |
+
+The readers are saige_fast's own code: no bgen library, no pgenlib, no savvy and no htslib
+is linked. Each follows the published format and what SAIGE 1.5.3 does with it, so that the
+result file is SAIGE's byte for byte, with any number of threads; that includes where SAIGE
+stops and the behaviour that surprises ([docs/SAIGE_NOTES.md](docs/SAIGE_NOTES.md), section
+10). Compared with SAIGE 1.5.3 on its example files and on PLINK 2 filesets made from them:
+47 result files with the same bytes, and 10 cases where SAIGE stops and saige_fast stops
+too; 11 more cases are in the bundled key ([docs/VALIDATION.md](docs/VALIDATION.md),
+section 7). The threads also share the reading: BGEN markers are decompressed and decoded
+on them, and the sample columns of a VCF are parsed on them. Not
+read: BCF, and VCF files that are not compressed with bgzip.
+
 ## Install
 
 ```bash
@@ -99,7 +121,8 @@ cargo build --release && target/release/saige_fast selftest
 | macOS on Apple silicon | expected identical; not run by us |
 | Windows, x86-64 | expected identical; not run by us |
 
-`selftest` checks the build on your machine against two stored results of SAIGE. Containers:
+`selftest` checks the build on your machine against three stored results of SAIGE (two of
+the matrix, one of step 2 on a PLINK 2 fileset). Containers:
 `docker run ghcr.io/fast-genetics/saige_fast:latest` (or
 `apptainer pull docker://ghcr.io/fast-genetics/saige_fast:latest`), or the Apptainer image
 of the release, `saige_fast-X.Y.Z-x86_64.sif`.
@@ -128,7 +151,10 @@ saige_fast SPAtests --bedFile=chr1.bed --bimFile=chr1.bim --famFile=chr1.fam --c
 ```
 
 `out.rda` and `out.varianceRatio.txt` are the files SAIGE's step 2 takes, and `chr1.txt` is
-SAIGE's result file. In R: `fitNULLGLMM_fast()` and `SPAGMMATtest_fast()`. The result is
+SAIGE's result file. For another genotype file give SAIGE's options in place of the fileset:
+`--pgenPrefix=chr1 --AlleleOrder=ref-first`, or `--bgenFile=chr1.bgen --bgenFileIndex=chr1.bgen.bgi
+--AlleleOrder=ref-first`, or `--vcfFile=chr1.vcf.gz --vcfFileIndex=chr1.vcf.gz.csi --vcfField=DS`,
+or `--savFile=chr1.sav --savFileIndex=chr1.sav.s1r --vcfField=DS`. In R: `fitNULLGLMM_fast()` and `SPAGMMATtest_fast()`. The result is
 SAIGE's on one thread whatever `--nThreads` is; SAIGE's own null model changes from about the
 seventh digit with its threads.
 
@@ -148,6 +174,7 @@ results exactly, errors included, for reproducing an existing analysis.
 | SAIGE's next step (`step1_fitNULLGLMM.R`) on the matrix of saige_fast and on SAIGE's: null model and variance ratios | 2 traits | **0** |
 | **Step 1**, the model file and the variance ratios: SAIGE's example data over its options (29 with the full matrix, 12 with a sparse one), the bundled key (10) | 51 runs | **0** |
 | **Step 2**, the result file: SAIGE's example data over its options (31 runs, 405,161 tests), the bundled key (11) | 42 runs | **0** |
+| **Step 2 on BGEN, PLINK 2, VCF and SAV files**: SAIGE's example files and PLINK 2 filesets made from them (47 result files, and 10 cases where SAIGE stops and saige_fast stops too, with the same exit status and the same state of the result file), the bundled key (11) | 68 cases | **0** |
 | Steps 1 and 2 called from R against SAIGE's functions: model, variance ratios, results, the state of the random generator | 4 cases | **0** |
 | SAIGE's own step 2 on the models of saige_fast | 9 cases | **0** |
 
@@ -190,8 +217,8 @@ to run; a second call of `createSparseGRM()` in one R session crashes R.
 | `createSparseGRM` | SAIGE's `createSparseGRM.R`: `--plinkFile` (or `--bedFile`, `--bimFile`, `--famFile`), `--outputPrefix`, `--nThreads`, `--numRandomMarkerforSparseKin` (2000), `--relatednessCutoff` (0.125), `--minMAFforGRM` (0.01), `--maxMissingRateforGRM` (0.15), `--isDiagofKinSetAsOne` (FALSE), `--memoryChunk` (accepted, not used). Of its own: `--exact`, `--seed`, `--export=gcta,grab` |
 | `exportSparseGRM` | a matrix of SAIGE or saige_fast for another program: `--sparseGRMFile`, `--sparseGRMSampleIDFile`, `--format=gcta` (`.grm.sp`, `.grm.id`) or `grab` (`.SparseGRM.txt`), `--famFile` (family IDs for GCTA), `--outputPrefix` |
 | `fitNULLGLMM` | SAIGE's `step1_fitNULLGLMM.R` with the full relationship matrix or a sparse one (`--useSparseGRMtoFitNULL=TRUE --sparseGRMFile --sparseGRMSampleIDFile`): `--plinkFile`, `--phenoFile`, `--phenoCol`, `--traitType=binary\|quantitative`, `--covarColList`, `--qCovarColList`, `--sampleIDColinphenoFile`, `--invNormalize`, `--isCovariateOffset`, `--isCovariateTransform`, `--LOCO`, `--isCateVarianceRatio`, `--outputPrefix`, `--nThreads` and the tuning options of the fit, with SAIGE's defaults |
-| `SPAtests` | SAIGE's `step2_SPAtests.R` for a PLINK fileset: `--bedFile`, `--bimFile`, `--famFile`, `--AlleleOrder`, `--chrom`, `--LOCO`, `--GMMATmodelFile`, `--varianceRatioFile`, `--SAIGEOutputFile`, `--minMAF`, `--minMAC`, `--maxMissing`, `--SPAcutoff`, `--max_MAC_for_ER`, `--is_noadjCov`, `--is_output_moreDetails`, `--idstoIncludeFile`, `--nThreads` |
-| `selftest` | two bundled cases against stored results of SAIGE |
+| `SPAtests` | SAIGE's `step2_SPAtests.R`. The genotype file: `--bedFile`, `--bimFile`, `--famFile` (PLINK 1), `--pgenPrefix` (PLINK 2), `--bgenFile`, `--bgenFileIndex`, `--sampleFile` (BGEN), `--vcfFile`, `--vcfFileIndex`, `--vcfField` (VCF), `--savFile`, `--savFileIndex`, `--vcfField` (SAV). Then `--AlleleOrder`, `--chrom`, `--LOCO`, `--GMMATmodelFile`, `--varianceRatioFile`, `--SAIGEOutputFile`, `--minMAF`, `--minMAC`, `--maxMissing`, `--SPAcutoff`, `--max_MAC_for_ER`, `--is_noadjCov`, `--is_output_moreDetails`, `--is_imputed_data`, `--minInfo`, `--impute_method`, `--dosage_zerod_cutoff`, `--dosage_zerod_MAC_cutoff`, `--markers_per_chunk`, `--idstoIncludeFile`, `--rangestoIncludeFile`, `--nThreads` |
+| `selftest` | three bundled cases against stored results of SAIGE |
 
 In R (`r/saige_fast.R`): `createSparseGRM_fast()`, `read_sparse_grm()`, `export_sparse_grm()`,
 `fitNULLGLMM_fast()`, `SPAGMMATtest_fast()`. An option that is not ported stops with a
@@ -235,6 +262,16 @@ same data were run through SAIGE up to 30 times. How to repeat all of it:
 reproduced: missing genotypes are filled with the most likely genotype; a marker exactly at
 the frequency limit counts for the values but is never drawn; the file of sample IDs is
 written even when the run stops.
+
+The genotype formats of step 2 were also reviewed by a second model on a held-out set of its
+own, 128 calls on simulated data, fixed before the port was run on it: in the first run 119
+of 128 calls gave SAIGE's result bytes and exit status. Of the 9 others none was a wrong
+number on a valid file: two files that were cut short, a VCF record without an alternative
+allele, an option value outside SAIGE's range, and a run that stops in the middle of a BGEN
+file and left more lines than SAIGE (all five fixed), and four damaged or unusual BGEN
+files on which SAIGE itself crashes. After the fixes 124 of 128 are identical; the four
+left are those crashes, where saige_fast stops with a message
+([docs/VALIDATION.md](docs/VALIDATION.md#held-out-review)).
 
 </details>
 
@@ -318,15 +355,26 @@ saige_fast on SAIGE's own model gave SAIGE's result file byte for byte. Details:
   one; not survival traits, a sparse matrix for the variance ratios only
   (`--useSparseGRMforVarRatio`), the conjugate-gradient solver on a sparse matrix
   (`--usePCGwithSparseGRM`), the low-memory leave-one-chromosome-out, the sex-specific
-  options. Of step 2 only the single-variant tests
-  for a PLINK fileset; not the set-based tests of SAIGE-GENE+, VCF, BGEN, SAV and PGEN
-  input, conditioning, Firth estimates, `--is_fastTest`, a restart. What is not ported stops
-  with a message.
+  options. Of step 2 only the single-variant tests (on PLINK 1, PLINK 2, BGEN, VCF and SAV
+  files); not the set-based tests of SAIGE-GENE+, conditioning, Firth estimates,
+  `--is_fastTest`, a sparse matrix in step 2, `--vcfFilters`, BCF files and VCF files that
+  are not compressed with bgzip, a restart. What is not ported stops with a message.
+* The other genotype formats are read as SAIGE 1.5.3 reads them, with its restrictions: BGEN
+  of layout 2 with two alleles, diploid, unphased, 8 bits per probability; a `.pvar` that is
+  not compressed; a VCF index named `<file>.csi`. Parts of the formats that no file of the
+  answer key holds follow the code of SAIGE's readers and were not checked against a run of
+  SAIGE: the fixed-width dosage modes, a separate `.pgi` index and the all-zero record type
+  of PLINK 2; the sparse and PBWT-sorted vectors of SAV.
+* A VCF or SAV file that lost its end is read up to the cut without an error, as SAIGE
+  reads it. When a run stops at a marker in the middle of such a file, the result file
+  holds the chunks of markers that were finished, as SAIGE's does. On some damaged BGEN
+  files SAIGE itself crashes; saige_fast stops there with a message, and what the crash
+  leaves is not reproduced.
 * Steps 1 and 2 give SAIGE's result on one thread on a processor with AVX2 and without
   AVX-512, with the sample IDs ordered as R orders them in SAIGE's image; SAIGE itself gives
   slightly different numbers with several threads.
 * Step 2 is not much cheaper than SAIGE's per CPU second for a large cohort.
-* Input: a PLINK fileset in variant-major mode.
+* Input of the matrix and of step 1: a PLINK fileset in variant-major mode.
 * The candidates of the first stage are those of OpenBLAS's kernel for processors with AVX2;
   on a processor where OpenBLAS uses another kernel a pair exactly at the cut-off could in
   principle fall on the other side in SAIGE. None did in the runs on such processors.
@@ -341,8 +389,8 @@ saige_fast on SAIGE's own model gave SAIGE's result file byte for byte. Details:
 |---|---|
 | Original | [SAIGE](https://github.com/saigegit/SAIGE), by Wei Zhou and the SAIGE authors: 1.5.1 for the sparse matrix, 1.5.3 for steps 1 and 2 |
 | Licence of the original | GPL (>= 2) |
-| What was ported | `extdata/createSparseGRM.R`, `createSparseGRM()` of `R/SAIGE_createSparseGRM.R`, and the functions it calls in `src/SAIGE_fitGLMM_fast.cpp` (the loading of the fileset, the two stages, the diagonal); `extdata/step1_fitNULLGLMM.R` with `fitNULLGLMM()` and the C++ behind it for the full relationship matrix; `extdata/step2_SPAtests.R` with `SPAGMMATtest()` and the C++ of the single-variant tests, the saddlepoint approximation and the exact test; operation for operation ([THIRD_PARTY.md](THIRD_PARTY.md) lists the functions) |
-| Other code followed | through [fast_core](https://github.com/fast-genetics/fast_core): OpenBLAS (BSD-3-Clause), SuperLU (BSD-3-Clause), Armadillo (Apache-2.0), R (GPL-2 or later), SuiteSparse CHOLMOD's writer (LGPL-2.1 or later) (notices in [THIRD_PARTY.md](THIRD_PARTY.md)) |
+| What was ported | `extdata/createSparseGRM.R`, `createSparseGRM()` of `R/SAIGE_createSparseGRM.R`, and the functions it calls in `src/SAIGE_fitGLMM_fast.cpp` (the loading of the fileset, the two stages, the diagonal); `extdata/step1_fitNULLGLMM.R` with `fitNULLGLMM()` and the C++ behind it for the full relationship matrix; `extdata/step2_SPAtests.R` with `SPAGMMATtest()` and the C++ of the single-variant tests, the saddlepoint approximation and the exact test, and SAIGE's reading of PLINK 2, BGEN, VCF and SAV files; operation for operation ([THIRD_PARTY.md](THIRD_PARTY.md) lists the functions) |
+| Other code followed | through [fast_core](https://github.com/fast-genetics/fast_core): OpenBLAS (BSD-3-Clause), SuperLU (BSD-3-Clause), Armadillo (Apache-2.0), R (GPL-2 or later), SuiteSparse CHOLMOD's writer (LGPL-2.1 or later); for the genotype formats of step 2 the behaviour of pgenlib (plink-ng, LGPL-3.0 or later) and of savvy (MPL-2.0) as SAIGE uses them; the crates flate2 (MIT or Apache-2.0) and ruzstd (MIT) for decompression (notices in [THIRD_PARTY.md](THIRD_PARTY.md)) |
 | Licence of saige_fast | GPL-3.0-or-later |
 
 ## More
@@ -372,12 +420,12 @@ A sentence to copy if you have used saige_fast:
 
 **The null model and the single-variant tests** (one mode):
 
-> Association tests were performed with SAIGE ([Zhou et al., 2018](https://doi.org/10.1038/s41588-018-0184-y)) using saige_fast v0.2.0, a reimplementation of SAIGE 1.5.3 that reproduces exactly the results SAIGE gives on one thread.
+> Association tests were performed with SAIGE ([Zhou et al., 2018](https://doi.org/10.1038/s41588-018-0184-y)) using saige_fast v0.4.0, a reimplementation of SAIGE 1.5.3 that reproduces exactly the results SAIGE gives on one thread.
 
 **The sparse relationship matrix, with `--exact`:**
 
-> The sparse genetic relationship matrix was computed as in SAIGE ([Zhou et al., 2020](https://doi.org/10.1038/s41588-020-0621-6)) using saige_fast v0.2.0, a reimplementation of `createSparseGRM` of SAIGE 1.5.1 that, run with `--exact` as here, reproduces its output exactly.
+> The sparse genetic relationship matrix was computed as in SAIGE ([Zhou et al., 2020](https://doi.org/10.1038/s41588-020-0621-6)) using saige_fast v0.4.0, a reimplementation of `createSparseGRM` of SAIGE 1.5.1 that, run with `--exact` as here, reproduces its output exactly.
 
 **The sparse relationship matrix, without `--exact` (the default mode):**
 
-> The sparse genetic relationship matrix was computed as in SAIGE ([Zhou et al., 2020](https://doi.org/10.1038/s41588-020-0621-6)) using saige_fast v0.2.0, a reimplementation of `createSparseGRM` of SAIGE 1.5.1 that, in the default mode used here, gives SAIGE's matrix apart from one documented correction: it also compares the one pair of samples that SAIGE skips.
+> The sparse genetic relationship matrix was computed as in SAIGE ([Zhou et al., 2020](https://doi.org/10.1038/s41588-020-0621-6)) using saige_fast v0.4.0, a reimplementation of `createSparseGRM` of SAIGE 1.5.1 that, in the default mode used here, gives SAIGE's matrix apart from one documented correction: it also compares the one pair of samples that SAIGE skips.

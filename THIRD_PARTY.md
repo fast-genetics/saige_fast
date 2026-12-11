@@ -56,11 +56,22 @@ https://github.com/saigegit/SAIGE, tag v1.5.3, as in the image pinned in
 * `src/step2/er.rs`: `src/ER_binary_func.cpp`, `src/Binary_HyperGeo.cpp`,
   `src/Binary_ComputeExact.cpp`, which SAIGE took from the R package SKAT (Seunggeun Lee and
   the SKAT authors, GPL (>= 2)).
+* `src/step2/source.rs`: `Unified_getOneMarker` and the loop over the markers of
+  `mainMarkerInCPP` (`src/Main.cpp`) for the genotype formats other than PLINK 1.
+* `src/step2/bgen.rs`: SAIGE's own BGEN parser in `src/BGEN.cpp` (`setBgenObj`,
+  `setPosSampleInBgen`, `getOneMarker`, `Parse2`), the BGEN parts of `setGenoInput()`
+  (`R/Geno.R`) and of `SAIGE.Marker()` (`R/SAIGE_SPATest_Marker.R`).
+* `src/step2/pgen.rs`: `PgenClass` of `src/PGEN.cpp` and the PGEN parts of `checkGenoInput()`
+  and `setGenoInput()` (`R/Geno.R`).
+* `src/step2/vcf.rs`, `sav.rs`: `VcfClass` of `src/VCF.cpp` and the iterator of
+  `src/variant_group_iterator.hpp`.
 * `r/saige_fast.R`: the argument lists of `fitNULLGLMM()` and `SPAGMMATtest()`.
-* `tests/key/step12/s1`, `s2`: what SAIGE 1.5.3 wrote for the cases of
-  `validation/step1/cases_small.txt` and `validation/step2/cases_small.txt`.
-* `validation/step1/cases.txt`, `validation/step2/cases.txt` name files of SAIGE's example
-  data (`extdata/input`), which are not copied here.
+* `tests/key/step12/s1`, `s2`, `s2f`: what SAIGE 1.5.3 wrote for the cases of
+  `validation/step1/cases_small.txt`, `validation/step2/cases_small.txt` and
+  `validation/step2/cases_small_formats.txt`.
+* `validation/step1/cases.txt`, `validation/step2/cases.txt` and
+  `validation/step2/cases_formats.txt` name files of SAIGE's example data (`extdata/input`),
+  which are not copied here.
 
 ## Through fast_core
 
@@ -93,6 +104,45 @@ notices (`THIRD_PARTY.md` there):
   normal quantile) are computed from their definitions in `src/step2/num.rs`.
 * The R package Matrix 1.7-4 with SuiteSparse CHOLMOD (the Check module, LGPL-2.1 or later):
   the file `writeMM()` writes for a symmetric sparse matrix (`fast_rstats::matrixmarket`).
+
+## The genotype formats of step 2
+
+SAIGE reads BGEN files with its own parser, PLINK 2 filesets through pgenlib, and VCF and
+SAV files through savvy. saige_fast links none of these libraries and contains no code of
+them: the readers in `src/step2/` are written in Rust from the published descriptions of the
+formats and from what SAIGE's readers do with a file. Where the result depends on how a
+library behaves, that behaviour was read from the library's source and is reproduced:
+
+* pgenlib of plink-ng 2.0.0-a.6.16 (Christopher Chang; LGPL-3.0 or later), as SAIGE uses it:
+  what `PgrGet1D()` and `Dosage16ToDoubles()` give for one variant (the record types, the
+  lists of differences, records that refer to an earlier variant and the cache of that
+  variant, the dosage track), and its error codes as SAIGE prints them, in
+  `src/step2/pgen.rs`. The format: the PGEN specification of plink-ng.
+* savvy 2.2.0 with its bgzip reader of shrinkwrap (Jonathon LeFaive; both MPL-2.0), as SAIGE
+  uses it: which records a query of a region returns from a CSI or an S1R index and in which
+  order, how the text of a VCF record becomes values, where reading ends, and the records of
+  SAV format versions 1 and 2, in `src/step2/vcf.rs`, `bgzf.rs` and `sav.rs`. The formats:
+  the VCF, BGZF and CSI specifications of hts-specs, and savvy's description of SAV.
+* The bgen library (Gavin Band; Boost Software License): SAIGE parses a BGEN file with code
+  of its own (listed above), and no code of the library was followed here. Its program
+  bgenix writes the `.bgi` index, an SQLite file, which
+  `src/step2/bgen.rs` reads directly from the documented file format of SQLite, in the order
+  SQLite returns the rows of the table. The format: the BGEN specification, version 1.2.
+* `tests/key/step12/fmt`: the bundled simulated fileset written in these formats by PLINK 2,
+  bgenix, bcftools and the `sav` program of savvy (`validation/step2/make_small_formats.sh`,
+  `make_small_sav.sh`); simulated data, no data of others.
+
+Crates that are compiled into the program for decompression (each with the crates it
+depends on, as `Cargo.lock` lists them):
+
+* [flate2](https://crates.io/crates/flate2) 1.1 (MIT OR Apache-2.0): zlib and gzip streams
+  (the blocks of BGEN, the blocks of a bgzip-compressed VCF; it was already used through
+  fast_core). With it miniz_oxide (MIT OR Zlib OR Apache-2.0), zlib-rs (Zlib), crc32fast
+  (MIT OR Apache-2.0), adler2 (0BSD OR MIT OR Apache-2.0), simd-adler32 (MIT) and cfg-if
+  (MIT OR Apache-2.0).
+* [ruzstd](https://crates.io/crates/ruzstd) 0.8 (MIT): a zstd decoder written in Rust (the
+  blocks of BGEN with zstd, the frames of SAV). With it
+  [twox-hash](https://crates.io/crates/twox-hash) 2.1 (MIT).
 
 ## File formats of other programs
 

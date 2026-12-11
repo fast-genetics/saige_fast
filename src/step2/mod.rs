@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! SAIGE's step 2, the single-variant association tests (`SPAGMMATtest()` of SAIGE 1.5.3 with
-//! a PLINK binary fileset and without a sparse relationship matrix): the score test of every
+//! SAIGE's step 2, the single-variant association tests (`SPAGMMATtest()` of SAIGE 1.5.3
+//! without a sparse relationship matrix; the PLINK binary fileset here, the other genotype
+//! formats in `source.rs` and the readers beside it): the score test of every
 //! marker against the null model of step 1, with the saddlepoint approximation for a binary
 //! trait and the exact test for its rarest variants, written as SAIGE writes its result file.
+pub mod bgen;
 pub mod er;
 pub mod num;
+pub mod pgen;
+pub mod source;
 pub mod spa;
+pub mod vcf;
 
 use fast_base::fread::{parse_double_regular, Version};
 use fast_rlib::nmath::pchisq;
@@ -15,17 +20,24 @@ use num::{accu, chisq1_sf, dot, dot_loop, dot_loop_by, fmt_e6, fmt_g, fmt_logp, 
 use std::collections::HashMap;
 use std::io::{Read, Seek, SeekFrom, Write};
 
-pub const HELP: &str = "  saige_fast SPAtests --bedFile=<.bed> [--bimFile --famFile] --GMMATmodelFile=<.rda> --varianceRatioFile=<file> --SAIGEOutputFile=<file> [options]
-      Step 2 of SAIGE 1.5.3 (step2_SPAtests.R), the single-variant tests, for a PLINK binary fileset:
-      the result file of SAIGE. The model and the variance ratios are those of step 1, from SAIGE or
-      from saige_fast fitNULLGLMM. The options have SAIGE's names and defaults:
+pub const HELP: &str = "  saige_fast SPAtests <genotype file> --GMMATmodelFile=<.rda> --varianceRatioFile=<file> --SAIGEOutputFile=<file> [options]
+      Step 2 of SAIGE 1.5.3 (step2_SPAtests.R), the single-variant tests: the result file of SAIGE.
+      The model and the variance ratios are those of step 1, from SAIGE or from saige_fast fitNULLGLMM.
+      The genotype file, with SAIGE's options:
+      --bedFile=<.bed> [--bimFile --famFile]                        a PLINK 1 fileset
+      --pgenPrefix=<prefix>                                         a PLINK 2 fileset (<prefix>.pgen, .pvar, .psam); needs --AlleleOrder=ref-first
+      --bgenFile=<.bgen> --bgenFileIndex=<.bgen.bgi> [--sampleFile] BGEN with the index of bgenix
+      --vcfFile=<.vcf.gz> --vcfFileIndex=<.vcf.gz.csi> --vcfField=GT|DS (DS)   a bgzip-compressed VCF with a CSI index; needs --chrom
+      --savFile=<.sav> --savFileIndex=<.sav.s1r> --vcfField=GT|DS (DS)         a SAV file with its S1R index; needs --chrom
+      The other options have SAIGE's names and defaults:
       --AlleleOrder=alt-first|ref-first (alt-first), --chrom, --LOCO (TRUE), --minMAF (0), --minMAC (0.5),
       --maxMissing (0.15), --minInfo (0), --impute_method=best_guess|mean|minor, --SPAcutoff (2),
-      --max_MAC_for_ER (4), --dosage_zerod_MAC_cutoff (10), --is_noadjCov (FALSE), --is_imputed_data (FALSE),
-      --is_output_moreDetails (FALSE), --markers_per_chunk (10000), --idstoIncludeFile, --nThreads (1)
-      Not ported, and refused when asked for: VCF, BGEN, SAV and PGEN input, set-based tests (--groupFile),
-      a sparse relationship matrix, conditioning, Firth estimates, --is_fastTest, sample subsets,
-      the X chromosome rewrite for males, restarting an interrupted run.";
+      --max_MAC_for_ER (4), --dosage_zerod_cutoff (0.2), --dosage_zerod_MAC_cutoff (10), --is_noadjCov (FALSE),
+      --is_imputed_data (FALSE), --is_output_moreDetails (FALSE), --markers_per_chunk (10000), --idstoIncludeFile,
+      --rangestoIncludeFile, --nThreads (1)
+      Not ported, and refused when asked for: BCF and VCF files that are not bgzip-compressed, --vcfFilters,
+      set-based tests (--groupFile), a sparse relationship matrix, conditioning, Firth estimates, --is_fastTest,
+      sample subsets, the X chromosome rewrite for males, restarting an interrupted run.";
 
 /// The null model as step 2 uses it (`ReadModel()` and `setSAIGEobjInCPP()`).
 pub struct Model {
@@ -139,7 +151,18 @@ fn read_ratios(path: &str) -> Result<Ratios, String> {
 
 #[derive(Clone)]
 pub struct Opts {
+    /// the PLINK fileset; empty when another format is given
     pub bed: String,
+    pub bgen: String,
+    pub bgen_index: String,
+    pub sample_file: String,
+    pub vcf: String,
+    pub vcf_index: String,
+    pub vcf_field: String,
+    pub sav: String,
+    pub sav_index: String,
+    /// `--pgenPrefix`: the PLINK 2 fileset without its extensions
+    pub pgen: String,
     pub bim: String,
     pub fam: String,
     pub alt_first: bool,
@@ -174,17 +197,23 @@ fn logical(v: &str, name: &str) -> Result<bool, String> {
 
 pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
     let mut take = |k: &str| a.remove(k);
-    for k in ["vcfFile", "vcfFileIndex", "savFile", "savFileIndex", "bgenFile", "bgenFileIndex", "sampleFile", "pgenPrefix", "groupFile", "sparseGRMFile", "sparseGRMSampleIDFile",
+    let (bgen, bgen_index, sample_file) = (take("bgenFile").unwrap_or_default(), take("bgenFileIndex").unwrap_or_default(), take("sampleFile").unwrap_or_default());
+    let (vcf, vcf_index, vcf_field) = (take("vcfFile").unwrap_or_default(), take("vcfFileIndex").unwrap_or_default(), take("vcfField").unwrap_or_else(|| "DS".to_string()));
+    let (sav, sav_index) = (take("savFile").unwrap_or_default(), take("savFileIndex").unwrap_or_default());
+    let pgen = take("pgenPrefix").unwrap_or_default();
+    for k in ["groupFile", "sparseGRMFile", "sparseGRMSampleIDFile",
               "condition", "subSampleFile", "sampleFile_male", "X_PARregion"] {
-        if let Some(v) = take(k) { if !v.is_empty() { return Err(format!("--{k} is not ported yet: step 2 reads a PLINK binary fileset and makes the single-variant tests")); } }
+        if let Some(v) = take(k) { if !v.is_empty() { return Err(format!("--{k} is not ported yet: step 2 makes the single-variant tests, without a sparse matrix, conditioning or a subset of the samples")); } }
     }
     for k in ["is_Firth_beta", "is_fastTest", "is_rewrite_XnonPAR_forMales", "is_single_in_groupTest", "is_no_weight_in_groupTest", "is_output_markerList_in_groupTest"] {
         if let Some(v) = take(k) { if logical(&v, k)? { return Err(format!("--{k}=TRUE is not ported yet")); } }
     }
     if let Some(v) = take("is_overwrite_output") { if !logical(&v, "is_overwrite_output")? { return Err("--is_overwrite_output=FALSE (restarting an interrupted run) is not ported: the output file is always written anew".to_string()); } }
-    for k in ["vcfField", "vcfFilters", "minGroupMAC_in_BurdenTest", "groups_per_chunk", "maxMAF_in_groupTest", "maxMAC_in_groupTest", "annotation_in_groupTest", "relatednessCutoff",
+    if let Some(v) = take("vcfFilters") { if !v.is_empty() { return Err("--vcfFilters is not ported yet".to_string()); } }
+    for k in ["minGroupMAC_in_BurdenTest", "groups_per_chunk", "maxMAF_in_groupTest", "maxMAC_in_groupTest", "annotation_in_groupTest", "relatednessCutoff",
               "MACCutoff_to_CollapseUltraRare", "markers_per_chunk_in_groupTest", "pCutoffforFirth", "weights.beta"] { let _ = take(k); }
-    let bed = take("bedFile").filter(|s| !s.is_empty()).ok_or("--bedFile is required")?;
+    let bed = take("bedFile").unwrap_or_default();
+    if bed.is_empty() && bgen.is_empty() && vcf.is_empty() && sav.is_empty() && pgen.is_empty() { return Err("a genotype file is required: --bedFile, --pgenPrefix, --bgenFile, --vcfFile or --savFile".to_string()); }
     let swap = |ext: &str| -> String { match bed.strip_suffix("bed") { Some(s) => format!("{s}{ext}"), None => bed.clone() } };
     let bim = take("bimFile").filter(|s| !s.is_empty()).unwrap_or_else(|| swap("bim"));
     let fam = take("famFile").filter(|s| !s.is_empty()).unwrap_or_else(|| swap("fam"));
@@ -196,7 +225,7 @@ pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
     let impute = take("impute_method").unwrap_or_else(|| "best_guess".to_string());
     if !matches!(impute.as_str(), "best_guess" | "mean" | "minor") { return Err("impute_method should be 'best_guess', 'mean' or 'minor'.".to_string()); }
     let o = Opts {
-        bed, bim, fam, alt_first,
+        bed, bim, fam, alt_first, bgen, bgen_index, sample_file, vcf, vcf_index, vcf_field, sav, sav_index, pgen,
         chrom: take("chrom").unwrap_or_default(),
         loco: flag(take("LOCO"), "LOCO", true)?,
         min_maf: num(take("minMAF"), "minMAF", 0.0)?,
@@ -207,7 +236,11 @@ pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
         model_file: take("GMMATmodelFile").ok_or("--GMMATmodelFile is required")?,
         vr_file: take("varianceRatioFile").unwrap_or_default(),
         out: take("SAIGEOutputFile").filter(|s| !s.is_empty()).ok_or("Argument of 'OutputFile' is required.")?,
-        chunk: num(take("markers_per_chunk"), "markers_per_chunk", 10000.0)?.max(1.0) as usize,
+        chunk: {
+            let c = num(take("markers_per_chunk"), "markers_per_chunk", 10000.0)?;
+            if c < 1000.0 { return Err("markers_per_chunk should be a numeric value greater than or equal to 1000".to_string()); }
+            c as usize
+        },
         more: flag(take("is_output_moreDetails"), "is_output_moreDetails", false)?,
         imputed: flag(take("is_imputed_data"), "is_imputed_data", false)?,
         spa_cutoff: num(take("SPAcutoff"), "SPAcutoff", 2.0)?,
@@ -221,12 +254,29 @@ pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
         cate_min: list(take("cateVarRatioMinMACVecExclude"), "cateVarRatioMinMACVecExclude", vec![10.5, 20.5])?,
         cate_max: list(take("cateVarRatioMaxMACVecInclude"), "cateVarRatioMaxMACVecInclude", vec![20.5])?,
     };
+    // checkArgsListNumeric: checkArgNumeric(dosage_zerod_MAC_cutoff, ..., dosage_zerod_cutoff, 100)
+    // the checks of checkArgsListNumeric before it, in its order (SAIGE stops before anything is read)
+    let range = |v: f64, name: &str, lo: f64, hi: Option<f64>| -> Result<(), String> {
+        if v.is_nan() { return Err(format!("{name} should be a numeric value.")); }
+        if v < lo { return Err(format!("{name} should be a numeric value greater than or equal to {lo}\n")); }
+        if let Some(hi) = hi { if v > hi { return Err(format!("{name} should be a numeric value less than or equal to {hi}\n")); } }
+        Ok(())
+    };
+    range(o.max_missing, "max_missing", 0.0, Some(1.0))?;
+    range(o.min_mac, "min_MAC", 0.5, None)?;
+    range(o.min_maf, "min_MAF", 0.0, Some(0.5))?;
+    range(o.min_info, "min_Info", 0.0, Some(1.0))?;
+    range(o.spa_cutoff, "SPAcutoff", 0.5, None)?;
+    range(o.zerod_cutoff, "dosage_zerod_cutoff", 0.0, Some(0.5))?;
+    if o.zerod_mac_cutoff < o.zerod_cutoff { return Err(format!("dosage_zerod_MAC_cutoff should be a numeric value greater than or equal to {}\n", o.zerod_cutoff)); }
+    if o.zerod_mac_cutoff > 100.0 { return Err("dosage_zerod_MAC_cutoff should be a numeric value less than or equal to 100\n".to_string()); }
+    range(o.max_mac_er, "max_MAC_use_ER", 0.0, None)?;
     if let Some(k) = a.keys().next() { return Err(format!("unknown option: --{k}")); }
     Ok(o)
 }
 
 /// A line of the marker table, as PLINK.cpp splits it (at every single tab or space).
-struct BimLine { chr: String, id: String, pos: i64, a5: String, a6: String }
+pub(crate) struct BimLine { pub(crate) chr: String, pub(crate) id: String, pub(crate) pos: i64, pub(crate) a5: String, pub(crate) a6: String }
 
 fn read_bim(path: &str) -> Result<Vec<BimLine>, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("cannot read {path}: {e}"))?;
@@ -245,7 +295,7 @@ fn read_bim(path: &str) -> Result<Vec<BimLine>, String> {
 /// The markers to test in SAIGE's order: `setGenoInput()` sorts the table by the marker ID
 /// and `SPAGMMATtest()` then by chromosome and position (ties keep the order of the IDs);
 /// chromosomes are compared as numbers when every one is a whole number, as text otherwise.
-fn marker_order(bim: &[BimLine], o: &Opts) -> Result<Vec<(String, Vec<usize>)>, String> {
+pub(crate) fn marker_order(bim: &[BimLine], o: &Opts) -> Result<Vec<(String, Vec<usize>)>, String> {
     let numeric = bim.iter().all(|b| !b.chr.is_empty() && b.chr.len() <= 9 && b.chr.bytes().all(|c| c.is_ascii_digit()));
     let chr_text = |b: &BimLine| -> String { if numeric { b.chr.parse::<u64>().unwrap().to_string() } else { b.chr.clone() } };
     let mut idx: Vec<usize> = (0..bim.len()).collect();
@@ -275,26 +325,56 @@ fn marker_order(bim: &[BimLine], o: &Opts) -> Result<Vec<(String, Vec<usize>)>, 
 }
 
 /// What the tests of one marker write.
-struct Line { text: String }
+pub struct Line { pub text: String }
+
+/// One marker as a reader of dosages hands it over: what SAIGE's `getOneMarker` returns.
+pub struct Variant {
+    pub chr: String,
+    /// the position as SAIGE prints it
+    pub pos: String,
+    pub id: String,
+    /// the two alleles in the order of the columns Allele1 and Allele2
+    pub allele1: String,
+    pub allele2: String,
+    /// frequency and count of Allele2 over the samples with a genotype, as the reader computes them
+    pub alt_freq: f64,
+    pub alt_counts: f64,
+    pub missing_rate: f64,
+    /// the imputation information of the marker (1 where the format has none)
+    pub info: f64,
+    /// the dosage of Allele2 of every sample of the model, in the order of the model
+    pub g: Vec<f64>,
+    /// the samples without a genotype (places in `g`, ascending)
+    pub missing: Vec<usize>,
+}
+
+struct Meta<'a> { chr: &'a str, pos: &'a str, id: &'a str, allele1: &'a str, allele2: &'a str }
+struct Groups { case_mean: f64, ctrl_mean: f64, case_hom: f64, case_het: f64, ctrl_hom: f64, ctrl_het: f64 }
 
 /// Vectors of the score test, kept between markers.
 #[derive(Default)]
-struct Work { x1: Vec<f64>, a1: Vec<f64>, res1: Vec<f64>, b: Vec<f64>, gt: Vec<f64> }
+pub struct Work {
+    x1: Vec<f64>, a1: Vec<f64>, res1: Vec<f64>, b: Vec<f64>, gt: Vec<f64>,
+    /// of a marker given as dosages: the carriers, their values, the values of the cases or of the controls
+    nonzero: Vec<usize>, g1: Vec<f64>, d: Vec<f64>,
+    /// of a marker that gets the saddlepoint approximation: the genotypes adjusted for the covariates
+    prod: Vec<f64>, adj: Vec<f64>,
+}
 
 /// What a thread keeps between markers.
 #[derive(Default)]
 struct Scratch { codes: Vec<u8>, nonzero: Vec<usize>, g1: Vec<f64>, work: Work }
 
-struct Ctx<'a> {
-    m: &'a Model,
-    o: &'a Opts,
-    ratios: &'a Ratios,
-    cate_max: Vec<f64>,
+pub struct Ctx<'a> {
+    pub(crate) m: &'a Model,
+    pub(crate) o: &'a Opts,
+    pub(crate) ratios: &'a Ratios,
+    pub(crate) cate_max: Vec<f64>,
     /// for every sample of the model its place in the fileset
-    pos_in_fam: &'a [usize],
+    pub(crate) pos_in_fam: &'a [usize],
     /// for every sample of the model: 0 a control, 1 a case, 2 neither (a quantitative trait: 0)
-    group: &'a [u8],
-    tol1: f64,
+    pub(crate) group: &'a [u8],
+    pub(crate) tol1: f64,
 }
 
 struct Score { beta: f64, se: f64, pval_str: String, pval: f64, islog: bool, tstat: f64, var1: f64, var2: f64 }
@@ -342,7 +422,7 @@ impl Ctx<'_> {
     /// `scoreTestFast`
     fn score_fast(&self, g1: &[f64], idx: &[usize], ratio: f64, w: &mut Work) -> Score {
         let (m, k, p, n) = (self.m, idx.len(), self.m.p, self.m.n);
-        let Work { x1, a1, res1, b, gt } = w;
+        let Work { x1, a1, res1, b, gt, .. } = w;
         x1.resize(k * p, 0.0);
         a1.resize(k * p, 0.0);
         res1.resize(k, 0.0);
@@ -392,14 +472,16 @@ impl Ctx<'_> {
     }
 
     /// `getadjGFast`: `g1` are the genotypes of the samples `idx`, everyone else has none of the allele.
-    fn adj_g(&self, g1: &[f64], idx: &[usize]) -> Vec<f64> {
+    /// The result is left in `gt`; `prod` is a vector to work in.
+    fn adj_g(&self, g1: &[f64], idx: &[usize], prod: &mut Vec<f64>, gt: &mut Vec<f64>) {
         let (m, p, n) = (self.m, self.m.p, self.m.n);
         let mut xvg = vec![0.0f64; p];
         for (r, &i) in idx.iter().enumerate() { for j in 0..p { xvg[j] += m.xv[j + i * p] * g1[r]; } }
-        let prod = gemv(false, n, p, &m.xxvx_inv, &xvg);
-        let mut gt: Vec<f64> = prod.iter().map(|&v| 0.0 - v).collect();
+        prod.resize(n, 0.0);
+        gemv_into(false, n, p, &m.xxvx_inv, &xvg, prod);
+        gt.clear();
+        gt.extend(prod.iter().map(|&v| 0.0 - v));
         for (r, &i) in idx.iter().enumerate() { gt[i] = g1[r] - prod[i]; }
-        gt
     }
 
     /// One marker: its raw bytes to the line of the result file, or nothing when a filter drops it.
@@ -475,6 +557,91 @@ impl Ctx<'_> {
             (&nonzero[..], &g1[..])
         };
         let is_carrier: [bool; 4] = std::array::from_fn(|c| val[c] != 0.0);
+        let codes: &[u8] = codes;
+        let zero = || -> Vec<usize> { codes.iter().enumerate().filter(|(_, &c)| !is_carrier[c as usize]).map(|(i, _)| i).collect() };
+        // the mean dosage and the genotype counts of the cases and of the controls (group 1 and group 0)
+        let groups = if m.binary {
+            let mean_of = |grp: usize, idx: &[usize]| -> f64 {
+                if whole { sum_of(&by[grp]) / idx.len() as f64 } else { mean(&idx.iter().map(|&i| val[codes[i] as usize]).collect::<Vec<f64>>()) }
+            };
+            let hom = |grp: usize| (0..4).filter(|&c| val[c] <= 2.0 && val[c] >= 1.5).map(|c| by[grp][c]).sum::<usize>() as f64;
+            let het = |grp: usize| (0..4).filter(|&c| val[c] < 1.5 && val[c] >= 0.5).map(|c| by[grp][c]).sum::<usize>() as f64;
+            Some(Groups { case_mean: mean_of(1, &m.case_idx), ctrl_mean: mean_of(0, &m.ctrl_idx), case_hom: hom(1), case_het: het(1), ctrl_hom: hom(0), ctrl_het: het(0) })
+        } else { None };
+        let pos = b.pos.to_string();
+        let meta = Meta { chr: &b.chr, pos: &pos, id: &b.id, allele1: t_ref, allele2: t_alt };
+        self.tail(&meta, g1, nonzero, &zero, flip, alt_counts, alt_freq, missing_rate, info, mac, groups, work)
+    }
+
+    /// One marker given as dosages (BGEN, VCF, SAV, PGEN): `imputeGenoAndFlip` and the sums over
+    /// all samples in SAIGE's order, then the tests. The values of the marker (`v.g`) are
+    /// changed in place: flipped to the minor allele, the missing ones filled.
+    pub fn marker_dosage(&self, v: &mut Variant, work: &mut Work) -> Result<Option<Line>, String> {
+        let (m, o, n) = (self.m, self.o, self.m.n);
+        let g: &mut Vec<f64> = &mut v.g;
+        let num_missing = v.missing.len();
+        let (missing_rate, info) = (v.missing_rate, v.info);
+        let mut alt_freq = v.alt_freq;
+        let mut maf = alt_freq.min(1.0 - alt_freq);
+        let mut mac = maf * n as f64 * (1.0 - missing_rate) * 2.0;
+        if missing_rate > o.max_missing || maf < o.min_maf || mac < o.min_mac || info < o.min_info { return Ok(None); }
+        // imputeGenoAndFlip
+        let mut flip = false;
+        if alt_freq > 0.5 {
+            flip = true;
+            for x in g.iter_mut() { *x = 2.0 - *x; }
+            alt_freq = 1.0 - alt_freq;
+        }
+        if num_missing > 0 {
+            let impute_g = match o.impute.as_str() { "best_guess" => (2.0 * alt_freq).round(), "mean" => 2.0 * alt_freq, _ => 0.0 };
+            for &j in &v.missing { g[j] = impute_g; }
+            mac += impute_g * num_missing as f64;
+        }
+        if o.zerod_cutoff > 0.0 && mac <= o.zerod_mac_cutoff {
+            for x in g.iter_mut() { if x.abs() <= o.zerod_cutoff { *x = 0.0; } }
+        }
+        let g: &[f64] = g;
+        let mut alt_counts = accu(g);
+        alt_freq = alt_counts / (2 * n) as f64;
+        if flip {
+            alt_freq = 1.0 - alt_freq;
+            alt_counts = (2 * n) as f64 - alt_counts;
+        }
+        mac = alt_counts.min((2 * n) as f64 - alt_counts);
+        maf = alt_freq.min(1.0 - alt_freq);
+        if maf < o.min_maf || mac < o.min_mac { return Ok(None); }
+        // the carriers and their values, in vectors the thread keeps between markers
+        let (mut nonzero, mut g1, mut d) = (std::mem::take(&mut work.nonzero), std::mem::take(&mut work.g1), std::mem::take(&mut work.d));
+        nonzero.clear();
+        nonzero.extend((0..n).filter(|&i| g[i] != 0.0));
+        g1.clear();
+        g1.extend(nonzero.iter().map(|&i| g[i]));
+        let zero = || -> Vec<usize> { (0..n).filter(|&i| g[i] == 0.0).collect() };
+        let groups = if m.binary {
+            // the mean and the genotype counts of a group: (mean, two copies, one copy)
+            let mut of = |idx: &[usize]| -> (f64, f64, f64) {
+                d.clear();
+                d.extend(idx.iter().map(|&i| g[i]));
+                let hom = d.iter().filter(|&&x| x <= 2.0 && x >= 1.5).count() as f64;
+                let het = d.iter().filter(|&&x| x < 1.5 && x >= 0.5).count() as f64;
+                (mean(&d), hom, het)
+            };
+            let (case_mean, case_hom, case_het) = of(&m.case_idx);
+            let (ctrl_mean, ctrl_hom, ctrl_het) = of(&m.ctrl_idx);
+            Some(Groups { case_mean, ctrl_mean, case_hom, case_het, ctrl_hom, ctrl_het })
+        } else { None };
+        let meta = Meta { chr: &v.chr, pos: &v.pos, id: &v.id, allele1: &v.allele1, allele2: &v.allele2 };
+        let line = self.tail(&meta, &g1, &nonzero, &zero, flip, alt_counts, alt_freq, missing_rate, info, mac, groups, work);
+        (work.nonzero, work.g1, work.d) = (nonzero, g1, d);
+        line
+    }
+
+    /// The tests of one marker and its line (`getMarkerPval` and what `mainMarkerInCPP` writes):
+    /// `g1` the genotypes of the carriers `nonzero`, `zero` everyone else on demand.
+    #[allow(clippy::too_many_arguments)]
+    fn tail(&self, meta: &Meta, g1: &[f64], nonzero: &[usize], zero: &dyn Fn() -> Vec<usize>, flip: bool, alt_counts: f64, alt_freq: f64,
+            missing_rate: f64, info: f64, mac: f64, groups: Option<Groups>, work: &mut Work) -> Result<Option<Line>, String> {
+        let (m, o, n) = (self.m, self.o, self.m.n);
         let n_zero = n - nonzero.len();
         let ratio = self.var_ratio(mac);
         let er_allowed = mac <= o.max_mac_er && m.binary;
@@ -487,7 +654,8 @@ impl Ctx<'_> {
         let is_er = (std_stat > o.spa_cutoff || std_stat.is_nan()) && m.binary && er_allowed;
         if !is_er {
             if !std_stat.is_nan() && std_stat > o.spa_cutoff && m.binary {
-                let gt = self.adj_g(g1, nonzero);
+                let (mut prod, mut gt) = (std::mem::take(&mut work.prod), std::mem::take(&mut work.adj));
+                self.adj_g(g1, nonzero, &mut prod, &mut gt);
                 let p_comp = n_zero as f64 / n as f64;
                 let m1 = dot(&m.mu, &gt);
                 let q = sc.tstat / (sc.var1 / sc.var2).sqrt() + m1;
@@ -505,6 +673,7 @@ impl Ctx<'_> {
                     let c = spa::Cgf { mu: &m.mu, g: &gt, na_mu: 0.0, na_sigma: 0.0, fast: false };
                     spa::spa(&c, &gt, q, qinv, sc.pval, self.tol1, sc.islog)
                 };
+                (work.prod, work.adj) = (prod, gt);
                 converged = conv;
                 if converged {
                     let qval = qnorm(spa_p / 2.0, 0.0, 1.0, false, sc.islog).abs();
@@ -514,9 +683,7 @@ impl Ctx<'_> {
                 if converged { pval_text = if !sc.islog { fmt_e6(spa_p) } else { fmt_logp(spa_p) }; }
             }
         } else {
-            // everyone who is not a carrier, in order
-            let mut zero: Vec<usize> = Vec::with_capacity(n_zero);
-            for (i, &c) in codes.iter().enumerate() { if !is_carrier[c as usize] { zero.push(i); } }
+            let zero = zero();
             let p_er = er::exact_pvalue(g1, &m.res, &m.mu, m.case_idx.len(), nonzero, &zero)?;
             pval_text = fmt_e6(p_er);
             if p_er / 2.0 > 0.0 {
@@ -530,26 +697,20 @@ impl Ctx<'_> {
         let sgn = if flip { -1.0 } else { 1.0 };
         let mut t = String::with_capacity(160);
         let mut put = |s: &str| { if !t.is_empty() { t.push('\t'); } t.push_str(s); };
-        put(&b.chr); put(&b.pos.to_string()); put(&b.id); put(t_ref); put(t_alt);
+        put(meta.chr); put(meta.pos); put(meta.id); put(meta.allele1); put(meta.allele2);
         put(&fmt_g(alt_counts)); put(&fmt_g(alt_freq));
         put(&fmt_g(if o.imputed { info } else { missing_rate }));
         put(&fmt_g(sc.beta * sgn)); put(&fmt_g(sc.se)); put(&fmt_g(sc.tstat * sgn)); put(&fmt_g(sc.var1)); put(&pval_text);
-        if m.binary {
+        if let Some(gr) = groups {
             put(&pval_nospa);
             put(if converged { "true" } else { "false" });
-            // the mean dosage of the cases and of the controls (group 1 and group 0)
             let (n_case, n_ctrl) = (m.case_idx.len(), m.ctrl_idx.len());
-            let mean_of = |grp: usize, idx: &[usize]| -> f64 {
-                if whole { sum_of(&by[grp]) / idx.len() as f64 } else { mean(&idx.iter().map(|&i| val[codes[i] as usize]).collect::<Vec<f64>>()) }
-            };
-            let (mut af_case, mut af_ctrl) = (mean_of(1, &m.case_idx) / 2.0, mean_of(0, &m.ctrl_idx) / 2.0);
+            let (mut af_case, mut af_ctrl) = (gr.case_mean / 2.0, gr.ctrl_mean / 2.0);
             if flip { af_case = 1.0 - af_case; af_ctrl = 1.0 - af_ctrl; }
             put(&fmt_g(af_case)); put(&fmt_g(af_ctrl));
             put(&n_case.to_string()); put(&n_ctrl.to_string());
             if o.more {
-                let hom = |grp: usize| (0..4).filter(|&c| val[c] <= 2.0 && val[c] >= 1.5).map(|c| by[grp][c]).sum::<usize>() as f64;
-                let het = |grp: usize| (0..4).filter(|&c| val[c] < 1.5 && val[c] >= 0.5).map(|c| by[grp][c]).sum::<usize>() as f64;
-                let (mut ca_hom, ca_het, mut ct_hom, ct_het) = (hom(1), het(1), hom(0), het(0));
+                let (mut ca_hom, ca_het, mut ct_hom, ct_het) = (gr.case_hom, gr.case_het, gr.ctrl_hom, gr.ctrl_het);
                 if flip { ca_hom = n_case as f64 - ca_het - ca_hom; ct_hom = n_ctrl as f64 - ct_het - ct_hom; }
                 put(&fmt_g(ca_hom)); put(&fmt_g(ca_het)); put(&fmt_g(ct_hom)); put(&fmt_g(ct_het));
             }
@@ -561,7 +722,7 @@ impl Ctx<'_> {
     }
 }
 
-fn header(binary: bool, imputed: bool, more: bool) -> String {
+pub(crate) fn header(binary: bool, imputed: bool, more: bool) -> String {
     let mut h = String::from("CHR\tPOS\tMarkerID\tAllele1\tAllele2\tAC_Allele2\tAF_Allele2\t");
     h.push_str(if imputed { "imputationInfo\t" } else { "MissingRate\t" });
     h.push_str("BETA\tSE\tTstat\tvar\tp.value\t");
@@ -591,6 +752,7 @@ pub fn run(a: HashMap<String, String>) -> Result<(), String> {
     }
     let mut cate_max = o.cate_max.clone();
     cate_max.push(m.n as f64);
+    if o.bed.is_empty() { return source::run(&o, &m, &ratios, cate_max, t0); }
     let bim = read_bim(&o.bim)?;
     // the samples of the model in the fileset
     let fam_text = std::fs::read_to_string(&o.fam).map_err(|e| format!("cannot read {}: {e}", o.fam))?;
@@ -617,54 +779,79 @@ pub fn run(a: HashMap<String, String>) -> Result<(), String> {
     let mut at: u64 = 3;
     let (mut tested, mut written) = (0usize, 0usize);
     const BATCH: usize = 2048;
-    let mut raws: Vec<u8> = Vec::new();
-    for (_, list) in &groups {
-        for chunk in list.chunks(o.chunk) {
-            for (bstart, batch) in chunk.chunks(BATCH).enumerate().map(|(k, b)| (k * BATCH, b)) {
-                raws.resize(batch.len() * bpm, 0);
-                for (k, &gi) in batch.iter().enumerate() {
-                    let i = bstart + k;
-                    let g_index = gi as u64;
-                    let prev = if i == 0 { 0 } else { chunk[i - 1] as u64 };
-                    if g_index > 0 {
-                        if prev == 0 {
-                            at = 3 + bpm as u64 * g_index;
-                        } else {
-                            let step = (bpm as u64).wrapping_mul(g_index.wrapping_sub(prev).wrapping_sub(1));
-                            if step > 0 { at = at.wrapping_add(step); }
-                        }
-                    }
-                    if at < 3 || at + bpm as u64 > size { return Err(format!("marker {} cannot be read where SAIGE would read it (the markers of the fileset are not in an order SAIGE handles)", bim[gi].id)); }
-                    bed.seek(SeekFrom::Start(at)).map_err(|e| e.to_string())?;
-                    bed.read_exact(&mut raws[k * bpm..(k + 1) * bpm]).map_err(|e| e.to_string())?;
-                    at += bpm as u64;
-                }
-                let lines: Vec<Result<Option<Line>, String>> = if o.threads > 1 && batch.len() >= 2 * o.threads {
-                    let per = batch.len().div_ceil(o.threads);
-                    let mut parts: Vec<Vec<Result<Option<Line>, String>>> = Vec::new();
-                    std::thread::scope(|sc| {
-                        let handles: Vec<_> = (0..o.threads).map(|t| {
-                            let (ctx, raws, bim) = (&ctx, &raws, &bim);
-                            sc.spawn(move || {
-                                let (lo, hi) = ((t * per).min(batch.len()), ((t + 1) * per).min(batch.len()));
-                                let mut scratch = Scratch::default();
-                                (lo..hi).map(|k| ctx.marker(&raws[k * bpm..(k + 1) * bpm], &bim[batch[k]], &mut scratch)).collect::<Vec<_>>()
-                            })
-                        }).collect();
-                        for h in handles { parts.push(h.join().expect("a worker thread")); }
-                    });
-                    parts.into_iter().flatten().collect()
-                } else {
+    type Lines = Vec<Result<Option<Line>, String>>;
+    /// A part of a batch for a thread: the bytes of the markers of the batch, the markers, which of them.
+    struct Part<'a> { raws: std::sync::Arc<Vec<u8>>, batch: &'a [usize], lo: usize, hi: usize }
+    std::thread::scope(|sc| -> Result<(), String> {
+        // The threads of the tests live as long as the run, and each gets its part of every
+        // batch: what a thread keeps between markers is asked for once, not anew for every batch.
+        let mut to: Vec<std::sync::mpsc::Sender<Part>> = Vec::new();
+        let mut from: Vec<std::sync::mpsc::Receiver<Lines>> = Vec::new();
+        if o.threads > 1 {
+            for _ in 0..o.threads {
+                let (send_part, parts) = std::sync::mpsc::channel::<Part>();
+                let (send_lines, lines) = std::sync::mpsc::channel::<Lines>();
+                let (ctx, bim) = (&ctx, &bim);
+                sc.spawn(move || {
                     let mut scratch = Scratch::default();
-                    (0..batch.len()).map(|k| ctx.marker(&raws[k * bpm..(k + 1) * bpm], &bim[batch[k]], &mut scratch)).collect()
-                };
-                for l in lines {
-                    tested += 1;
-                    if let Some(l) = l? { out.write_all(l.text.as_bytes()).map_err(|e| e.to_string())?; written += 1; }
+                    for Part { raws, batch, lo, hi } in parts {
+                        let lines: Lines = (lo..hi).map(|k| ctx.marker(&raws[k * bpm..(k + 1) * bpm], &bim[batch[k]], &mut scratch)).collect();
+                        // the bytes go back before the lines: they are filled again for the next batch
+                        drop(raws);
+                        if send_lines.send(lines).is_err() { break; }
+                    }
+                });
+                to.push(send_part);
+                from.push(lines);
+            }
+        }
+        let gone = || "a worker thread ended early".to_string();
+        let mut scratch = Scratch::default();
+        let mut shared: std::sync::Arc<Vec<u8>> = std::sync::Arc::new(Vec::new());
+        for (_, list) in &groups {
+            for chunk in list.chunks(o.chunk) {
+                for (bstart, batch) in chunk.chunks(BATCH).enumerate().map(|(k, b)| (k * BATCH, b)) {
+                    if std::sync::Arc::get_mut(&mut shared).is_none() { shared = std::sync::Arc::new(Vec::new()); }
+                    let raws = std::sync::Arc::get_mut(&mut shared).expect("bytes of its own");
+                    raws.resize(batch.len() * bpm, 0);
+                    for (k, &gi) in batch.iter().enumerate() {
+                        let i = bstart + k;
+                        let g_index = gi as u64;
+                        let prev = if i == 0 { 0 } else { chunk[i - 1] as u64 };
+                        if g_index > 0 {
+                            if prev == 0 {
+                                at = 3 + bpm as u64 * g_index;
+                            } else {
+                                let step = (bpm as u64).wrapping_mul(g_index.wrapping_sub(prev).wrapping_sub(1));
+                                if step > 0 { at = at.wrapping_add(step); }
+                            }
+                        }
+                        if at < 3 || at + bpm as u64 > size { return Err(format!("marker {} cannot be read where SAIGE would read it (the markers of the fileset are not in an order SAIGE handles)", bim[gi].id)); }
+                        bed.seek(SeekFrom::Start(at)).map_err(|e| e.to_string())?;
+                        bed.read_exact(&mut raws[k * bpm..(k + 1) * bpm]).map_err(|e| e.to_string())?;
+                        at += bpm as u64;
+                    }
+                    let lines: Lines = if o.threads > 1 && batch.len() >= 2 * o.threads {
+                        let per = batch.len().div_ceil(o.threads);
+                        for (t, send) in to.iter().enumerate() {
+                            let (lo, hi) = ((t * per).min(batch.len()), ((t + 1) * per).min(batch.len()));
+                            send.send(Part { raws: shared.clone(), batch, lo, hi }).map_err(|_| gone())?;
+                        }
+                        let mut lines: Lines = Vec::with_capacity(batch.len());
+                        for r in &from { lines.extend(r.recv().map_err(|_| gone())?); }
+                        lines
+                    } else {
+                        (0..batch.len()).map(|k| ctx.marker(&shared[k * bpm..(k + 1) * bpm], &bim[batch[k]], &mut scratch)).collect()
+                    };
+                    for l in lines {
+                        tested += 1;
+                        if let Some(l) = l? { out.write_all(l.text.as_bytes()).map_err(|e| e.to_string())?; written += 1; }
+                    }
                 }
             }
         }
-    }
+        Ok(())
+    })?;
     out.flush().map_err(|e| e.to_string())?;
     eprintln!("saige_fast {}: {} samples, {} markers read, {} pass the filters and are written, {} thread{}, {:.1} s", env!("CARGO_PKG_VERSION"), m.n, tested, written, o.threads, if o.threads == 1 { "" } else { "s" }, t0.elapsed().as_secs_f64());
     eprintln!("Wrote {}", o.out);

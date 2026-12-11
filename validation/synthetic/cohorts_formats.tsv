@@ -1,0 +1,24 @@
+# The simulated cohorts of cohorts.tsv in the other genotype formats of step 2 (docs/BENCHMARKS.md, section 8,
+# "Step 2 on the other genotype formats"). Simulated data: they support claims about time and memory, not identity
+# with SAIGE. Made by validation/synthetic/make_formats.sh with plink2 2.0.0-a.7.8, bgenix 1.1.7 and bcftools 1.25;
+# the SAV files from the VCF files with the sav program of savvy 2.2.0 in SAIGE's image (the command is in that
+# script). The files depend on these versions: check the hashes. The files are not in the repository.
+# The PLINK 2 and BGEN files hold all 100,000 markers. The VCF and SAV files of the cohorts of 400,000 and 800,000
+# people hold 5,000 markers drawn with plink2 --thin-count 5000 --seed 1; the other VCF files hold all 100,000.
+# format: pgen = the genotype file of the PLINK 2 fileset, bgen = the BGEN file, vcf = the bgzip-compressed VCF
+# file, sav = the SAV file. sha256 is that of the genotype file itself (not of its index, variant or sample files).
+people	format	sha256
+5000	pgen	be24f08df3ead6e748c9b8e277825596f331b09643f5cbe65b552414d97b47fe
+5000	bgen	22970739870d2684974c4ae9b0491c509434dc3db2725c17c0d23651ded024c9
+5000	vcf	128a0f9b964c76a2f3f29456740adb4702775b44d435323ddcfd1f80d1d53c40
+50000	pgen	89f7ae708d5177d9dbd5a9205e0f284245015ab736aa48680abdf8800e81329f
+50000	bgen	3d7ea116a7dbc48ce3257071e4707be4fe80a6fc159f8547df9f02fc39dee37a
+50000	vcf	76fa66a80ea9cce1753569098fbf8459a3da7c3eb6636405d46cc4015598ef0d
+400000	pgen	c07fa80219b8cb93e1b44e824effe2fe9afd32445b2a32422b806d15e7f39d36
+400000	bgen	1054d2f1a3ce1dfc5e44142369c333774959ecf826ad4d935608ef912731c1f6
+400000	vcf	5acfcda1144909cf0140584a672bb53aa44aba827adb966bff09d94a1c07f948
+400000	sav	a1d5790f3eba7e8d6496c27d27a120c3a6fa0e9266fa2c0a77f63f0dff11672a
+800000	pgen	0ddc1625812422ff1cccb5e882b48b35e350700fbc578126118ddddde47b38a5
+800000	bgen	f202b0e2f6cb735b6f47753593c873a8af779e6d2c397321e2ef5d53f81b6326
+800000	vcf	523ca7069193d05b9b767c70ff14143b3fb9f2af470477501f44992d7d449587
+800000	sav	4ca4b3d4d8f67617847830051a7c786dc6848a78cd0f06964fe227b99204f4fa

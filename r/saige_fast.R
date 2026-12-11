@@ -122,6 +122,15 @@ export_sparse_grm <- function(sparseGRMFile, format = c("gcta", "grab"), outputP
 #                     GMMATmodelFile = "out.rda", varianceRatioFile = "out.varianceRatio.txt",
 #                     SAIGEOutputFile = "chr1.txt")
 #
+# SPAGMMATtest_fast() takes the genotype files SAIGE's function takes, under the same arguments:
+# a PLINK 1 fileset (bedFile, bimFile, famFile), a PLINK 2 fileset (pgenPrefix, with
+# AlleleOrder = "ref-first"), BGEN (bgenFile, bgenFileIndex, sampleFile), VCF (vcfFile,
+# vcfFileIndex, vcfField, with chrom) and SAV (savFile, savFileIndex, vcfField, with chrom):
+#
+#   SPAGMMATtest_fast(bgenFile = "g.bgen", bgenFileIndex = "g.bgen.bgi", sampleFile = "g.ids",
+#                     AlleleOrder = "ref-first", chrom = "1", GMMATmodelFile = "out.rda",
+#                     varianceRatioFile = "out.varianceRatio.txt", SAIGEOutputFile = "chr1.txt")
+#
 # Both write the files SAIGE's functions write and return nothing, as SAIGE's do. The defaults
 # are those of SAIGE's R functions, which differ from the defaults of its scripts in places
 # (isCovariateOffset is FALSE here and TRUE in step1_fitNULLGLMM.R). Like SAIGE's function,
@@ -175,7 +184,8 @@ fitNULLGLMM_fast <- function(plinkFile = "", bedFile = "", bimFile = "", famFile
     invisible(NULL)
 }
 
-SPAGMMATtest_fast <- function(bgenFile = "", bgenFileIndex = "", sampleFile = "", vcfFile = "", vcfFileIndex = "", savFile = "", savFileIndex = "",
+SPAGMMATtest_fast <- function(bgenFile = "", bgenFileIndex = "", sampleFile = "", vcfFile = "", vcfFileIndex = "", vcfField = "DS",
+                              savFile = "", savFileIndex = "",
                               bedFile = "", bimFile = "", famFile = "", pgenPrefix = "", AlleleOrder = "alt-first", idstoIncludeFile = "",
                               rangestoIncludeFile = "", chrom = "", max_missing = 0.15, impute_method = "best_guess", min_MAC = 0.5, min_MAF = 0,
                               min_Info = 0, is_imputed_data = FALSE, GMMATmodelFile = "", LOCO = TRUE, varianceRatioFile = "",
@@ -187,8 +197,8 @@ SPAGMMATtest_fast <- function(bgenFile = "", bgenFileIndex = "", sampleFile = ""
                               program = getOption("saige_fast.program", "saige_fast")) {
     program <- .saige_fast_program(program)
     ex <- function(f) if (nzchar(f)) path.expand(f) else f
-    values <- list(bgenFile = bgenFile, bgenFileIndex = bgenFileIndex, sampleFile = sampleFile, vcfFile = vcfFile, vcfFileIndex = vcfFileIndex,
-        savFile = savFile, savFileIndex = savFileIndex, bedFile = ex(bedFile), bimFile = ex(bimFile), famFile = ex(famFile), pgenPrefix = pgenPrefix,
+    values <- list(bgenFile = ex(bgenFile), bgenFileIndex = ex(bgenFileIndex), sampleFile = ex(sampleFile), vcfFile = ex(vcfFile), vcfFileIndex = ex(vcfFileIndex),
+        vcfField = vcfField, savFile = ex(savFile), savFileIndex = ex(savFileIndex), bedFile = ex(bedFile), bimFile = ex(bimFile), famFile = ex(famFile), pgenPrefix = ex(pgenPrefix),
         AlleleOrder = AlleleOrder, idstoIncludeFile = ex(idstoIncludeFile), rangestoIncludeFile = ex(rangestoIncludeFile), chrom = as.character(chrom),
         maxMissing = max_missing, impute_method = impute_method, minMAC = min_MAC, minMAF = min_MAF, minInfo = min_Info, is_imputed_data = is_imputed_data,
         GMMATmodelFile = ex(GMMATmodelFile), LOCO = LOCO, varianceRatioFile = ex(varianceRatioFile),

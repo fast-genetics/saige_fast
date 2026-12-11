@@ -101,8 +101,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "ruzstd"
+version = "0.8.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a7c1c839d570d835527c9a5e4db7cb2198683a988cb9d7293fc8674e6bd58fc8"
+dependencies = [
+ "twox-hash",
+]
+
+[[package]]
 name = "saige_fast"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "fast_base",
  "fast_libm",
@@ -111,6 +120,8 @@ dependencies = [
  "fast_rlib",
  "fast_rstats",
  "fast_superlu",
+ "flate2",
+ "ruzstd",
 ]
 
 [[package]]
@@ -118,6 +129,12 @@ name = "simd-adler32"
 version = "0.3.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
+
+[[package]]
+name = "twox-hash"
+version = "2.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "86a801b3cea342a06d468c8710662aa29e5e05e4f5c0d62f00bbb7f2ad7941c2"
 
 [[package]]
 name = "zlib-rs"

@@ -1,0 +1,128 @@
+vcf_q_ds_c1	q	--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --vcfField=DS --chrom=1
+vcf_b_ds_c2	b	--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --vcfField=DS --chrom=2
+vcf_q_gt_c1	q	--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --vcfField=GT --chrom=1
+vcf_b_gt_c3_more	b	--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --vcfField=GT --chrom=3 --is_output_moreDetails=TRUE
+vcf_q_imputed_info	q	--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --chrom=1 --is_imputed_data=TRUE --minInfo=0.6
+vcf_b_noloco_c2	b	--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --chrom=2 --LOCO=FALSE
+vcf_q_noloco_nochrom	q	--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --LOCO=FALSE
+vcf_q_no_index_arg	q	--vcfFile=in/v1.vcf.gz --chrom=1
+vcf_q_tbi_index	q	--vcfFile=in/v_tbi.vcf.gz --vcfFileIndex=in/v_tbi.vcf.gz.tbi --chrom=1
+vcf_q_ids_sorted	q	--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --chrom=1 --idstoIncludeFile=in/ids_vcf.txt
+vcf_q_ids_unsorted	q	--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --chrom=1 --idstoIncludeFile=in/ids_vcf_unsorted.txt
+vcf_b_ids_odd	b	--vcfFile=in/v_odd.vcf.gz --vcfFileIndex=in/v_odd.vcf.gz.csi --chrom=1 --idstoIncludeFile=in/ids_odd.txt
+vcf_q_ranges	q	--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --chrom=1 --rangestoIncludeFile=in/r_c1.txt
+vcf_q_ids_nomatch	q	--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --chrom=1 --idstoIncludeFile=in/ids_none.txt
+vcf_q_chunk7	q	--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --chrom=1 --markers_per_chunk=7
+vcf_q_big_chunk1000	q	--vcfFile=in/v_big.vcf.gz --vcfFileIndex=in/v_big.vcf.gz.csi --chrom=1 --markers_per_chunk=1000
+vcf_b_big_ids_chunk1000	b	--vcfFile=in/v_big.vcf.gz --vcfFileIndex=in/v_big.vcf.gz.csi --chrom=1 --idstoIncludeFile=in/ids_big.txt --markers_per_chunk=1000
+vcf_q_truncated_in_chrom	q	--vcfFile=in/v_trunc30.vcf.gz --vcfFileIndex=in/v_trunc30.vcf.gz.csi --chrom=1
+vcf_b_minmac5_er2	b	--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --chrom=1 --minMAC=5 --max_MAC_for_ER=2
+vcf_q_gt_maf_maxmiss	q	--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --vcfField=GT --chrom=2 --minMAF=0.02 --maxMissing=0.005
+vcf_q_gt_impmean	q	--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --vcfField=GT --chrom=1 --impute_method=mean
+vcf_b_impminor_zerod	b	--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --chrom=1 --impute_method=minor --dosage_zerod_cutoff=0.3 --dosage_zerod_MAC_cutoff=20
+vcf_q_chrname	q	--vcfFile=in/v_chr.vcf.gz --vcfFileIndex=in/v_chr.vcf.gz.csi --chrom=chr1
+vcf_q_chrname_mismatch	q	--vcfFile=in/v_chr.vcf.gz --vcfFileIndex=in/v_chr.vcf.gz.csi --chrom=1
+vcf_q_gtonly_field_ds	q	--vcfFile=in/v_gtonly.vcf.gz --vcfFileIndex=in/v_gtonly.vcf.gz.csi --vcfField=DS --chrom=1
+vcf_q_gtonly_field_gt	q	--vcfFile=in/v_gtonly.vcf.gz --vcfFileIndex=in/v_gtonly.vcf.gz.csi --vcfField=GT --chrom=1
+vcf_q_hds_only	q	--vcfFile=in/v_hds.vcf.gz --vcfFileIndex=in/v_hds.vcf.gz.csi --vcfField=DS --chrom=1
+vcf_q_odd_ds	q	--vcfFile=in/v_odd.vcf.gz --vcfFileIndex=in/v_odd.vcf.gz.csi --vcfField=DS --chrom=1
+vcf_b_odd_gt	b	--vcfFile=in/v_odd.vcf.gz --vcfFileIndex=in/v_odd.vcf.gz.csi --vcfField=GT --chrom=1
+vcf_q_odd_gt_noloco	q	--vcfFile=in/v_odd.vcf.gz --vcfFileIndex=in/v_odd.vcf.gz.csi --vcfField=GT --chrom=1 --LOCO=FALSE
+vcf_q_minmac0	q	--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --chrom=1 --minMAC=0
+vcf_q_alt_dot	q	--vcfFile=in/v_altdot.vcf.gz --vcfFileIndex=in/v_altdot.vcf.gz.csi --chrom=1
+vcf_q_truncated	q	--vcfFile=in/v_trunc.vcf.gz --vcfFileIndex=in/v_trunc.vcf.gz.csi --chrom=1
+vcf_q_plain_text	q	--vcfFile=in/v1.vcf --chrom=1
+vcf_q_sample_missing	q	--vcfFile=in/v_drop.vcf.gz --vcfFileIndex=in/v_drop.vcf.gz.csi --chrom=1
+vcf_q_field_gp	q	--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --vcfField=GP --chrom=1
+vcf_b_spacut05	b	--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --chrom=2 --SPAcutoff=0.5
+vcf_b_multi_gt	b	--vcfFile=in/v_multi.vcf.gz --vcfFileIndex=in/v_multi.vcf.gz.csi --vcfField=GT --chrom=1
+sav_q_ds_c1	q	--savFile=in/s1.sav --savFileIndex=in/s1.sav.s1r --vcfField=DS --chrom=1
+sav_b_gt_c2	b	--savFile=in/s1.sav --savFileIndex=in/s1.sav.s1r --vcfField=GT --chrom=2
+sav_q_no_index_arg	q	--savFile=in/s1.sav --chrom=1
+sav_q_wrong_index	q	--savFile=in/s1.sav --savFileIndex=in/s_odd.sav.s1r --chrom=1
+sav_b_odd_ds	b	--savFile=in/s_odd.sav --savFileIndex=in/s_odd.sav.s1r --vcfField=DS --chrom=1
+sav_q_odd_gt	q	--savFile=in/s_odd.sav --savFileIndex=in/s_odd.sav.s1r --vcfField=GT --chrom=1
+sav_q_ids	q	--savFile=in/s1.sav --savFileIndex=in/s1.sav.s1r --chrom=1 --idstoIncludeFile=in/ids_vcf.txt
+sav_q_imputed_info	q	--savFile=in/s1.sav --savFileIndex=in/s1.sav.s1r --chrom=1 --is_imputed_data=TRUE --minInfo=0.5
+sav_q_big_chunk1000	q	--savFile=in/s_big.sav --savFileIndex=in/s_big.sav.s1r --chrom=1 --markers_per_chunk=1000
+sav_q_truncated_in_chrom	q	--savFile=in/s_trunc30.sav --savFileIndex=in/s_trunc30.sav.s1r --chrom=1
+sav_q_ranges	q	--savFile=in/s1.sav --savFileIndex=in/s1.sav.s1r --chrom=1 --rangestoIncludeFile=in/r_c1.txt
+sav_q_truncated	q	--savFile=in/s_trunc.sav --savFileIndex=in/s_trunc.sav.s1r --chrom=1
+sav_b_noloco_more	b	--savFile=in/s1.sav --savFileIndex=in/s1.sav.s1r --chrom=3 --LOCO=FALSE --is_output_moreDetails=TRUE
+pgen_q_ds_c1	q	--pgenPrefix=in/p1 --AlleleOrder=ref-first --chrom=1
+pgen_b_ds_c2_more	b	--pgenPrefix=in/p1 --AlleleOrder=ref-first --chrom=2 --is_output_moreDetails=TRUE
+pgen_q_hard_c1	q	--pgenPrefix=in/p_hard --AlleleOrder=ref-first --chrom=1
+pgen_b_hard_noloco_all	b	--pgenPrefix=in/p_hard --AlleleOrder=ref-first --LOCO=FALSE
+pgen_q_allele_order_default	q	--pgenPrefix=in/p1 --chrom=1
+pgen_q_alt_first	q	--pgenPrefix=in/p1 --AlleleOrder=alt-first --chrom=1
+pgen_q_psam_fid	q	--pgenPrefix=in/p_fid --AlleleOrder=ref-first --chrom=1
+pgen_q_ids	q	--pgenPrefix=in/p1 --AlleleOrder=ref-first --chrom=1 --idstoIncludeFile=in/ids_pgen.txt
+pgen_q_ranges	q	--pgenPrefix=in/p1 --AlleleOrder=ref-first --chrom=1 --rangestoIncludeFile=in/r_c1.txt
+pgen_q_unsorted_noloco	q	--pgenPrefix=in/p_uns --AlleleOrder=ref-first --LOCO=FALSE
+pgen_q_unsorted_c2	q	--pgenPrefix=in/p_uns --AlleleOrder=ref-first --chrom=2
+pgen_b_multi_c1	b	--pgenPrefix=in/p_multi --AlleleOrder=ref-first --chrom=1
+pgen_q_multi_phased	q	--pgenPrefix=in/p_multiph --AlleleOrder=ref-first --chrom=1
+pgen_q_multi_with_dosage	q	--pgenPrefix=in/p_mixdos --AlleleOrder=ref-first --LOCO=FALSE
+pgen_q_lowercase_alleles	q	--pgenPrefix=in/p_lower --AlleleOrder=ref-first --chrom=1
+pgen_q_pvar_zst_only	q	--pgenPrefix=in/p_zst --AlleleOrder=ref-first --chrom=1
+pgen_q_truncated	q	--pgenPrefix=in/p_trunc --AlleleOrder=ref-first --chrom=1
+pgen_q_imputed_flag	q	--pgenPrefix=in/p1 --AlleleOrder=ref-first --chrom=1 --is_imputed_data=TRUE --minInfo=0.5
+pgen_b_big_chunk1000_er10	b	--pgenPrefix=in/p_big --AlleleOrder=ref-first --chrom=1 --markers_per_chunk=1000 --max_MAC_for_ER=10
+pgen_q_big_noloco_chunk1000	q	--pgenPrefix=in/p_big --AlleleOrder=ref-first --LOCO=FALSE --markers_per_chunk=1000
+pgen_q_sample_missing	q	--pgenPrefix=in/p_drop --AlleleOrder=ref-first --chrom=1
+pgen_q_hard_maxmiss	q	--pgenPrefix=in/p_hard --AlleleOrder=ref-first --chrom=2 --maxMissing=0.009
+pgen_q_c3_minmaf	q	--pgenPrefix=in/p1 --AlleleOrder=ref-first --chrom=3 --minMAF=0.01
+bgen_q_c1	q	--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --AlleleOrder=ref-first --chrom=1
+bgen_b_c2_more	b	--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --AlleleOrder=ref-first --chrom=2 --is_output_moreDetails=TRUE
+bgen_q_zstd_c3	q	--bgenFile=in/b_zstd.bgen --bgenFileIndex=in/b_zstd.bgen.bgi --AlleleOrder=ref-first --chrom=3
+bgen_q_allele_order_default	q	--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --chrom=1
+bgen_q_noloco_all	q	--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --AlleleOrder=ref-first --LOCO=FALSE
+bgen_q_unsorted_noloco	q	--bgenFile=in/b_uns.bgen --bgenFileIndex=in/b_uns.bgen.bgi --AlleleOrder=ref-first --LOCO=FALSE
+bgen_q_unsorted_c2	q	--bgenFile=in/b_uns.bgen --bgenFileIndex=in/b_uns.bgen.bgi --AlleleOrder=ref-first --chrom=2
+bgen_q_noids_samplefile	q	--bgenFile=in/b_noids.bgen --bgenFileIndex=in/b_noids.bgen.bgi --AlleleOrder=ref-first --sampleFile=in/s1col.txt --chrom=1
+bgen_q_noids_no_samplefile	q	--bgenFile=in/b_noids.bgen --bgenFileIndex=in/b_noids.bgen.bgi --AlleleOrder=ref-first --chrom=1
+bgen_q_samplefile_4col	q	--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --AlleleOrder=ref-first --sampleFile=in/s4col.sample --chrom=1
+bgen_q_samplefile_4col_id2	q	--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --AlleleOrder=ref-first --sampleFile=in/s4col_wrong.sample --chrom=1
+bgen_q_samplefile_2col	q	--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --AlleleOrder=ref-first --sampleFile=in/s2col.txt --chrom=1
+bgen_q_samplefile_short	q	--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --AlleleOrder=ref-first --sampleFile=in/s1col_short.txt --chrom=1
+bgen_q_chr01_chrom1	q	--bgenFile=in/b_chr01.bgen --bgenFileIndex=in/b_chr01.bgen.bgi --AlleleOrder=ref-first --chrom=1
+bgen_q_chr01_chrom01	q	--bgenFile=in/b_chr01.bgen --bgenFileIndex=in/b_chr01.bgen.bgi --AlleleOrder=ref-first --chrom=01
+bgen_q_ids_loco	q	--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --AlleleOrder=ref-first --chrom=1 --idstoIncludeFile=in/ids_bgen.txt
+bgen_q_big_ids_loco_chunk1000	q	--bgenFile=in/b_big.bgen --bgenFileIndex=in/b_big.bgen.bgi --AlleleOrder=ref-first --chrom=1 --idstoIncludeFile=in/ids_big.txt --markers_per_chunk=1000
+bgen_q_big_ids_noloco_chunk1000	q	--bgenFile=in/b_big.bgen --bgenFileIndex=in/b_big.bgen.bgi --AlleleOrder=ref-first --LOCO=FALSE --idstoIncludeFile=in/ids_big.txt --markers_per_chunk=1000
+bgen_b_big_chunk1000	b	--bgenFile=in/b_big.bgen --bgenFileIndex=in/b_big.bgen.bgi --AlleleOrder=ref-first --chrom=1 --markers_per_chunk=1000
+bgen_q_big_ranges_noloco_chunk1000	q	--bgenFile=in/b_big.bgen --bgenFileIndex=in/b_big.bgen.bgi --AlleleOrder=ref-first --LOCO=FALSE --rangestoIncludeFile=in/r_big.txt --markers_per_chunk=1000
+bgen_q_truncated_in_chrom	q	--bgenFile=in/b_trunc30.bgen --bgenFileIndex=in/b_trunc30.bgen.bgi --AlleleOrder=ref-first --chrom=1
+bgen_q_layout1_samplefile	q	--bgenFile=in/b_layout1.bgen --bgenFileIndex=in/b_layout1.bgen.bgi --AlleleOrder=ref-first --sampleFile=in/b_layout1.sample --chrom=1
+bgen_q_ids_noloco	q	--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --AlleleOrder=ref-first --LOCO=FALSE --idstoIncludeFile=in/ids_bgen.txt
+bgen_q_ranges_loco	q	--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --AlleleOrder=ref-first --chrom=1 --rangestoIncludeFile=in/r_c1.txt
+bgen_q_ranges_two_lines_noloco	q	--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --AlleleOrder=ref-first --LOCO=FALSE --rangestoIncludeFile=in/r_multi.txt
+bgen_q_ranges_other_chrom	q	--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --AlleleOrder=ref-first --chrom=1 --rangestoIncludeFile=in/r_c2.txt
+bgen_q_imputed_info	q	--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --AlleleOrder=ref-first --chrom=1 --is_imputed_data=TRUE --minInfo=0.7
+bgen_b_chunk9	b	--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --AlleleOrder=ref-first --chrom=1 --markers_per_chunk=9
+bgen_q_layout1	q	--bgenFile=in/b_layout1.bgen --bgenFileIndex=in/b_layout1.bgen.bgi --AlleleOrder=ref-first --chrom=1
+bgen_q_phased	q	--bgenFile=in/b_phased.bgen --bgenFileIndex=in/b_phased.bgen.bgi --AlleleOrder=ref-first --chrom=1
+bgen_q_bits16	q	--bgenFile=in/b_bits16.bgen --bgenFileIndex=in/b_bits16.bgen.bgi --AlleleOrder=ref-first --chrom=1
+bgen_q_multiallelic_at30	q	--bgenFile=in/b_multi.bgen --bgenFileIndex=in/b_multi.bgen.bgi --AlleleOrder=ref-first --chrom=1
+bgen_q_multiallelic_at1500_chunk1000	q	--bgenFile=in/b_multibig.bgen --bgenFileIndex=in/b_multibig.bgen.bgi --AlleleOrder=ref-first --chrom=1 --markers_per_chunk=1000
+bgen_q_ploidy1	q	--bgenFile=in/b_ploidy.bgen --bgenFileIndex=in/b_ploidy.bgen.bgi --AlleleOrder=ref-first --chrom=1
+bgen_q_uncompressed	q	--bgenFile=in/b_nocomp.bgen --bgenFileIndex=in/b_nocomp.bgen.bgi --AlleleOrder=ref-first --chrom=1
+bgen_q_truncated	q	--bgenFile=in/b_trunc.bgen --bgenFileIndex=in/b_trunc.bgen.bgi --AlleleOrder=ref-first --chrom=1
+bgen_q_sample_missing	q	--bgenFile=in/b_drop.bgen --bgenFileIndex=in/b_drop.bgen.bgi --AlleleOrder=ref-first --chrom=1
+bgen_b_zerod_mean	b	--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --AlleleOrder=ref-first --chrom=1 --dosage_zerod_cutoff=0.35 --dosage_zerod_MAC_cutoff=15 --impute_method=mean
+rnd01_vcf_q	q	--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --chrom=3 --vcfField=DS --dosage_zerod_MAC_cutoff=40 --impute_method=mean --markers_per_chunk=2000 --maxMissing=0.5 --minMAF=0.05
+rnd02_vcf_q	q	--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --chrom=1 --vcfField=GT --minMAC=10
+rnd03_vcf_b	b	--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --chrom=3 --vcfField=GT --LOCO=FALSE --is_imputed_data=TRUE --maxMissing=0.5 --max_MAC_for_ER=0 --minMAF=0.05
+rnd04_vcf_b	b	--vcfFile=in/v1.vcf.gz --vcfFileIndex=in/v1.vcf.gz.csi --chrom=3 --vcfField=GT --maxMissing=0.5
+rnd05_sav_q	q	--savFile=in/s1.sav --savFileIndex=in/s1.sav.s1r --chrom=1 --vcfField=DS --LOCO=FALSE --SPAcutoff=3 --is_output_moreDetails=TRUE --maxMissing=0.01 --max_MAC_for_ER=8
+rnd06_sav_q	q	--savFile=in/s1.sav --savFileIndex=in/s1.sav.s1r --chrom=1 --vcfField=DS --is_imputed_data=TRUE
+rnd07_sav_b	b	--savFile=in/s1.sav --savFileIndex=in/s1.sav.s1r --chrom=1 --vcfField=GT --dosage_zerod_cutoff=0
+rnd08_sav_b	b	--savFile=in/s1.sav --savFileIndex=in/s1.sav.s1r --chrom=1 --vcfField=GT --impute_method=mean --is_output_moreDetails=TRUE --markers_per_chunk=1000 --maxMissing=0.01 --minMAF=0.005
+rnd09_pgen_q	q	--pgenPrefix=in/p1 --AlleleOrder=ref-first --chrom=2 --SPAcutoff=3 --dosage_zerod_MAC_cutoff=40 --impute_method=mean
+rnd10_pgen_q	q	--pgenPrefix=in/p1 --AlleleOrder=ref-first --chrom=3 --LOCO=FALSE --markers_per_chunk=2000 --minMAC=10
+rnd11_pgen_b	b	--pgenPrefix=in/p1 --AlleleOrder=ref-first --chrom=3 --LOCO=FALSE --is_output_moreDetails=TRUE --maxMissing=0.01 --minInfo=0.8 --minMAC=3
+rnd12_pgen_b	b	--pgenPrefix=in/p_hard --AlleleOrder=ref-first --chrom=1 --SPAcutoff=1 --impute_method=mean --is_output_moreDetails=TRUE
+rnd13_bgen_q	q	--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --AlleleOrder=ref-first --chrom=2 --is_imputed_data=TRUE
+rnd14_bgen_q	q	--bgenFile=in/b_zstd.bgen --bgenFileIndex=in/b_zstd.bgen.bgi --AlleleOrder=ref-first --chrom=3 --SPAcutoff=3 --impute_method=mean --markers_per_chunk=2000 --minInfo=0.8 --minMAC=10
+rnd15_bgen_b	b	--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --AlleleOrder=ref-first --chrom=3 --SPAcutoff=3 --dosage_zerod_MAC_cutoff=3 --is_imputed_data=TRUE --max_MAC_for_ER=8 --minMAC=3
+rnd16_bgen_b	b	--bgenFile=in/b1.bgen --bgenFileIndex=in/b1.bgen.bgi --AlleleOrder=ref-first --chrom=1 --SPAcutoff=3 --is_imputed_data=TRUE --markers_per_chunk=2000

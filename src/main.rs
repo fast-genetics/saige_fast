@@ -29,7 +29,7 @@ const HELP: &str = "saige_fast: three steps of SAIGE with SAIGE's files: the spa
       --famFile=<file>  the family IDs for --format=gcta (without it the sample ID is used twice)
       For R (STAAR, GMMAT, GENESIS): read_sparse_grm() of r/saige_fast.R.
 
-  saige_fast selftest      a bundled case against the stored result of SAIGE
+  saige_fast selftest      bundled cases against the stored results of SAIGE
   saige_fast --version
 
 Options may be written --name=value or --name value.";
@@ -140,7 +140,7 @@ fn export(argv: &[String]) -> Result<(), String> {
 }
 
 /// A bundled fileset of 101 people through both paths of the program, against what SAIGE
-/// 1.5.1 wrote for it (tests/key).
+/// 1.5.1 wrote for it (tests/key), and one case of step 2 against SAIGE 1.5.3.
 fn selftest() -> Result<(), String> {
     const BED: &[u8] = include_bytes!("../tests/key/sets/n101.bed");
     const BIM: &[u8] = include_bytes!("../tests/key/sets/n101.bim");
@@ -162,10 +162,39 @@ fn selftest() -> Result<(), String> {
             println!("selftest: {name}, {path}: {}", if ok { "the bytes of SAIGE 1.5.1" } else { "DIFFERENT from SAIGE 1.5.1" });
         }
     }
+    let ok = match selftest_step2(&dir) {
+        Ok(same) => same,
+        Err(e) => { eprintln!("selftest: step 2 stopped: {e}"); false }
+    };
+    if !ok { bad += 1; }
+    println!("selftest: step 2 on a PLINK 2 fileset with dosages, 3 threads: {}", if ok { "the bytes of SAIGE 1.5.3" } else { "DIFFERENT from SAIGE 1.5.3" });
     let _ = std::fs::remove_dir_all(&dir);
-    if bad > 0 { return Err(format!("selftest failed: {bad} of 4 results differ from the stored results of SAIGE")); }
+    if bad > 0 { return Err(format!("selftest failed: {bad} of 5 results differ from the stored results of SAIGE")); }
     println!("selftest passed");
     Ok(())
+}
+
+/// Step 2 on one of the other genotype formats: the bundled fileset of 240 simulated people
+/// as a PLINK 2 fileset with made-up dosages, with a model of SAIGE 1.5.3, against the result
+/// file SAIGE wrote for it (the case sf_pgen_noloco of validation/step2/cases_small_formats.txt).
+fn selftest_step2(dir: &std::path::Path) -> Result<bool, String> {
+    const PGEN: &[u8] = include_bytes!("../tests/key/step12/fmt/d.pgen");
+    const PVAR: &[u8] = include_bytes!("../tests/key/step12/fmt/d.pvar");
+    const PSAM: &[u8] = include_bytes!("../tests/key/step12/fmt/d.psam");
+    const MODEL: &[u8] = include_bytes!("../tests/key/step12/s1/sb_noloco_nocov.rda");
+    const RATIO: &[u8] = include_bytes!("../tests/key/step12/s1/sb_noloco_nocov.varianceRatio.txt");
+    const WANT: &[u8] = include_bytes!("../tests/key/step12/s2f/sf_pgen_noloco.txt");
+    let p = |f: &str| dir.join(f).to_string_lossy().to_string();
+    for (f, b) in [("d.pgen", PGEN), ("d.pvar", PVAR), ("d.psam", PSAM), ("model.rda", MODEL), ("model.varianceRatio.txt", RATIO)] {
+        std::fs::write(p(f), b).map_err(|e| e.to_string())?;
+    }
+    let a: HashMap<String, String> = [
+        ("pgenPrefix", p("d")), ("AlleleOrder", "ref-first".to_string()), ("LOCO", "FALSE".to_string()),
+        ("minMAF", "0".to_string()), ("minMAC", "0.5".to_string()), ("nThreads", "3".to_string()),
+        ("GMMATmodelFile", p("model.rda")), ("varianceRatioFile", p("model.varianceRatio.txt")), ("SAIGEOutputFile", p("out.txt")),
+    ].into_iter().map(|(k, v)| (k.to_string(), v)).collect();
+    saige_fast::step2::run(a)?;
+    Ok(std::fs::read(p("out.txt")).map_err(|e| e.to_string())? == WANT)
 }
 
 fn main() {

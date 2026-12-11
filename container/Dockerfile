@@ -8,6 +8,9 @@ COPY src ./src
 # selftest has bundled cases compiled in
 COPY tests/key/cases ./tests/key/cases
 COPY tests/key/sets ./tests/key/sets
+COPY tests/key/step12/fmt ./tests/key/step12/fmt
+COPY tests/key/step12/s1 ./tests/key/step12/s1
+COPY tests/key/step12/s2f ./tests/key/step12/s2f
 RUN cargo build --release --locked
 
 FROM debian:bookworm-slim

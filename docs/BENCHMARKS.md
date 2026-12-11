@@ -412,6 +412,68 @@ byte (at 50,000 on one thread, at 400,000 and 800,000 on 32 threads). At 400,000
 saige_fast was not run on one thread, and SAIGE ran on the other processor (see
 "Machines"): those rows show wall time against wall time, not CPU against CPU.
 
+### Step 2 on the other genotype formats
+
+**Simulated cohorts**, as everything in this section. The cohorts of 400,000 and 800,000
+people of `validation/synthetic/cohorts.tsv` were written in the other formats with
+`validation/synthetic/make_formats.sh` (PLINK 2 2.0.0-a.7.8 for the PLINK 2 fileset, the
+BGEN file with 8 bits and zlib, and the VCF file with `GT`; bgenix 1.1.7 for the BGEN index;
+bcftools 1.25 for the CSI index; the SAV file from the VCF with savvy 2.2.0 of SAIGE's
+image). The PLINK, PGEN and BGEN files hold the 100,000 markers; the VCF and SAV files hold
+5,000 of them (drawn with `--thin-count 5000 --seed 1` of PLINK 2), so their rows are not
+comparable with the other three. The hashes of the genotype files of every cohort are in
+`validation/synthetic/cohorts_formats.tsv`.
+
+Measured with `validation/bench_formats.sh`: one tool, one format and one model per run,
+timed alone with `/usr/bin/time`, the two tools in separate containers of SAIGE's image.
+Every marker is tested with SAIGE's model of the cohort, without leaving chromosomes out
+(`--LOCO=FALSE --minMAF=0 --minMAC=0.5`; `--vcfField=GT` for VCF and SAV). SAIGE runs on one
+thread, as everywhere in step 2; saige_fast on one thread and on several. Because the two
+tools ran in separate containers, they can land on different processors (see "Machines").
+
+| People | Trait | Format | Markers | SAIGE, 1 thread: CPU | wall | peak | saige_fast, 1 thread: CPU | wall | saige_fast, more threads: CPU | wall | peak | Result file |
+|---:|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 400,000 | quantitative | PLINK | 100,000 | 934 s | 958 s | 0.54 GB | 691 s | 706 s | 785 s (32) | 32.5 s | 1.65 GB | same bytes |
+| 400,000 | quantitative | PGEN | 100,000 | 1,016 s | 1,044 s | 0.52 GB | 793 s | 808 s | 923 s (32) | 39.9 s | 1.66 GB | same bytes |
+| 400,000 | quantitative | BGEN | 100,000 | 1,200 s | 1,236 s | 0.49 GB | 984 s | 1,003 s | 1,411 s (32) | 56.6 s | 1.76 GB | same bytes |
+| 400,000 | quantitative | VCF | 5,000 | 936 s | 962 s | 0.59 GB | 124 s | 127 s | 172 s (32) | 17.6 s | 2.34 GB | same bytes |
+| 400,000 | quantitative | SAV | 5,000 | 761 s | 784 s | 0.59 GB | 69.2 s | 71.6 s | 120 s (32) | 18.4 s | 2.07 GB | same bytes |
+| 400,000 | binary | PLINK | 100,000 | 1,101 s | 1,129 s | 0.86 GB | 787 s | 803 s | 938 s (32) | 46.4 s | 1.91 GB | same bytes |
+| 400,000 | binary | PGEN | 100,000 | 1,180 s | 1,213 s | 0.81 GB | 949 s | 966 s | 1,713 s (32) | 77.3 s | 2.05 GB | same bytes |
+| 400,000 | binary | BGEN | 100,000 | 1,470 s | 1,508 s | 0.87 GB | 1,159 s | 1,181 s | 2,049 s (32) | 83.7 s | 2.10 GB | same bytes |
+| 400,000 | binary | VCF | 5,000 | 860 s | 883 s | 0.87 GB | 133 s | 137 s | 181 s (32) | 20.2 s | 2.59 GB | same bytes |
+| 400,000 | binary | SAV | 5,000 | 689 s | 707 s | 0.87 GB | 75.1 s | 77.3 s | 140 s (32) | 22.5 s | 2.32 GB | same bytes |
+| 800,000 | quantitative | PLINK | 100,000 | 1,960 s | 2,008 s | 0.69 GB | 1,203 s | 1,228 s | 2,216 s (32) | 85.2 s | 3.32 GB | same bytes |
+| 800,000 | quantitative | PGEN | 100,000 | 1,894 s | 1,955 s | 0.70 GB | 1,608 s | 1,641 s | 2,412 s (32) | 111 s | 3.35 GB | same bytes |
+| 800,000 | quantitative | BGEN | 100,000 | 2,616 s | 2,681 s | 0.66 GB | 1,935 s | 1,983 s | 3,007 s (32) | 127 s | 3.52 GB | same bytes |
+| 800,000 | quantitative | VCF | 5,000 | 2,664 s | 2,725 s | 0.84 GB | 264 s | 270 s | 385 s (32) | 33.7 s | 4.47 GB | same bytes |
+| 800,000 | quantitative | SAV | 5,000 | 2,742 s | 2,806 s | 0.84 GB | 150 s | 154 s | 307 s (32) | 38.6 s | 4.01 GB | same bytes |
+| 800,000 | binary | PLINK | 100,000 | 2,320 s | 2,376 s | 1.37 GB | 1,302 s | 1,330 s | 2,316 s (32) | 96.1 s | 3.75 GB | same bytes |
+| 800,000 | binary | PGEN | 100,000 | 2,244 s | 2,297 s | 1.39 GB | 1,870 s | 1,909 s | 3,859 s (32) | 175 s | 4.13 GB | same bytes |
+| 800,000 | binary | BGEN | 100,000 | 2,933 s | 3,003 s | 1.36 GB | 1,952 s | 2,002 s | 3,716 s (32) | 156 s | 4.23 GB | same bytes |
+| 800,000 | binary | VCF | 5,000 | 2,335 s | 2,377 s | 1.32 GB | 285 s | 293 s | 484 s (32) | 40.9 s | 5.00 GB | same bytes |
+| 800,000 | binary | SAV | 5,000 | 2,575 s | 2,624 s | 1.32 GB | 165 s | 170 s | 357 s (32) | 43.8 s | 4.53 GB | same bytes |
+
+In all 20 rows the result file of saige_fast is SAIGE's byte for byte, on one thread and on
+32. All runs landed on the same processor generation (Zen 3) except saige_fast on the PLINK
+fileset of 800,000 people (Zen 4), so that row's ratio leans towards saige_fast. On one
+thread saige_fast needs 1.2 to 1.4 times less CPU time than SAIGE for PLINK, PGEN and BGEN
+at 400,000 people and 1.2 to 1.5 times less at 800,000 (1.6 to 1.8 for the PLINK row on the
+newer processor): there the time is the tests, which are the same arithmetic. For VCF it is
+6.5 to 10 times less and for SAV 9 to 18 times less, because SAIGE spends most of its time
+reading these two formats. With 32 threads the wall time is 13 to 30 times shorter than
+SAIGE's for PLINK, PGEN and BGEN, 44 to 81 times for VCF and 31 to 73 times for SAV. The 32
+threads together use 1.1 to 2.2 times the CPU time of one thread (they share the memory
+bandwidth of the machine). Peak memory on one thread is 0.36 to 0.75 GB, at or below
+SAIGE's; with 32 threads it is 1.7 to 5.2 GB, 2.2 to 5.4 times SAIGE's (each thread holds
+the markers of its part of a batch as one 8-byte value per person).
+
+What the threads can do differs by format, whatever the numbers: for BGEN the threads
+decompress and decode the markers; for PGEN one thread reads the records in order and the threads decode them; for VCF one thread cuts the
+file into records, the columns of the samples are parsed on the worker threads and the BGZF
+blocks are inflated ahead in parallel; for SAV the zstd frames are decoded in order and the
+vectors of a record are expanded in the workers.
+
 ### Step 1 with a sparse relationship matrix, 50,000 people
 
 The matrix of `createSparseGRM` of the same cohort (19,054 related pairs above 0.125), one

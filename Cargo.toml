@@ -1,6 +1,6 @@
 [package]
 name = "saige_fast"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 description = "Three steps of SAIGE with SAIGE's files: the sparse relationship matrix, the null model and the single-variant tests, faster"
@@ -14,6 +14,8 @@ fast_openblas = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.
 fast_r_openblas = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.14.0" }
 fast_libm = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.14.0" }
 fast_superlu = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.14.0" }
+flate2 = "1"
+ruzstd = "0.8"
 
 [profile.release]
 opt-level = 3
