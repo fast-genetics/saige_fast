@@ -8,6 +8,9 @@ pub const HELP: &str = "  saige_fast fitNULLGLMM --plinkFile=<prefix> --phenoFil
       Step 1 of SAIGE 1.5.3 (step1_fitNULLGLMM.R) with the full relationship matrix, or with a sparse one
       (--useSparseGRMtoFitNULL=TRUE --sparseGRMFile=<.mtx> --sparseGRMSampleIDFile=<file> [--relatednessCutoff]): the null model
       <prefix>.rda and the variance ratios <prefix>.varianceRatio.txt, both read by step 2 of SAIGE.
+      With --useSparseGRMforVarRatio=TRUE --sparseGRMFile=<.mtx> --sparseGRMSampleIDFile=<file> the model is
+      fitted with the full matrix, and the variance ratio file also gets the rows \"sparse\" that step 2 with a
+      sparse matrix needs.
       The options have SAIGE's names and defaults:
       --plinkFile | --bedFile --bimFile --famFile, --phenoFile, --phenoCol, --sampleIDColinphenoFile (IID),
       --traitType=binary|quantitative (binary), --invNormalize (FALSE), --covarColList=a,b, --qCovarColList=a,
@@ -18,8 +21,10 @@ pub const HELP: &str = "  saige_fast fitNULLGLMM --plinkFile=<prefix> --phenoFil
       --includeNonautoMarkersforVarRatio (FALSE), --minMAFforGRM (0.01), --maxMissingRateforGRM (0.15),
       --minCovariateCount (-1), --isDiagofKinSetAsOne (FALSE), --SampleIDIncludeFile,
       --outputPrefix_varRatio, --IsOverwriteVarianceRatioFile (FALSE), --nThreads, --memoryChunk, --SPAcutoff
-      Not ported, and refused when asked for: survival traits, a sparse matrix for the variance ratios
-      only, --usePCGwithSparseGRM=TRUE, sex-specific runs, --isLowMemLOCO=TRUE, --skipModelFitting=TRUE.";
+      Not ported, and refused when asked for: survival traits, --useSparseGRMforVarRatio=TRUE together with
+      --useSparseGRMtoFitNULL=TRUE, --skipVarianceRatioEstimation=TRUE with --useSparseGRMtoFitNULL=TRUE,
+      --sparseGRMFile without either option, --usePCGwithSparseGRM=TRUE, sex-specific runs, --isLowMemLOCO=TRUE,
+      --skipModelFitting=TRUE.";
 
 fn logical(v: &str, name: &str) -> Result<bool, String> {
     match v { "TRUE" | "T" | "true" | "True" => Ok(true), "FALSE" | "F" | "false" | "False" => Ok(false), _ => Err(format!("--{name}={v}: TRUE or FALSE is needed")) }

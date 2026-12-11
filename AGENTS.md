@@ -146,7 +146,7 @@ Refused with a message: `--traitType=survival` and the other trait types,
 `--useSparseGRMforVarRatio=TRUE` together with `--useSparseGRMtoFitNULL=TRUE`, a matrix for
 which R would leave the Cholesky factorisation for another route (a pivot that is exactly
 zero, the ordering of METIS), `--sparseGRMFile` without either option,
-`--usePCGwithSparseGRM=TRUE`, `--skipVarianceRatioEstimation=TRUE` with a sparse matrix, `--isLowMemLOCO=TRUE`, `--skipModelFitting=TRUE`, the
+`--usePCGwithSparseGRM=TRUE`, `--skipVarianceRatioEstimation=TRUE` with a fit on the sparse matrix, `--isLowMemLOCO=TRUE`, `--skipModelFitting=TRUE`, the
 sex-specific options, more than 32 covariates fitted in the mixed model
 (`--isCovariateOffset=FALSE`), sample IDs outside printable ASCII.
 
