@@ -106,9 +106,15 @@ notices (`THIRD_PARTY.md` there):
   `fast_cholmod` (fast_core 0.17.0), for the variance ratios of step 1 with
   `--useSparseGRMforVarRatio=TRUE` (`src/step1/varratio.rs`, which follows `getSparseSigma()`
   and `extractVarianceRatio()` of `R/SAIGE_fitGLMM_fast.R`).
-* Boost 1.90 (Boost Software License): no code was followed; the two functions SAIGE takes
-  from it (the upper tail of the chi-square distribution with one degree of freedom, the
-  normal quantile) are computed from their definitions in `src/step2/num.rs`.
+* Boost 1.90 (Boost Software License): for the single-variant tests no code was followed;
+  the two functions SAIGE takes from it there (the upper tail of the chi-square distribution
+  with one degree of freedom, the normal quantile) are computed from their definitions in
+  `src/step2/num.rs`. For the set tests (fast_core 0.19.0) the density of the beta
+  distribution and the Cauchy distribution follow Boost's code as the R package BH 1.90.0-1
+  holds it (`fast_boost::v190`), on the `long double` functions of glibc 2.31 (LGPL-2.1 or
+  later; `fast_libm::v231::x87`); with them R 4.5.2's `dbeta`, `qchisq(log.p = TRUE)` and
+  `as.numeric()` (`fast_rlib::nmath::r452`, `fast_rstats::text`) and data.table 1.18.6.1's
+  `fwrite()` of a number (MPL-2.0; `fast_base::fwrite`).
 * The R package Matrix 1.7-4 with SuiteSparse CHOLMOD (the Check module, LGPL-2.1 or later):
   the file `writeMM()` writes for a symmetric sparse matrix (`fast_rstats::matrixmarket`).
 

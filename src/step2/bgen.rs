@@ -327,7 +327,7 @@ struct Decode {
 /// A marker as it lies in the file: its texts and its compressed probabilities.
 struct Raw { chr: String, position: u32, id: String, first_allele: String, second_allele: String, d: usize, z: Vec<u8> }
 
-struct Bgen {
+pub(crate) struct Bgen {
     file: BufReader<std::fs::File>,
     dec: Arc<Decode>,
     index: String,
@@ -345,7 +345,9 @@ struct Bgen {
 }
 
 /// `setGenoInput()` for a BGEN file, up to and with `setBGENobjInCPP()`.
-pub fn open(o: &Opts, model_ids: &[String]) -> Result<Box<dyn Source>, String> {
+pub fn open(o: &Opts, model_ids: &[String]) -> Result<Box<dyn Source>, String> { Ok(Box::new(open_bgen(o, model_ids)?)) }
+
+pub(crate) fn open_bgen(o: &Opts, model_ids: &[String]) -> Result<Bgen, String> {
     // checkGenoInput
     if !std::path::Path::new(&o.bgen).exists() { return Err(format!("ERROR! bgenFile {} does not exsit\n", o.bgen)); }
     if !std::path::Path::new(&o.bgen_index).exists() { return Err(format!("ERROR! bgenFileIndex {} does not exsit\n", o.bgen_index)); }
@@ -380,10 +382,47 @@ pub fn open(o: &Opts, model_ids: &[String]) -> Result<Box<dyn Source>, String> {
     let mut lut = [0f64; 256];
     for (i, l) in lut.iter_mut().enumerate() { *l = i as f64 / 255.0; }
     let dec = Arc::new(Decode { path: o.bgen.clone(), zstd: compression == 2, n0: samples.len(), pos_in_model, n: model_ids.len(), lut, imputed: o.imputed });
-    Ok(Box::new(Bgen {
+    Ok(Bgen {
         file, dec, index: o.bgen_index.clone(), chrom: o.chrom.clone(), loco: o.loco, markers_per_chunk: o.chunk, include,
         rows: Vec::new(), chunks: 0, limited: true, chunk: 0, at: 0,
-    }))
+    })
+}
+
+/// The set tests (`SAIGE.Region()`).
+impl Bgen {
+    /// The table of markers R builds from the index: the rows of `SELECT ... FROM Variant`
+    /// (`WHERE chromosome = ?` with `--chrom`), with the ID `chromosome:position:allele2:allele1`,
+    /// a second ID with the alleles the other way round, the place of the marker in the file
+    /// and the place behind it.
+    pub(crate) fn region_info(&self) -> Result<super::region::MarkerInfo, String> {
+        let mut rows = Vec::new();
+        let index = self.index.clone();
+        walk_variants(&index, &mut |r| {
+            if !self.chrom.is_empty() && r.chr != self.chrom.as_bytes() { return Ok(()); }
+            if r.start < 0 || r.size < 0 { return Err("a row of Variant has a negative place in the file".to_string()); }
+            let t = |b: &[u8]| String::from_utf8_lossy(b).into_owned();
+            let (chr, a1, a2) = (t(r.chr), t(r.a1), t(r.a2));
+            rows.push(super::region::InfoRow { id: format!("{chr}:{}:{a2}:{a1}", r.pos), id2: Some(format!("{chr}:{}:{a1}:{a2}", r.pos)), chrom: chr, pos: r.pos,
+                                               gi: r.start as u64, gi_prev: (r.start + r.size) as u64 });
+            Ok(())
+        }).map_err(|e| format!("bgenFileIndex {index}: {e}"))?;
+        // setkeyv(markerInfo, c("ID", "ID2"))
+        rows.sort_by(|a, b| (a.id.as_bytes(), a.id2.as_ref().map(|s| s.as_bytes())).cmp(&(b.id.as_bytes(), b.id2.as_ref().map(|s| s.as_bytes()))));
+        Ok(super::region::MarkerInfo { rows, numeric_chrom: false })
+    }
+
+    /// `getOneMarker(gIndex_prev, gIndex, ...)`: the marker at a place of the file.
+    pub(crate) fn region_read(&mut self, g_index: u64, g_index_prev: u64) -> Result<Option<Variant>, String> {
+        if g_index > 0 {
+            if g_index_prev > 0 {
+                let step = g_index.wrapping_sub(g_index_prev);
+                if step > 0 { let _ = self.file.seek_relative(step as i64); }
+            } else {
+                let _ = self.file.seek(SeekFrom::Start(g_index));
+            }
+        }
+        match self.fetch()? { Some(raw) => self.dec.variant(raw).map(Some), None => Ok(None) }
+    }
 }
 
 impl Bgen {

@@ -1,0 +1,24 @@
+GENE1 var rs1_1 rs1_2 rs1_3 rs1_4 rs1_5 rs1_6 rs1_7 rs1_8 rs1_9 rs1_10 rs1_11 rs1_12 rs1_13 rs1_14 rs1_15 rs1_16 rs1_17 rs1_18 rs1_19 rs1_20 rs1_21 rs1_22 rs1_23 rs1_24 rs1_25 rs1_26 rs1_27 rs1_28 rs1_29 rs1_30 rs1_31 rs1_32
+GENE1 anno missense missense lof missense missense missense missense missense synonymous synonymous synonymous lof synonymous synonymous missense lof lof lof synonymous synonymous lof missense synonymous synonymous synonymous missense missense synonymous synonymous synonymous synonymous missense
+GENE2 var rs1_33 rs1_34 rs1_35 rs1_36 rs1_37 rs1_38 rs1_39 rs1_40 rs1_41 rs1_42 rs1_43 rs1_44 rs1_45 rs1_46 rs1_47 rs1_48 rs1_49 rs1_50 rs1_51 rs1_52 rs1_53 rs1_54 rs1_55 rs1_56
+GENE2 anno synonymous lof synonymous synonymous lof missense missense lof missense synonymous lof missense lof missense synonymous missense lof lof missense lof lof missense synonymous missense
+GENE3 var rs1_57 rs1_58 rs1_59 rs1_60 rs1_61 rs1_62 rs1_63 rs1_64 rs1_65 rs1_66 rs1_67 rs1_68 rs1_69 rs1_70 rs1_71 rs1_72 rs1_73 rs1_74 rs1_75 rs1_76 rs1_77 rs1_78 rs1_79 rs1_80 rs1_81 rs1_82 rs1_83 rs1_84
+GENE3 anno lof synonymous synonymous lof synonymous synonymous lof missense missense synonymous synonymous synonymous missense lof synonymous missense synonymous lof missense synonymous synonymous missense missense missense synonymous lof synonymous missense
+GENE4 var rs1_85 rs1_86 rs1_87 rs1_88 rs1_89 rs1_90 rs1_91 rs1_92 rs1_93 rs1_94 rs1_95 rs1_96 rs1_97 rs1_98 rs1_99 rs1_100
+GENE4 anno missense synonymous missense lof synonymous missense missense missense missense missense lof missense lof synonymous lof synonymous
+GENE5 var rs1_101 rs1_102 rs1_103 rs1_104 rs1_105 rs1_106 rs1_107 rs1_108 rs1_109 rs1_110 rs1_111 rs1_112 rs1_113 rs1_114 rs1_115 rs1_116 rs1_117 rs1_118 rs1_119 rs1_120
+GENE5 anno missense synonymous missense synonymous missense missense synonymous missense missense synonymous missense missense lof synonymous missense lof synonymous lof synonymous synonymous
+GENE6 var rs2_1 rs2_2 rs2_3 rs2_4 rs2_5 rs2_6 rs2_7 rs2_8 rs2_9 rs2_10 rs2_11 rs2_12
+GENE6 anno lof lof missense missense missense synonymous missense lof missense lof lof missense
+GENE7 var rs2_13 rs2_14 rs2_15 rs2_16 rs2_17 rs2_18 rs2_19 rs2_20 rs2_21 rs2_22
+GENE7 anno lof missense synonymous synonymous missense synonymous lof synonymous synonymous synonymous
+GENE8 var rs2_23 rs2_24 rs2_25 rs2_26 rs2_27 rs2_28 rs2_29 rs2_30 rs2_31 rs2_32 rs2_33 rs2_34 rs2_35 rs2_36 rs2_37 rs2_38 rs2_39 rs2_40 rs2_41 rs2_42 rs2_43 rs2_44 rs2_45 rs2_46 rs2_47 rs2_48 rs2_49 rs2_50 rs2_51 rs2_52 rs2_53 rs2_54 rs2_55 rs2_56
+GENE8 anno missense synonymous missense lof synonymous synonymous lof synonymous synonymous missense missense missense missense lof missense missense missense lof missense missense missense missense missense missense missense synonymous synonymous missense synonymous lof missense lof lof missense
+GENE9 var rs2_57 rs2_58 rs2_59 rs2_60 rs2_61 rs2_62
+GENE9 anno missense missense lof missense missense synonymous
+GENE10 var rs2_63 rs2_64 rs2_65 rs2_66 rs2_67 rs2_68 rs2_69 rs2_70 rs2_71 rs2_72 rs2_73 rs2_74 rs2_75 rs2_76 rs2_77 rs2_78 rs2_79
+GENE10 anno missense synonymous missense missense missense missense lof lof missense missense lof lof synonymous lof lof missense missense
+GENE11 var rs2_80 rs2_81 rs2_82 rs2_83 rs2_84 rs2_85 rs2_86 rs2_87 rs2_88 rs2_89 rs2_90 rs2_91 rs2_92 rs2_93 rs2_94 rs2_95 rs2_96 rs2_97 rs2_98 rs2_99 rs2_100 rs2_101 rs2_102 rs2_103 rs2_104 rs2_105 rs2_106 rs2_107 rs2_108 rs2_109 rs2_110 rs2_111 rs2_112
+GENE11 anno lof synonymous missense synonymous lof synonymous missense synonymous synonymous synonymous lof missense missense synonymous lof missense lof lof synonymous synonymous missense synonymous missense missense missense missense missense missense missense lof missense synonymous lof
+GENE12 var rs2_113 rs2_114 rs2_115 rs2_116 rs2_117 rs2_118 rs2_119 rs2_120
+GENE12 anno missense missense synonymous missense missense synonymous missense missense

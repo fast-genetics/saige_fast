@@ -6,6 +6,10 @@
 #   run_cases.sh fast <SAIGE extdata/input> <step 1 results of SAIGE> <directory of the original's results> [jobs] [only]
 #       needs saige_fast on the PATH; compares its result file with SAIGE's for every case
 #       (THREADS: the threads of saige_fast, 1 unless set)
+# The set tests (cases_sets.txt) write more than one file: every file <name>.txt<suffix> a case
+# leaves (.singleAssoc.txt, .markerList.txt, .index) is kept beside the result file and compared.
+# S1B: a second directory of step 1 results, for the models that are not in the first.
+# SETS: the directory of make_set_inputs.sh, for the cases with $SETS.
 set -u
 FILESET=${FILESET:-}
 # PG: the directory of the PGEN filesets (validation/step2/make_pgen_inputs.sh), for the cases with $PG
@@ -18,6 +22,8 @@ G=${G:-$S1/sparse_relatednessCutoff_0.125_1000_randomMarkersUsed.sparseGRM.mtx}
 # SP: the directory of make_sparse_inputs.sh, for the cases with $SP
 SP=${SP:-}
 THREADS=${THREADS:-1}
+S1B=${S1B:-}
+SETS=${SETS:-}
 HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$OUT"
 W=${TMPDIR:-/tmp}/step2_$MODE; mkdir -p "$W"
@@ -35,7 +41,10 @@ one() {
   small=$IN/genotype_100markers
   opts=${opts//@BIG/--bedFile=$big.bed --bimFile=$big.bim --famFile=$big.fam}
   opts=${opts//@SMALL/--bedFile=$small.bed --bimFile=$small.bim --famFile=$small.fam}
+  opts=${opts//@B100/--bgenFile=$IN/genotype_100markers.bgen --bgenFileIndex=$IN/genotype_100markers.bgen.bgi --sampleFile=$IN/samplelist.txt --AlleleOrder=ref-first}
+  opts=${opts//@V100/--vcfFile=$IN/genotype_100markers.vcf.gz --vcfFileIndex=$IN/genotype_100markers.vcf.gz.csi --vcfField=GT}
   opts=${opts//\$IN/$IN}
+  opts=${opts//\$SETS/$SETS}
   opts=${opts//\$PG/$PG}
   opts=${opts//\$PM/$PM}
   opts=${opts//@SPGRM/--sparseGRMFile=$G --sparseGRMSampleIDFile=$G.sampleIDs.txt}
@@ -44,10 +53,12 @@ one() {
   case "$opts" in *--AlleleOrder=*) ;; *) opts="$opts --AlleleOrder=alt-first" ;; esac
   case "$opts" in *--LOCO=*) ;; *) opts="$opts --LOCO=TRUE" ;; esac
   # the variance ratios of the model, unless the case names a file of its own or none (@NOVR)
-  vr="--varianceRatioFile=$S1/$model.varianceRatio.txt"
+  m1=$S1; [ ! -e "$S1/$model.rda" ] && [ -n "$S1B" ] && m1=$S1B
+  vr="--varianceRatioFile=$m1/$model.varianceRatio.txt"
   case "$opts" in *@NOVR*) vr=""; opts=${opts//@NOVR/} ;; *--varianceRatioFile=*) vr="" ;; esac
-  opts="$opts --GMMATmodelFile=$S1/$model.rda $vr"
+  opts="$opts --GMMATmodelFile=$m1/$model.rda $vr"
   t0=$(date +%s)
+  mkdir -p $W/old.$name; mv $W/$name.txt* $W/old.$name/ 2>/dev/null
   if [ "$MODE" = original ]; then
     prog=step2_SPAtests.R
     case "$opts" in *--pval_cutoff_for_fastTest=*) prog="Rscript $W/step2_SPAtests_cutoff.R" ;; esac
@@ -56,6 +67,10 @@ one() {
     echo $e > $OUT/$name.exit
     cp $W/$name.log $OUT/
     [ -e $W/$name.txt ] && cp $W/$name.txt $OUT/
+    # not kept: what SAIGE forgets to remove (the matrices of its last chunk of markers, the single-variant lines of a fast test)
+    ( cd $W && ls $name.txt?* 2>/dev/null | grep -v "_P[12]Mat_Chunk_\|_temp$" ) > $OUT/$name.files
+    ( cd $W && ls $name.txt?* 2>/dev/null | grep "_P[12]Mat_Chunk_\|_temp$" ) > $OUT/$name.leftover
+    for f in $(cat $OUT/$name.files); do cp $W/$f $OUT/; done
     echo "$name: exit $e, $(( $(date +%s) - t0 )) s, $(wc -l < $W/$name.txt 2>/dev/null) lines; $(grep -i "^Error" $W/$name.log | head -1 | cut -c1-150)"
   else
     saige_fast SPAtests $opts --nThreads=${THREADS:-1} --SAIGEOutputFile=$W/$name.txt > $W/$name.log 2>&1
@@ -66,9 +81,22 @@ one() {
       if cmp -s $W/$name.txt $OUT/$name.txt; then r="$r; results the same bytes"
       else r="$r; results DIFFERENT ($(cmp $W/$name.txt $OUT/$name.txt 2>&1 | head -1 | sed 's/.*differ: //'); lines $(wc -l < $W/$name.txt 2>/dev/null) and $(wc -l < $OUT/$name.txt))"; fi
     else [ -s $W/$name.txt ] && r="$r; results written, SAIGE wrote none: DIFFERENT"; fi
+    # the further files of a set test: the same names, the same bytes
+    if [ -e $OUT/$name.files ]; then
+      extra=$( ( cat $OUT/$name.files; cd $W && ls $name.txt?* 2>/dev/null ) | sort -u )
+      same=0; bad=""
+      for f in $extra; do
+        if [ -e $OUT/$f ] && [ -e $W/$f ] && cmp -s $W/$f $OUT/$f; then same=$((same+1))
+        elif [ ! -e $W/$f ]; then bad="$bad ${f#$name.txt} missing"
+        elif [ ! -e $OUT/$f ]; then bad="$bad ${f#$name.txt} not written by SAIGE"
+        else bad="$bad ${f#$name.txt} ($(cmp $W/$f $OUT/$f 2>&1 | head -1 | sed 's/.*differ: //'))"; fi
+      done
+      [ -n "$extra" ] && r="$r; further files: $same the same"
+      [ -n "$bad" ] && r="$r, further files DIFFERENT:$bad"
+    fi
     [ $e -ne 0 ] && r="$r; $(tail -1 $W/$name.log | cut -c1-160)"
     echo "$name: $r, $(( $(date +%s) - t0 )) s"
   fi
 }
-export -f one; export MODE IN S1 OUT W FILESET PG PM G SP THREADS
+export -f one; export MODE IN S1 OUT W FILESET PG PM G SP THREADS S1B SETS
 grep -v "^#" "${CASES:-$HERE/cases.txt}" | grep -v "^$" | { [ -n "$ONLY" ] && grep -E "$ONLY" || cat; } | tr '\t' ' ' | xargs -P "$JOBS" -I{} bash -c 'one {}'

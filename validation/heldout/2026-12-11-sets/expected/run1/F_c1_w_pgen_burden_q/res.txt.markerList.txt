@@ -1,0 +1,28 @@
+Region	Group	max_MAF	Rare_Variants	Ultra_Rare_Variants
+C1_single	lof	0.01		1:1370:C:A
+C1_single	missense;lof	0.01		1:1370:C:A
+C1_single	missense;lof;synonymous	0.01		1:1370:C:A
+C1_ultra	lof	0.001		1:1999:C:A,1:3997:C:A
+C1_ultra	lof	0.01		1:1555:C:A,1:1629:C:A,1:1999:C:A,1:2517:C:A,1:3997:C:A
+C1_ultra	missense;lof	0.001		1:1999:C:A,1:2110:C:A,1:3997:C:A
+C1_ultra	missense;lof	0.01		1:1555:C:A,1:1629:C:A,1:1999:C:A,1:2110:C:A,1:2517:C:A,1:3997:C:A
+C1_ultra	missense;lof;synonymous	0.001		1:1999:C:A,1:2110:C:A,1:3997:C:A
+C1_ultra	missense;lof;synonymous	0.01		1:1555:C:A,1:1629:C:A,1:1999:C:A,1:2110:C:A,1:2517:C:A,1:3997:C:A
+C1_ultra1	missense;lof	0.001		1:4256:C:A
+C1_ultra1	missense;lof	0.01		1:4256:C:A
+C1_ultra1	missense;lof;synonymous	0.001		1:4256:C:A
+C1_ultra1	missense;lof;synonymous	0.01		1:4256:C:A
+C1_g0	missense;lof	0.01	1:4515:C:A	
+C1_g0	missense;lof;synonymous	0.01	1:4367:C:A,1:4515:C:A	
+C1_g1	lof	0.01	1:4737:C:A,1:5218:C:A	
+C1_g1	missense;lof	0.01	1:4737:C:A,1:5218:C:A	
+C1_g1	missense;lof;synonymous	0.001		1:5033:C:A
+C1_g1	missense;lof;synonymous	0.01	1:4737:C:A,1:5218:C:A	1:5033:C:A,1:5477:C:A
+C1_g2	missense;lof;synonymous	0.01	1:6328:C:A	
+C1_g4	lof	0.01	1:6513:C:A	
+C1_g4	missense;lof	0.001		1:6735:C:A
+C1_g4	missense;lof	0.01	1:6513:C:A,1:7179:C:A	1:6698:C:A,1:6735:C:A,1:6809:C:A
+C1_g4	missense;lof;synonymous	0.001		1:6587:C:A,1:6735:C:A
+C1_g4	missense;lof;synonymous	0.01	1:6513:C:A,1:7179:C:A	1:6587:C:A,1:6698:C:A,1:6735:C:A,1:6809:C:A
+C1_g5	missense;lof	0.01		1:7512:C:A
+C1_g5	missense;lof;synonymous	0.01		1:7512:C:A

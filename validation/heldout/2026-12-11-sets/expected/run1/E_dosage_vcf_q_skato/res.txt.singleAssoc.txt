@@ -1,0 +1,1 @@
+CHR	POS	MarkerID	Allele1	Allele2	AC_Allele2	AF_Allele2	imputationInfo	BETA	SE	Tstat	var	p.value	N

@@ -1,0 +1,60 @@
+Region	Group	max_MAF	Rare_Variants	Ultra_Rare_Variants
+C2_single	lof	0.01	2:1370:A:C	
+C2_single	missense;lof	0.01	2:1370:A:C	
+C2_single	missense;lof;synonymous	0.01	2:1370:A:C	
+C2_ultra	lof	0.001		2:3442:A:C
+C2_ultra	lof	0.01		2:1629:A:C,2:1851:A:C,2:3442:A:C
+C2_ultra	missense;lof	0.001		2:1740:A:C,2:1777:A:C,2:3442:A:C
+C2_ultra	missense;lof	0.01		2:1629:A:C,2:1740:A:C,2:1777:A:C,2:1851:A:C,2:3442:A:C,2:3775:A:C
+C2_ultra	missense;lof;synonymous	0.001		2:1740:A:C,2:1777:A:C,2:3442:A:C
+C2_ultra	missense;lof;synonymous	0.01		2:1629:A:C,2:1740:A:C,2:1777:A:C,2:1851:A:C,2:3442:A:C,2:3775:A:C
+C2_ultra1	missense;lof	0.001		2:3960:A:C
+C2_ultra1	missense;lof	0.01		2:3960:A:C
+C2_ultra1	missense;lof;synonymous	0.001		2:3960:A:C
+C2_ultra1	missense;lof;synonymous	0.01		2:3960:A:C
+C2_mixanno	lof	0.01		2:1925:A:C
+C2_mixanno	missense;lof	0.01		2:1925:A:C
+C2_mixanno	missense;lof;synonymous	0.01		2:1925:A:C
+C2_edge	lof	0.01		2:1444:A:C
+C2_edge	missense;lof	0.001		2:1407:A:C
+C2_edge	missense;lof	0.01		2:1333:A:C,2:1407:A:C,2:1444:A:C
+C2_edge	missense;lof;synonymous	0.001		2:1407:A:C
+C2_edge	missense;lof;synonymous	0.01		2:1333:A:C,2:1407:A:C,2:1444:A:C
+C2_desc	missense;lof	0.01		2:4441:A:C
+C2_desc	missense;lof;synonymous	0.01		2:4441:A:C
+C2_share	lof	0.001		2:1740:A:C,2:1777:A:C
+C2_share	lof	0.01		2:1629:A:C,2:1740:A:C,2:1777:A:C
+C2_share	missense;lof	0.001		2:1740:A:C,2:1777:A:C
+C2_share	missense;lof	0.01		2:1629:A:C,2:1740:A:C,2:1777:A:C
+C2_share	missense;lof;synonymous	0.001		2:1740:A:C,2:1777:A:C
+C2_share	missense;lof;synonymous	0.01		2:1629:A:C,2:1740:A:C,2:1777:A:C
+C2_g3	missense;lof	0.01		2:4811:A:C
+C2_g3	missense;lof;synonymous	0.01	2:4922:A:C	2:4811:A:C
+C2_g4	missense;lof	0.01	2:5181:A:C	2:5995:A:C
+C2_g4	missense;lof;synonymous	0.01	2:5181:A:C	2:5070:A:C,2:5995:A:C
+C2_g5	lof	0.01		2:6328:A:C
+C2_g5	missense;lof	0.01	2:6735:A:C	2:6328:A:C,2:6809:A:C,2:7438:A:C
+C2_g5	missense;lof;synonymous	0.01	2:6365:A:C,2:6735:A:C	2:6328:A:C,2:6439:A:C,2:6809:A:C,2:7438:A:C
+C2_g6	lof	0.001		2:8141:A:C,2:8511:A:C
+C2_g6	lof	0.01		2:8141:A:C,2:8252:A:C,2:8511:A:C
+C2_g6	missense;lof	0.001		2:8141:A:C,2:8511:A:C
+C2_g6	missense;lof	0.01	2:7808:A:C,2:8474:A:C	2:8141:A:C,2:8252:A:C,2:8511:A:C
+C2_g6	missense;lof;synonymous	0.001		2:7586:A:C,2:8141:A:C,2:8511:A:C
+C2_g6	missense;lof;synonymous	0.01	2:7808:A:C,2:8474:A:C	2:7586:A:C,2:8141:A:C,2:8252:A:C,2:8511:A:C,2:8622:A:C
+C2_g7	lof	0.01	2:8733:A:C	
+C2_g7	missense;lof	0.001		2:9547:A:C
+C2_g7	missense;lof	0.01	2:8733:A:C	2:9547:A:C,2:9732:A:C
+C2_g7	missense;lof;synonymous	0.001		2:9547:A:C
+C2_g7	missense;lof;synonymous	0.01	2:8733:A:C,2:8881:A:C,2:9806:A:C	2:9547:A:C,2:9695:A:C,2:9732:A:C
+C2_g8	lof	0.01	2:10731:A:C,2:10953:A:C	
+C2_g8	missense;lof	0.001		2:11101:A:C
+C2_g8	missense;lof	0.01	2:10435:A:C,2:10509:A:C,2:10731:A:C,2:10953:A:C	2:10361:A:C,2:10768:A:C,2:11101:A:C,2:11138:A:C
+C2_g8	missense;lof;synonymous	0.001		2:11101:A:C
+C2_g8	missense;lof;synonymous	0.01	2:10435:A:C,2:10509:A:C,2:10731:A:C,2:10953:A:C	2:10361:A:C,2:10768:A:C,2:10990:A:C,2:11101:A:C,2:11138:A:C
+C2_g10	missense;lof;synonymous	0.01	2:12470:A:C	
+C2_g11	missense;lof	0.01	2:12766:A:C	
+C2_g11	missense;lof;synonymous	0.01	2:12766:A:C	
+C2_g12	missense;lof	0.01		2:12914:A:C
+C2_g12	missense;lof;synonymous	0.01		2:12877:A:C,2:12914:A:C
+C2_g13	missense;lof	0.01		2:13062:A:C,2:13395:A:C
+C2_g13	missense;lof;synonymous	0.01		2:13062:A:C,2:13395:A:C,2:13691:A:C

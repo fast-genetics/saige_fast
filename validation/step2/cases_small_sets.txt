@@ -1,0 +1,10 @@
+# Set-test cases (SAIGE-GENE+) on the small simulated fileset of the bundled answer key
+# (tests/key/step12): a name, the step 1 model (tests/key/step12/s1), then the options.
+# $SETS: the group files of make_set_inputs.sh for that key (tests/key/step12/s2g/groups);
+# $PG: tests/key/step12/fmt; @SPGRM: the bundled sparse matrix. SAIGE's files: tests/key/step12/s2g.
+gs_b_skato	sb_default	@BIG --LOCO=FALSE --minMAF=0 --minMAC=0.5 --groupFile=$SETS/small.txt --maxMAF_in_groupTest=0.01,0.5 --is_single_in_groupTest=TRUE --is_output_markerList_in_groupTest=TRUE
+gs_q_burden	sq_default	@BIG --LOCO=FALSE --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/small.txt --maxMAF_in_groupTest=0.05,0.5 --is_single_in_groupTest=TRUE
+gs_b_weights_loco	sb_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/small_w.txt --maxMAF_in_groupTest=0.5 --MACCutoff_to_CollapseUltraRare=3
+gs_q_pgen	sq_default	--pgenPrefix=$PG/g --AlleleOrder=ref-first --LOCO=FALSE --minMAF=0 --minMAC=0.5 --groupFile=$SETS/small_cpra.txt --maxMAF_in_groupTest=0.5 --markers_per_chunk_in_groupTest=7 --groups_per_chunk=3
+gs_b_sparse	svb	@BIG --LOCO=FALSE --minMAF=0 --minMAC=0.5 --groupFile=$SETS/small.txt --maxMAF_in_groupTest=0.5 --is_output_moreDetails=TRUE @SPGRM
+gs_b_beta_x87	sb_default	@BIG --LOCO=FALSE --minMAF=0 --minMAC=0.5 --groupFile=$SETS/small.txt --maxMAF_in_groupTest=0.5 --weights.beta=3,16 --r.corr=0

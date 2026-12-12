@@ -1,0 +1,24 @@
+GENE1 var rs1_1 rs1_2 rs1_3 rs1_4 rs1_5 rs1_6 rs1_7 rs1_8 rs1_9 rs1_10 rs1_11 rs1_12 rs1_13 rs1_14 rs1_15 rs1_16 rs1_17 rs1_18 rs1_19 rs1_20 rs1_21
+GENE1 anno lof missense lof missense missense missense synonymous lof missense lof synonymous synonymous missense missense lof missense missense synonymous missense lof missense
+GENE1 weight 4.7 1.8 5.9 9.9 3.1 5.7 7.9 4.9 0.6 7.5 0.1 3.1 1.8 2.5 3.9 6.9 4.7 9.9 3.1 4.1 8.6
+GENE2 var rs1_22 rs1_23 rs1_24 rs1_25 rs1_26 rs1_27 rs1_28 rs1_29 rs1_30 rs1_31 rs1_32 rs1_33 rs1_34 rs1_35 rs1_36 rs1_37 rs1_38 rs1_39 rs1_40 rs1_41
+GENE2 anno missense missense missense missense missense synonymous synonymous missense lof missense missense lof synonymous lof missense synonymous synonymous lof synonymous synonymous
+GENE2 weight 5.7 2.2 2.5 4.5 5.6 5.4 5.8 3.2 8.8 3.6 1.9 8 6.7 2.3 1.6 3.5 5.9 3.9 2.2 8.5
+GENE3 var rs1_42 rs1_43 rs1_44 rs1_45 rs1_46 rs1_47 rs1_48 rs1_49 rs1_50 rs1_51 rs1_52 rs1_53 rs1_54 rs1_55 rs1_56 rs1_57 rs1_58 rs1_59 rs1_60 rs1_61 rs1_62 rs1_63 rs1_64
+GENE3 anno synonymous lof lof synonymous missense missense missense lof synonymous missense missense missense lof synonymous missense synonymous synonymous synonymous missense missense missense lof missense
+GENE3 weight 5.2 1.8 5.4 7 7.5 4.5 6.9 5 6.3 9 2.2 7.2 5.7 1.3 5.4 0.5 0.1 5.7 6.9 0.9 0.7 4.5 1.2
+GENE4 var rs1_65 rs1_66 rs1_67 rs1_68 rs1_69 rs1_70 rs1_71
+GENE4 anno lof missense synonymous missense missense missense missense
+GENE4 weight 5.8 4.4 9.3 3.4 9 5.9 5.5
+GENE5 var rs1_72 rs1_73 rs1_74 rs1_75 rs1_76 rs1_77 rs1_78 rs1_79 rs1_80 rs1_81 rs1_82 rs1_83 rs1_84
+GENE5 anno missense synonymous lof missense missense missense missense missense synonymous missense synonymous synonymous missense
+GENE5 weight 3.2 9.2 3.8 1.2 0.6 7.7 7.1 9.9 1.4 3.7 2.1 8.6 6.2
+GENE6 var rs1_85 rs1_86 rs1_87 rs1_88 rs1_89 rs1_90 rs1_91
+GENE6 anno missense missense synonymous synonymous lof missense missense
+GENE6 weight 1.3 8.8 4 6 9.6 9.7 8.9
+GENE7 var rs1_92 rs1_93 rs1_94 rs1_95 rs1_96 rs1_97 rs1_98 rs1_99 rs1_100 rs1_101 rs1_102 rs1_103 rs1_104 rs1_105 rs1_106 rs1_107 rs1_108 rs1_109 rs1_110 rs1_111 rs1_112 rs1_113 rs1_114 rs1_115 rs1_116 rs1_117 rs1_118 rs1_119 rs1_120
+GENE7 anno missense missense missense missense missense missense missense missense missense missense synonymous synonymous missense lof missense lof lof missense missense synonymous missense missense missense missense missense missense missense missense synonymous
+GENE7 weight 6.2 5.8 6.2 7.6 6.2 1.1 8.9 7 9.3 4.7 9.3 5.2 2.2 7.8 5.4 9.3 7.3 0.9 7.7 9.4 4 0.3 7.6 4.2 8.4 4.2 1 9.5 5.1
+GENE8 var rs2_1 rs2_2 rs2_3 rs2_4 rs2_5 rs2_6 rs2_7 rs2_8 rs2_9 rs2_10 rs2_11 rs2_12 rs2_13 rs2_14 rs2_15 rs2_16 rs2_17 rs2_18 rs2_19 rs2_20 rs2_21 rs2_22
+GENE8 anno missense missense missense missense missense synonymous lof missense lof missense missense synonymous synonymous synonymous missense missense missense synonymous lof synonymous missense synonymous
+GENE8 weight 4.2 0.7 8.5 8.9 7.5 0.7 0.5 7.3 4.7 5.1 4.2 7.7 8.2 2.2 9.9 2.1 1.6 7.8 4.5 2.2 0.4 9.3

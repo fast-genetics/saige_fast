@@ -521,3 +521,79 @@ of a record are expanded in the workers. A batch of VCF or SAV records holds at 
   the variance ratios leaves the model written and the ratio file empty (or as it was). Up to
   0.4.0 saige_fast left no file behind on such a stop and kept a model file that was there;
   it now leaves what SAIGE leaves.
+
+## 12. Step 2, the set tests of SAIGE-GENE+: what SAIGE does, and is copied
+
+`SAIGE.Region()` (R) reads the group file `--groups_per_chunk` regions at a time. For every
+region `mainRegionInCPP()` (C++) reads its markers from the genotype file, tests each one
+(the rows of `.singleAssoc.txt`), collapses the markers with a MAC at most
+`--MACCutoff_to_CollapseUltraRare` into one pseudo-marker per annotation and frequency
+cut-off (per person the largest genotype; with weights in the group file the largest
+weighted genotype), and sums the weighted genotypes of each cell (`genoSumMat`). BURDEN
+(`--r.corr=1`) is tested in C++ on those sums, with a Cauchy row (`CCT_cpp()`); SKAT-O
+(`--r.corr=0`) in R, with the covariance `P1 * P2` of the markers, `SKAT`'s
+`Met_SKAT_Get_Pvalue()` and, with more than one annotation or cut-off, a Cauchy row
+(`CCT()` of R). All of it is reproduced in SAIGE's order; what the bytes rest on, and what
+was found on the way:
+
+* **The beta weights are `boost::math::pdf(beta_distribution<>(a, b), MAF)` in C++,
+  computed in `long double`** (Boost promotes `double` to it). The headers used are those
+  of the R package BH (Boost 1.90); the formulas of `ibeta_power_terms()` changed between
+  Boost 1.85 and 1.90, and only 1.90's give SAIGE's sums. Boost's `log1p`, `expm1`, `exp`,
+  `log` and `pow` for `long double` call glibc's `log1pl`, `expm1l`, `expl`, `logl` and
+  `powl`, which rest on the x87 instructions `fyl2x`, `fyl2xp1` and `f2xm1`. These are not
+  correctly rounded and are documented to differ between processors, so SAIGE's weights,
+  in their last bit, can depend on the processor. saige_fast reproduces the glibc routines
+  step by step (fast_core's `fast_libm::v231::x87`) and, on x86-64, runs the three
+  instructions on the processor's own x87 unit (`fast_boost::v190::native::BetaDistribution`,
+  fast_core 0.20.0; fast-genetics/skills#86, option B, 2026-12-12), so its weights are the
+  ones SAIGE computes on the same machine, every bit. Without x87 instructions (other
+  targets) the module computes them correctly rounded. How often the two differ: against
+  SAIGE's image on AMD processors (families 23 and 25, which gave the same bytes) and an
+  Intel one (family 6, model 85, the same densities), of fast_core's key of 6,046 densities
+  (counts of up to 60 in samples of 240 to 100,000 people on twelve pairs of shapes, the
+  default 1 and 25 among them, and random shapes and frequencies) all but two are the same
+  when the instructions are correctly rounded; the native module gives every one on each of
+  those processors. The functions themselves differ more often in the last bit of the
+  64-bit result (about 2 to 3% of the arguments of `logl` and `log1pl` on AMD, about 10% on
+  that Intel processor), almost never after rounding to `double`. Where a weight differs, so
+  do the last digits of a set test: the weight enters the sums of the genotypes
+  (`genoSumMat`), and for a binary trait through them SKAT-O's adjustment of the covariance
+  (the burden p-value, its ratio `r`). Found with correctly rounded instructions (0.5.0's
+  set-test branch): one weight of 5,140 in the simulated rare-variant cohort of 400,000
+  people (frequency 0.00187875, shapes 1 and 25: the processor's `fyl2xp1` gives the
+  neighbour of the correctly rounded value), which changed 44 values of binary SKAT-O at
+  400,000 and 800,000 people; and, on the bundled fileset, the case `gs_b_beta_x87`
+  (`--weights.beta=3,16`, frequency 15/480), in `cargo test`. With the processor's
+  instructions both give SAIGE's bytes, and on x86-64 the test compares every byte. The
+  five values of `gs_b_beta_x87` that differ on other targets are listed with both texts in
+  `validation/step2/known_differences_small_sets.tsv`, which the test reads only there; the
+  list of the cohort runs is gone, as those runs are made on x86-64 only. SAIGE gave the
+  same bytes on an AMD and on an Intel processor (family 6, model 143) for the bundled case,
+  and on Intel for one of the cohort runs. A processor whose instructions round otherwise
+  at one of these arguments would give other last digits, in SAIGE as in saige_fast.
+* **`--weights.beta` is used in C++ only.** In R the SKAT-O weights of a group file without
+  weights are `dbeta(MAF, 1, 25)` whatever `--weights.beta` says, so with other shapes the
+  sums (C++) and the SKAT-O statistic (R) are weighted differently.
+* **The covariance of the markers depends on `--markers_per_chunk_in_groupTest`.** With all
+  markers of a region in one chunk it is `P1 * P2` at once; with more chunks the blocks on
+  and below the diagonal are computed one at a time and the blocks above the diagonal are
+  the transposes of those below. The two give different last bits, and so SAIGE's own
+  p-values change with this option (case `sk_b_mchunk20`). The chunks are kept.
+* **The pseudo-marker's column of the sums is adjusted for the covariates
+  (`g - XXVX_inv (XV g)`) for SKAT-O only**; for BURDEN it is not.
+* **A Cauchy row turns the columns into text.** R binds the rows of a chunk of regions
+  into one data frame; when one of them has the Cauchy row (`NA` in numeric columns as
+  text), all columns of the chunk are character, and `fwrite()` prints the numbers with
+  15 significant digits (`as.character()`), not with its own 17. Chunks without such a row
+  are printed by `fwrite()` itself. Both are reproduced, chunk by chunk.
+* **VCF and SAV:** a region none of whose markers is in the file is left out with a
+  warning, without a row; a region of one marker is queried with a second, made-up marker
+  (`CHR:POS+2:N:N`) beside it.
+* **Files left behind:** for SKAT-O SAIGE saves `P1` and `P2` of every chunk of markers to
+  `<output>_P1Mat_Chunk_<k>.bin` and `_P2Mat_Chunk_<k>.bin`, and removes them only when a
+  region needed more than one chunk; with `--is_fastTest` it writes
+  `<output>.singleAssoc.txt_temp`. These hold no results and are not written by saige_fast
+  (`run_cases.sh` lists them per case in `<name>.leftover`).
+* **Refused:** `--condition`, Firth estimates and survival traits, as for the single-variant
+  tests; step 3 (the LD matrices) is not ported.

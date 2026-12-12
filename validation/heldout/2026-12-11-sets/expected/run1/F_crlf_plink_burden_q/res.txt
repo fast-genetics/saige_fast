@@ -1,0 +1,17 @@
+Region	Group	max_MAF	Pvalue_Burden	BETA_Burden	SE_Burden	MAC	Number_rare	Number_ultra_rare
+C1_single	lof	0.01	7.721048E-01	0.00676941	0.0233732	6	0	1
+C1_single	missense;lof	0.01	7.721048E-01	0.00676941	0.0233732	6	0	1
+C1_single	missense;lof;synonymous	0.01	7.721048E-01	0.00676941	0.0233732	6	0	1
+C1_single	Cauchy	NA	0.772105	NA	NA	NA	NA	NA
+C1_ultra	lof	0.01	1.669290E-01	0.027411	0.0198323	9	0	5
+C1_ultra	missense;lof	0.01	2.019707E-01	0.0243123	0.0190541	10	0	6
+C1_ultra	missense;lof;synonymous	0.01	2.019707E-01	0.0243123	0.0190541	10	0	6
+C1_ultra	Cauchy	NA	0.188945	NA	NA	NA	NA	NA
+C1_ultra1	Cauchy	NA	0.5	NA	NA	NA	NA	NA
+C1_g0	missense;lof	0.01	5.998914E-01	0.00939686	0.0179139	12	1	0
+C1_g0	missense;lof;synonymous	0.01	7.602847E-01	0.00377797	0.0123825	24	2	0
+C1_g0	Cauchy	NA	0.693474	NA	NA	NA	NA	NA
+C1_g1	lof	0.01	5.724525E-01	0.00608901	0.0107876	32	2	0
+C1_g1	missense;lof	0.01	5.724525E-01	0.00608901	0.0107876	32	2	0
+C1_g1	missense;lof;synonymous	0.01	5.331068E-01	0.00629525	0.0101004	36	2	2
+C1_g1	Cauchy	NA	0.559525	NA	NA	NA	NA	NA

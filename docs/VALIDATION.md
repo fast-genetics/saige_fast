@@ -459,6 +459,63 @@ exit status.
   (`pgen_q_truncated`) differed for a time, after a change to the reader; with the result
   file written per chunk it is the same again and is among the 124.
 
+## 8. The set tests of SAIGE-GENE+ (SAIGE 1.5.3)
+
+`saige_fast SPAtests --groupFile=...`: BURDEN (`--r.corr=1`) and SKAT-O (the default), with
+the full relationship matrix through the variance ratios or with a sparse one, and the fast
+test, on the five genotype formats. The reference is SAIGE 1.5.3 in its image, held to one
+thread, as in section 6. Compared: every file SAIGE writes beside `--SAIGEOutputFile` (the
+region file, `.singleAssoc.txt`, `.markerList.txt`, `.index`), byte for byte, and whether it
+exists; where SAIGE stops, the exit status and the files left. Not compared: SAIGE's scratch
+files (`_P1Mat_Chunk_*.bin`, `_P2Mat_Chunk_*.bin`, `.singleAssoc.txt_temp`), which saige_fast
+does not write.
+
+| What | How many | The same bytes | SAIGE stops, saige_fast too | Different |
+|---|---:|---:|---:|---:|
+| SAIGE's example data (`validation/step2/cases_sets.txt`): the set-test commands of SAIGE's `extdata/cmd.sh` without `--condition` (6); BURDEN (51) and SKAT-O (61) on a PLINK fileset of many rare markers, both traits, with the full and with a sparse matrix, with the fast test, the options of the groups (annotations, frequency and count cut-offs, beta weights and no weights, the collapsing of ultra-rare variants, the single-variant rows and the marker lists, chunks of markers and of groups); 100 markers made for the edges (22: genes of one marker, genes without a marker in the file, exactly one chunk, empty chunks of groups); the other formats (34: BGEN, PLINK 2, VCF, SAV); wrong inputs (33); on 1 and on 8 threads | 207 cases | 168 region files and 340 other files | 39 | **0** |
+| The bundled key (`validation/step2/cases_small_sets.txt`, in `cargo test`): both traits, both tests, weights with leave-one-chromosome-out, a PLINK 2 fileset, a sparse matrix, and the case of a beta weight below | 6 cases on 1 and on 3 threads | 6 | 0 | **0** |
+| Simulated cohorts of 400,000 and 800,000 people with a sequencing spectrum (484 genes, about 19,000 rare markers): BURDEN and SKAT-O, both traits, SKAT-O also with a sparse matrix; saige_fast on 1 and on 32 threads against SAIGE on one ([BENCHMARKS.md](BENCHMARKS.md), section 8) | 12 runs, 24 of saige_fast | 12 (all files) | 0 | **0** |
+
+**The beta weights.** SAIGE weights each marker by Boost's beta density at its frequency
+(`dbeta(MAF, 1, 25)` by default), which Boost computes in `long double` through glibc's
+functions `expl`, `logl`, `log1pl` and `powl`. On x86-64 these rest on the x87 instructions
+`f2xm1`, `fyl2x` and `fyl2xp1`, whose last bit comes from the processor and is not always
+the correctly rounded one. At 400,000 people one weight (a frequency of 0.00188 with the
+default shapes) is one unit in the last place off the correctly rounded value on the AMD and
+Intel processors measured, and with a correctly rounded weight 6 of the 4,591 rows of binary
+SKAT-O differed from SAIGE in their last digits. saige_fast therefore runs those three
+instructions on the processor itself (fast_core 0.20.0, `fast_boost::v190::native`), as
+SAIGE does on the same machine; every file above is SAIGE's on x86-64. Built for another
+target, the instructions are computed correctly rounded: the bundled case `gs_b_beta_x87`
+then differs in 5 values, which `validation/step2/known_differences_small_sets.tsv` lists
+with both texts, and the test requires exactly that list there. SAIGE's own files for the
+same data can differ between processors where their instructions differ (fast_core keeps
+the keys of three processors, AMD Zen 2 and Zen 3 and Intel family 6 model 85; the Intel one
+differs from the AMD ones in 671 of 10,007 values of these functions, and in no beta
+density of its key).
+
+### Held-out review of the set tests
+
+The reviewer (Claude Sonnet 5.5, which had not written the port) made a set of its own
+before it read the port's tests and sources (`validation/heldout/2026-12-11-sets/`): a
+simulated cohort of 1,003 people (four subpopulations, 30 % in families of eight, two
+copies), 1,500 rare markers on three chromosomes with 0.4 % missing genotypes and markers
+made for the edges (20 % and 60 % missing, monomorphic, the first allele the major one, a
+singleton, one homozygote), one quantitative and two binary traits, the same people in the
+five formats, in another order, with five people missing, and with dosages, and the null
+models of every kind (full matrix with and without leave-one-chromosome-out, categorical
+ratios, a sparse matrix both ways). 217 calls (210 against SAIGE, 7 options the port says it
+refuses), each in the manifest only if SAIGE gave the same exit status and bytes in two
+runs; the SHA-256 of the manifest was posted before the port was run.
+
+**First run: 217 of 217 identical**, on 1 thread and on 8. A negative control (a byte
+changed in the port's result) was reported with its position. After the verdict the
+reviewer added 12 calls on genes with common variants (frequencies up to 0.5), run by both
+programs on one Intel processor with AVX-512: 12 of 12 identical. After the beta weights
+moved to the processor's instructions, the 217 calls were run again: 217 of 217.
+
+**Finding of the reviewer:** this document had no section on the set tests (this one).
+
 ## The other platforms
 
 The released binary is for Linux x86-64, and so is everything above. On Linux arm64, macOS

@@ -1,0 +1,4 @@
+Region	Group	max_MAF	Rare_Variants	Ultra_Rare_Variants
+C1_single	lof	0.01		1:1370:A:C
+C1_single	missense;lof	0.01		1:1370:A:C
+C1_single	missense;lof;synonymous	0.01		1:1370:A:C

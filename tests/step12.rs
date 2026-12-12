@@ -33,6 +33,43 @@ fn scratch(name: &str) -> String {
 
 fn bytes_of(path: &str) -> Vec<u8> { std::fs::read(path).unwrap_or_else(|e| panic!("{path}: {e}")) }
 
+/// The rows of a list of known differences (validation/): file, line, column, SAIGE's text, saige_fast's text.
+fn known_differences(file: &str) -> Vec<Vec<String>> {
+    let text = std::fs::read_to_string(format!("{}/validation/{file}", env!("CARGO_MANIFEST_DIR"))).unwrap();
+    let rows: Vec<Vec<String>> = text.lines().filter(|l| !l.starts_with('#') && !l.is_empty()).map(|l| l.split('\t').map(|s| s.to_string()).collect()).collect();
+    for r in &rows { assert_eq!(r.len(), 5, "{file}: a row of five fields: {r:?}"); }
+    rows
+}
+
+/// SAIGE's file and saige_fast's, compared line by line and, on a line that differs, field by field
+/// (tabs; the columns named by the first line): every field that differs must be a listed
+/// difference with SAIGE's text and saige_fast's, and every listed difference must be there.
+fn same_but_known(want: &[u8], got: &[u8], listed: &[&Vec<String>]) -> Result<(), String> {
+    if want == got && listed.is_empty() { return Ok(()); }
+    let (w, g) = (String::from_utf8_lossy(want), String::from_utf8_lossy(got));
+    let (wl, gl): (Vec<&str>, Vec<&str>) = (w.split('\n').collect(), g.split('\n').collect());
+    if wl.len() != gl.len() { return Err(format!("{} lines, SAIGE {}", gl.len(), wl.len())); }
+    let head: Vec<&str> = wl[0].split('\t').collect();
+    let mut seen = Vec::new();
+    for (i, (a, b)) in wl.iter().zip(&gl).enumerate() {
+        if a == b { continue; }
+        let (fa, fb): (Vec<&str>, Vec<&str>) = (a.split('\t').collect(), b.split('\t').collect());
+        if fa.len() != fb.len() { return Err(format!("line {}: {} fields, SAIGE {}", i + 1, fb.len(), fa.len())); }
+        for (j, (x, y)) in fa.iter().zip(&fb).enumerate() {
+            if x == y { continue; }
+            let col = head.get(j).copied().unwrap_or("?");
+            let hit = listed.iter().position(|k| k[1] == (i + 1).to_string() && k[2] == col && k[3] == *x && k[4] == *y);
+            match hit {
+                Some(p) => seen.push(p),
+                None => return Err(format!("line {}, {col}: {y}, SAIGE {x} (not a listed difference)", i + 1)),
+            }
+        }
+    }
+    seen.sort();
+    if seen.len() != listed.len() { return Err(format!("{} of the {} listed differences are there", seen.len(), listed.len())); }
+    Ok(())
+}
+
 /// Step 1 of one case: (the stream of the model file, the text of the variance ratio file).
 fn step1(words: &[String], prefix: &str) -> (Vec<u8>, String) {
     let mut a = options(words);
@@ -205,6 +242,56 @@ fn step2_with_a_sparse_matrix_gives_the_file_of_saige() {
             let r = saige_fast::step2::run(a);
             if r.is_err() != stops { bad.push(format!("{name}, {threads} thread(s): {r:?}, SAIGE {}", if stops { "stops" } else { "does not stop" })); }
             if std::fs::read(&out).ok() != want { bad.push(format!("{name}, {threads} thread(s): the result file")); }
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(bad.is_empty(), "different from SAIGE 1.5.3: {bad:?}");
+}
+
+#[test]
+fn the_set_tests_give_the_files_of_saige() {
+    // every file SAIGE left beside the result file (<name>.txt*), the same bytes, and no other
+    let dir = scratch("s2g");
+    let g = format!("{KEY}/sparse_relatednessCutoff_0.125_1000_randomMarkersUsed.sparseGRM.mtx");
+    // on x86-64 the beta weights are the processor's (fast_boost::v190::native), as SAIGE's are, and
+    // every byte is compared; elsewhere they are correctly rounded, and the values of the list differ
+    let known = if cfg!(target_arch = "x86_64") { Vec::new() } else { known_differences("step2/known_differences_small_sets.tsv") };
+    let mut bad = Vec::new();
+    for c in cases("step2/cases_small_sets.txt") {
+        let (name, model) = (&c[0], &c[1]);
+        let prefix = format!("{name}.txt");
+        let listed = |d: &str| -> Vec<String> {
+            let mut v: Vec<String> = std::fs::read_dir(d).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().to_string()).filter(|f| f.starts_with(&prefix)).collect();
+            v.sort();
+            v
+        };
+        let want = listed(&format!("{KEY}/s2g"));
+        assert!(!want.is_empty(), "{name}: no files of SAIGE in the key");
+        let words: Vec<String> = c[2..].iter().flat_map(|w| match w.as_str() {
+            "@BIG" => vec![format!("--bedFile={KEY}/small.bed")],
+            "@SPGRM" => vec![format!("--sparseGRMFile={g}"), format!("--sparseGRMSampleIDFile={g}.sampleIDs.txt")],
+            _ => vec![w.replace("$PG", &format!("{KEY}/fmt")).replace("$SETS", &format!("{KEY}/s2g/groups"))],
+        }).collect();
+        for threads in [1, 3] {
+            for f in listed(&dir) { std::fs::remove_file(format!("{dir}/{f}")).unwrap(); }
+            let mut a = options(&words);
+            a.entry("AlleleOrder".into()).or_insert("alt-first".into());
+            a.entry("LOCO".into()).or_insert("TRUE".into());
+            // the model file of svb is, byte for byte, the one of sb_default: only the variance ratios differ
+            let rda = if model == "svb" { "sb_default" } else { model.as_str() };
+            a.insert("GMMATmodelFile".into(), format!("{KEY}/s1/{rda}.rda"));
+            a.insert("varianceRatioFile".into(), format!("{KEY}/s1/{model}.varianceRatio.txt"));
+            a.insert("nThreads".into(), threads.to_string());
+            a.insert("SAIGEOutputFile".into(), format!("{dir}/{prefix}"));
+            if let Err(e) = saige_fast::step2::run(a) { bad.push(format!("{name}, {threads} thread(s): {e}")); continue; }
+            let got = listed(&dir);
+            if got != want { bad.push(format!("{name}, {threads} thread(s): files {got:?}, SAIGE {want:?}")); continue; }
+            for f in &want {
+                let listed: Vec<&Vec<String>> = known.iter().filter(|k| &k[0] == f).collect();
+                if let Err(e) = same_but_known(&bytes_of(&format!("{KEY}/s2g/{f}")), &bytes_of(&format!("{dir}/{f}")), &listed) {
+                    bad.push(format!("{name}, {threads} thread(s): {f}: {e}"));
+                }
+            }
         }
     }
     let _ = std::fs::remove_dir_all(&dir);

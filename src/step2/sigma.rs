@@ -159,3 +159,8 @@ impl Sigma {
         &w.x
     }
 }
+
+impl Pcg {
+    /// The solution of the last solve.
+    pub fn solution(&self) -> &[f64] { &self.x }
+}
