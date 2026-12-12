@@ -1,0 +1,7 @@
+Region	Group	max_MAF	Rare_Variants	Ultra_Rare_Variants
+C1_part	lof	0.1	1:1481:A:C,1:1518:A:C,1:1592:A:C	
+C1_g0	missense	0.01	1:4515:A:C	
+C1_g0	missense	0.1	1:4515:A:C	
+C1_g1	missense	0.1	1:4626:A:C,1:4774:A:C,1:4922:A:C,1:5107:A:C	
+C1_g1	lof	0.01	1:5218:A:C	
+C1_g1	lof	0.1	1:4737:A:C,1:5218:A:C,1:5551:A:C,1:5699:A:C	

@@ -370,6 +370,9 @@ session's random generator and leaves it in the state SAIGE leaves it in.
   with SAIGE on one thread.
 * Do not expect step 2 without a sparse matrix to need less CPU time than SAIGE's: it needs
   the same. Use the threads. (With `--sparseGRMFile` it needs less: `docs/BENCHMARKS.md`.)
+* Do not expect the set tests to gain much from threads yet: the markers of a region are read
+  and tested on one thread, and only the covariance of the markers and the SKAT-O p-values run
+  on the others (`docs/BENCHMARKS.md`, section 8).
 * saige_fast reads no table of statistics and no p-value: nothing here depends on one.
 
 # Part 2: improving this repository

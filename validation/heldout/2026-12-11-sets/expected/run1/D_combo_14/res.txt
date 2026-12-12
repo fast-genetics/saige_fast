@@ -1,0 +1,9 @@
+Region	Group	max_MAF	Pvalue_Burden	BETA_Burden	SE_Burden	MAC	MAC_case	MAC_control	Number_rare	Number_ultra_rare
+C2_single	Cauchy	NA	0.5	NA	NA	NA	NA	NA	NA	NA
+C2_ultra	Cauchy	NA	0.5	NA	NA	NA	NA	NA	NA	NA
+C2_ultra1	Cauchy	NA	0.5	NA	NA	NA	NA	NA	NA	NA
+C2_part	Cauchy	NA	0.5	NA	NA	NA	NA	NA	NA	NA
+C2_g0	Cauchy	NA	0.5	NA	NA	NA	NA	NA	NA	NA
+C2_g1	Cauchy	NA	0.5	NA	NA	NA	NA	NA	NA	NA
+C2_g2	Cauchy	NA	0.5	NA	NA	NA	NA	NA	NA	NA
+C2_g3	Cauchy	NA	0.5	NA	NA	NA	NA	NA	NA	NA
