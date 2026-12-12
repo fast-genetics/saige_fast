@@ -339,6 +339,8 @@ pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
         chunk: {
             let c = num(take("markers_per_chunk"), "markers_per_chunk", 10000.0)?;
             if c < 1000.0 { return Err("markers_per_chunk should be a numeric value greater than or equal to 1000".to_string()); }
+            // SAIGE's chunks of a number that is not whole leave markers out (splitMarker's seq())
+            if c.fract() != 0.0 || c > 1e15 { return Err(format!("--markers_per_chunk={c}: a number of markers that is not a whole number is not ported")); }
             c as usize
         },
         more: flag(take("is_output_moreDetails"), "is_output_moreDetails", false)?,
@@ -444,6 +446,32 @@ pub struct Line { pub text: String, pub firth: Option<bool> }
 /// and a binary trait (`writeOutfile_single`).
 pub(crate) fn firth_note(applied: usize, converged: usize) {
     println!("Firth approx was applied to {applied} markers. {converged} sucessfully converged.");
+}
+
+/// SAIGE's `<output>.index` of the single-variant tests (`writeOutputFileIndex`): after each
+/// chunk of markers, once its lines are in the result file, a line for it, the three lines
+/// of the head before the first and a closing line after the last. A chunk in which the run
+/// stops gets no line, and a stop before the first chunk leaves the file as it was.
+pub(crate) struct MarkerIndex { path: String, each: usize, done: usize }
+
+impl MarkerIndex {
+    /// `each`: nEachChunk as SAIGE writes it (`format(nMarkersEachChunk, scientific = F)`).
+    pub(crate) fn new(out: &str, each: usize) -> Self { MarkerIndex { path: format!("{out}.index"), each, done: 0 } }
+
+    pub(crate) fn chunk_done(&mut self, last: bool) -> Result<(), String> {
+        let mut text = String::new();
+        if self.done == 0 {
+            text.push_str("This is the output index file for SAIGE package to record the end point in case users want to restart the analysis. Please do not modify this file.\nThis is a Marker level analysis.\n");
+            text.push_str(&format!("nEachChunk = {}\n", self.each));
+        }
+        self.done += 1;
+        text.push_str(&format!("Have completed the analysis of chunk {}\n", self.done));
+        if last { text.push_str("Have completed the analyses of all chunks.\n"); }
+        let first = self.done == 1;
+        let mut f = std::fs::OpenOptions::new().create(true).write(true).append(!first).truncate(first).open(&self.path)
+            .map_err(|e| format!("cannot open file '{}': {e}", self.path))?;
+        f.write_all(text.as_bytes()).map_err(|e| e.to_string())
+    }
 }
 
 /// One marker as a reader of dosages hands it over: what SAIGE's `getOneMarker` returns.
@@ -1046,6 +1074,8 @@ pub fn run(a: HashMap<String, String>) -> Result<(), String> {
         // SAIGE writes its result file a chunk of markers at a time: the lines of a chunk in
         // which a marker stops the run (the Firth estimate) are never written
         let firth_log = o.firth && m.binary;
+        let chunks: usize = groups.iter().map(|(_, list)| list.len().div_ceil(o.chunk)).sum();
+        let mut index = MarkerIndex::new(&o.out, o.chunk);
         for (_, list) in &groups {
             for chunk in list.chunks(o.chunk) {
                 let mut pending = String::new();
@@ -1094,6 +1124,7 @@ pub fn run(a: HashMap<String, String>) -> Result<(), String> {
                 }
                 out.write_all(pending.as_bytes()).map_err(|e| e.to_string())?;
                 if firth_log { firth_note(applied, conv); }
+                index.chunk_done(index.done + 1 == chunks)?;
             }
         }
         Ok(())

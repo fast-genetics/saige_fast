@@ -1193,6 +1193,8 @@ impl Source for VcfSource {
         self.next_jobs(max)?.into_iter().map(|job| job()).collect()
     }
 
+    fn at_end(&self) -> bool { self.it.as_ref().is_none_or(|it| !it.live) }
+
     /// The markers as work for the threads of the tests: a job holds the entries of a record
     /// that are not zero and makes the dosages of all samples from them, so that only the
     /// markers being tested are held in full. Where the reader can leave the values of the

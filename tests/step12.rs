@@ -33,6 +33,10 @@ fn scratch(name: &str) -> String {
 
 fn bytes_of(path: &str) -> Vec<u8> { std::fs::read(path).unwrap_or_else(|e| panic!("{path}: {e}")) }
 
+/// SAIGE's `<result file>.index` (the chunks of markers it finished): the same bytes as the one
+/// beside the result file of the key, or absent in both.
+fn same_index(key: &str, out: &str) -> bool { std::fs::read(format!("{key}.index")).ok() == std::fs::read(format!("{out}.index")).ok() }
+
 /// The rows of a list of known differences (validation/): file, line, column, SAIGE's text, saige_fast's text.
 fn known_differences(file: &str) -> Vec<Vec<String>> {
     let text = std::fs::read_to_string(format!("{}/validation/{file}", env!("CARGO_MANIFEST_DIR"))).unwrap();
@@ -168,9 +172,11 @@ fn step2_gives_the_file_of_saige() {
                 a.insert("varianceRatioFile".into(), format!("{models}/{model}.varianceRatio.txt"));
                 a.insert("nThreads".into(), threads.to_string());
                 let out = format!("{dir}/{name}.txt");
+                let _ = std::fs::remove_file(format!("{out}.index"));
                 a.insert("SAIGEOutputFile".into(), out.clone());
                 saige_fast::step2::run(a).unwrap();
                 if bytes_of(&out) != want { bad.push(format!("{name} with {round}, {threads} thread(s)")); }
+                if !same_index(&format!("{KEY}/s2/{name}.txt"), &out) { bad.push(format!("{name} with {round}, {threads} thread(s): the index file")); }
             }
         }
     }
@@ -196,11 +202,13 @@ fn step2_on_the_other_formats_gives_the_file_of_saige() {
             a.insert("varianceRatioFile".into(), format!("{KEY}/s1/{model}.varianceRatio.txt"));
             a.insert("nThreads".into(), threads.to_string());
             let out = format!("{dir}/{name}.txt");
+            let _ = std::fs::remove_file(format!("{out}.index"));
             a.insert("SAIGEOutputFile".into(), out.clone());
             match saige_fast::step2::run(a) {
                 Ok(()) => if bytes_of(&out) != want { bad.push(format!("{name}, {threads} thread(s)")); },
                 Err(e) => bad.push(format!("{name}, {threads} thread(s): {e}")),
             }
+            if !same_index(&format!("{KEY}/s2f/{name}.txt"), &out) { bad.push(format!("{name}, {threads} thread(s): the index file")); }
         }
     }
     let _ = std::fs::remove_dir_all(&dir);
@@ -238,10 +246,12 @@ fn step2_with_a_sparse_matrix_gives_the_file_of_saige() {
             a.insert("nThreads".into(), threads.to_string());
             let out = format!("{dir}/{name}.txt");
             let _ = std::fs::remove_file(&out);
+            let _ = std::fs::remove_file(format!("{out}.index"));
             a.insert("SAIGEOutputFile".into(), out.clone());
             let r = saige_fast::step2::run(a);
             if r.is_err() != stops { bad.push(format!("{name}, {threads} thread(s): {r:?}, SAIGE {}", if stops { "stops" } else { "does not stop" })); }
             if std::fs::read(&out).ok() != want { bad.push(format!("{name}, {threads} thread(s): the result file")); }
+            if !same_index(&format!("{KEY}/s2s/{name}.txt"), &out) { bad.push(format!("{name}, {threads} thread(s): the index file")); }
         }
     }
     let _ = std::fs::remove_dir_all(&dir);

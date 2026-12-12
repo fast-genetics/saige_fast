@@ -800,6 +800,9 @@ struct PgenSource {
     chunks: Vec<Vec<usize>>,
     chunk: usize,
     within: usize,
+    /// the markers handed over so far, and the ends of chunks not yet reported (`Source::chunk_ends`)
+    handed: usize,
+    ends: Vec<(usize, bool)>,
     pgen: Pgen,
     /// the records handed over last, to be filled again when the threads are done with them
     block: Arc<Vec<u8>>,
@@ -872,12 +875,16 @@ impl Source for PgenSource {
             return Ok(out);
         }
         self.within = end;
+        self.handed += out.len();
         if end == len {
             self.chunk += 1;
             self.within = 0;
+            self.ends.push((self.handed, self.chunk == self.chunks.len()));
         }
         Ok(out)
     }
+
+    fn chunk_ends(&mut self) -> Option<Vec<(usize, bool)>> { Some(std::mem::take(&mut self.ends)) }
 }
 
 /// The fileset for the set tests (`SAIGE.Region()`): one marker at a time, by its place in the variant table.
@@ -970,7 +977,7 @@ pub fn open(o: &Opts, model_ids: &[String]) -> Result<Box<dyn Source>, String> {
     let chunks: Vec<Vec<usize>> = groups.iter().flat_map(|(_, list)| list.chunks(o.chunk.max(1)).map(|c| c.to_vec())).collect();
     let shared = Arc::new(Shared { rows, n: pgen.n, pos_sample });
     Ok(Box::new(PgenSource {
-        shared, chunks, chunk: 0, within: 0, pgen, block: Arc::new(Vec::new()), chrom: o.chrom.clone(),
+        shared, chunks, chunk: 0, within: 0, handed: 0, ends: Vec::new(), pgen, block: Arc::new(Vec::new()), chrom: o.chrom.clone(),
         stats: std::env::var_os("SAIGE_FAST_PGEN_STATS").is_some(),
     }))
 }

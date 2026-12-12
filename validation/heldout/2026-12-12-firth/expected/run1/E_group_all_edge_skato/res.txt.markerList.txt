@@ -1,0 +1,19 @@
+Region	Group	max_MAF	Rare_Variants	Ultra_Rare_Variants
+C3_causal0	lof	0.01	3:3516:A:C,3:4922:A:C	3:2813:A:C,3:4848:A:C
+C3_causal0	missense;lof	0.01	3:3516:A:C,3:3738:A:C,3:3812:A:C,3:4922:A:C	3:2813:A:C,3:4848:A:C,3:4959:A:C,3:5144:A:C
+C3_causal0	missense;lof;synonymous	0.01	3:2961:A:C,3:3220:A:C,3:3516:A:C,3:3738:A:C,3:3812:A:C,3:4922:A:C	3:2813:A:C,3:4848:A:C,3:4959:A:C,3:5144:A:C
+C3_causal1	lof	0.01	3:5810:A:C,3:6513:A:C,3:7438:A:C,3:7771:A:C	3:8030:A:C
+C3_causal1	missense;lof	0.01	3:5810:A:C,3:6513:A:C,3:7438:A:C,3:7771:A:C	3:5736:A:C,3:8030:A:C,3:8881:A:C
+C3_causal1	missense;lof;synonymous	0.01	3:5810:A:C,3:6513:A:C,3:6772:A:C,3:7438:A:C,3:7771:A:C,3:10398:A:C	3:5736:A:C,3:8030:A:C,3:8881:A:C
+C3_sep	lof	0.01		3:1111:A:C,3:1148:A:C,3:1185:A:C,3:1222:A:C
+C3_sep	missense;lof	0.01		3:1111:A:C,3:1148:A:C,3:1185:A:C,3:1222:A:C
+C3_sep	missense;lof;synonymous	0.01		3:1111:A:C,3:1148:A:C,3:1185:A:C,3:1222:A:C
+C3_sep2	lof	0.01	3:1555:A:C,3:1592:A:C,3:1629:A:C	3:1481:A:C,3:1518:A:C
+C3_sep2	missense;lof	0.01	3:1555:A:C,3:1592:A:C,3:1629:A:C	3:1481:A:C,3:1518:A:C
+C3_sep2	missense;lof;synonymous	0.01	3:1555:A:C,3:1592:A:C,3:1629:A:C	3:1481:A:C,3:1518:A:C
+C3_mega	lof	0.01	3:1740:A:C	
+C3_mega	missense;lof	0.01	3:1740:A:C	
+C3_mega	missense;lof;synonymous	0.01	3:1740:A:C	
+C3_miss	lof	0.01	3:1296:A:C	3:1259:A:C
+C3_miss	missense;lof	0.01	3:1296:A:C	3:1259:A:C,3:1851:A:C
+C3_miss	missense;lof;synonymous	0.01	3:1296:A:C	3:1259:A:C,3:1851:A:C

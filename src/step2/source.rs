@@ -18,6 +18,15 @@ pub trait Source: Send {
     fn next_jobs(&mut self, max: usize) -> Result<Vec<Job>, String> {
         Ok(self.next(max)?.into_iter().map(|v| Box::new(move || Ok(v)) as Job).collect())
     }
+    /// The ends of SAIGE's chunks of markers found since the last call: for each, how many
+    /// markers were handed over before it, counted from the first, and whether it ends the last
+    /// chunk. `None`: the chunks are those of `--markers_per_chunk` counted from the first
+    /// marker, and the last is the one after which no marker is left (`at_end`), as for VCF.
+    fn chunk_ends(&mut self) -> Option<Vec<(usize, bool)>> { None }
+    /// `check_Vcf_end()`: no marker is left to be handed over.
+    fn at_end(&self) -> bool { false }
+    /// nEachChunk of SAIGE's index file, after `begin`.
+    fn each_chunk(&self, given: usize) -> usize { given }
 }
 
 /// A marker still to be decoded.
@@ -90,8 +99,28 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Opti
         let mut pending = String::new();
         let firth_log = o.firth && m.binary;
         let (mut applied, mut conv) = (0usize, 0usize);
+        let mut index = super::MarkerIndex::new(&o.out, src.each_chunk(o.chunk));
+        // the end of a chunk: its lines, SAIGE's line of the Firth counts, the line of the index
+        let mut finish = |pending: &mut String, applied: &mut usize, conv: &mut usize, last: bool| -> Result<(), String> {
+            out.write_all(pending.as_bytes()).map_err(|e| e.to_string())?;
+            pending.clear();
+            if firth_log { super::firth_note(*applied, *conv); (*applied, *conv) = (0, 0); }
+            index.chunk_done(last)
+        };
+        let mut ends: std::collections::VecDeque<(usize, bool)> = std::collections::VecDeque::new();
+        let (mut implicit, mut handed, mut ended) = (false, 0usize, false);
         loop {
             let batch = src.next_jobs(512.max(64 * o.threads))?;
+            handed += batch.len();
+            match src.chunk_ends() { Some(e) => ends.extend(e), None => implicit = true }
+            // chunks that end before the first marker of this batch: empty ones, or an end the
+            // reader found only now
+            while let Some(&(at, last)) = ends.front() {
+                if at > read { break; }
+                ends.pop_front();
+                finish(&mut pending, &mut applied, &mut conv, last)?;
+                ended |= last;
+            }
             if batch.is_empty() { break; }
             let lines: Lines = if o.threads > 1 && batch.len() >= 2 * o.threads {
                 let per = batch.len().div_ceil(o.threads);
@@ -114,15 +143,26 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Opti
                     pending.push_str(&l.text);
                     written += 1;
                 }
-                if read % o.chunk == 0 {
-                    out.write_all(pending.as_bytes()).map_err(|e| e.to_string())?;
-                    pending.clear();
-                    if firth_log { super::firth_note(applied, conv); (applied, conv) = (0, 0); }
+                if implicit {
+                    if read % o.chunk == 0 {
+                        let last = read == handed && src.at_end();
+                        finish(&mut pending, &mut applied, &mut conv, last)?;
+                        ended |= last;
+                    }
+                } else {
+                    while let Some(&(at, last)) = ends.front() {
+                        if at > read { break; }
+                        ends.pop_front();
+                        finish(&mut pending, &mut applied, &mut conv, last)?;
+                        ended |= last;
+                    }
                 }
             }
         }
+        // VCF: the chunk the end of the file cut short
+        if implicit && !ended { finish(&mut pending, &mut applied, &mut conv, true)?; }
+        drop(finish);
         out.write_all(pending.as_bytes()).map_err(|e| e.to_string())?;
-        if firth_log && read % o.chunk != 0 { super::firth_note(applied, conv); }
         Ok(())
     })?;
     out.flush().map_err(|e| e.to_string())?;

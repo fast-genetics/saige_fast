@@ -262,14 +262,24 @@ What to know about each (SAIGE's behaviour, reproduced; the long list is
   formats saige_fast writes a chunk of markers (`--markers_per_chunk`) at a time, as SAIGE
   does, so the chunks that were finished are in the file and the lines of the chunk with
   the stop are not (the header only when the stop is in the first chunk). Where SAIGE
-  crashes instead of stopping, what it leaves is not reproduced. For a PLINK 1 fileset the
-  lines are written as the markers are tested, not per chunk.
+  crashes instead of stopping, what it leaves is not reproduced. Since 0.7.0 a PLINK 1
+  fileset is written per chunk too.
+* **SAIGE's `<output>.index` file** is written as SAIGE writes it, for every format: after
+  each chunk of markers, once its lines are in the result file, a line `Have completed the
+  analysis of chunk <i>`, the three lines of its head before the first, and `Have completed
+  the analyses of all chunks.` after the last. The chunks are SAIGE's: per chromosome for
+  PLINK 1 and PLINK 2 filesets, those of the queries of the bgenix index for BGEN (with one
+  chunk, `nEachChunk` is the number of markers), and `--markers_per_chunk` records for VCF
+  and SAV. A run that stops has the lines of the chunks finished before the stop; a stop
+  before the first chunk leaves no index file (and one that is there as it was). Up to 0.6.0
+  saige_fast wrote this file for the set tests only.
 
 Stops as in SAIGE, before anything is read, for every genotype format: an option value
 outside SAIGE's range (`--maxMissing` 0 to 1, `--minMAC` at least 0.5, `--minMAF` 0 to 0.5,
 `--minInfo` 0 to 1, `--SPAcutoff` at least 0.5, `--dosage_zerod_cutoff` 0 to 0.5,
 `--dosage_zerod_MAC_cutoff` from `--dosage_zerod_cutoff` to 100, `--max_MAC_for_ER` at
-least 0), `--markers_per_chunk` below 1000.
+least 0), `--markers_per_chunk` below 1000. Refused: a `--markers_per_chunk` that is not a
+whole number (SAIGE's chunks would then leave markers out).
 
 The set tests (`--groupFile`, with SAIGE's options for them, `saige_fast --help`) write
 SAIGE's region file and, where SAIGE writes them, `.singleAssoc.txt`, `.markerList.txt` and
@@ -289,15 +299,16 @@ of markers the line `Firth approx was applied to <m> markers. <m> sucessfully co
 goes to standard output, as SAIGE prints it. Where the fit meets a Fisher matrix that is
 not positive definite (adjusted genotypes that are one value for everybody), SAIGE stops with
 `Mat::operator(): index out of bounds`; saige_fast stops there too and leaves the chunks
-finished before. On one thread a fit costs saige_fast about three times what it costs SAIGE
-(0.25 s against 0.08 s at 400,000 people: fast_core computes the 80-bit sums of OpenBLAS's
-`dnrm2` in integers); the fits run on the threads (`docs/BENCHMARKS.md`, section 8). What SAIGE does, and what is copied:
+finished before. On one thread a fit costs saige_fast about what it costs SAIGE (0.07 s
+against 0.09 s at 400,000 people, 0.15 s for both at 800,000; the 80-bit sums of OpenBLAS's
+`dnrm2` run on the processor's x87 unit, fast_core 0.23.0), and the fits run on the threads
+(`docs/BENCHMARKS.md`, section 8). What SAIGE does, and what is copied:
 `docs/SAIGE_NOTES.md`, section 13.
 
 Refused with a message: BCF files, VCF files that are not compressed with bgzip, `--vcfFilters`,
 `--condition`, `--subSampleFile`, the X chromosome rewrite for males,
-`--is_overwrite_output=FALSE` (no restart; for the single-variant tests SAIGE's `.index` file
-is not written), `--max_MAC_for_ER` above 12, with `--is_Firth_beta=TRUE` a model of at most
+`--is_overwrite_output=FALSE` (no restart from SAIGE's `.index` file; the result file is
+always written anew), `--max_MAC_for_ER` above 12, with `--is_Firth_beta=TRUE` a model of at most
 two people and a model without offset whose covariates are named in a way SAIGE's formula
 would read otherwise (not a syntactic R name, `y`, or a name given twice) or are collinear, files of the sparse matrix that R reads by rules not ported here: a file of sample IDs that `fread()` could read as several columns or with quotes (a comma, `|`, `;`, a tab, a quote or a space within an ID), or with control characters or a carriage return within a line, and a matrix file with hexadecimal numbers, quotes in its header or control characters.
 
@@ -457,6 +468,7 @@ Steps 1 and 2:
 | `tests/step12.rs`, `tests/key/step12/` | the bundled answer key of both steps (SAIGE 1.5.3 on 240 simulated people); `fmt/` the same fileset in the other formats, `s2f/` SAIGE's results on them |
 | `validation/step2/cases_formats.txt`, `cases_small_formats.txt` | the step 2 cases on the other formats (SAIGE's example files; the bundled key) |
 | `validation/step2/cases_small_cut.txt`, `make_small_cut.py` | the cases on VCF and SAV files that were cut short and on a record with ALT `.`, and what makes their files |
+| `validation/heldout/2026-12-12-firth/` | the held-out set of the review of the Firth estimate (207 calls on simulated data, with its manifest and SAIGE's files; `docs/VALIDATION.md`, "Held-out review of the Firth estimate"); not to be changed, except its results section |
 | `validation/heldout/2026-12-10/` | the held-out set of the review of the genotype formats (128 calls on simulated data, with its manifest; `docs/VALIDATION.md`, "Held-out review"); not to be changed |
 | `validation/step2/make_pgen_inputs.sh`, `make_pgen_more.R`, `pgen_add_allele_counts.R`, `pgen_contents.sh` | the PLINK 2 filesets of the cases, and which record types they hold |
 | `validation/step2/make_small_formats.sh`, `make_small_sav.sh`, `add_dosage.py` | the files of `tests/key/step12/fmt` |

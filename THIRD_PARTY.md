@@ -123,7 +123,7 @@ notices (`THIRD_PARTY.md` there):
   later; `fast_libm::v231::x87`); with them R 4.5.2's `dbeta`, `qchisq(log.p = TRUE)` and
   `as.numeric()` (`fast_rlib::nmath::r452`, `fast_rstats::text`) and data.table 1.18.6.1's
   `fwrite()` of a number (MPL-2.0; `fast_base::fwrite`).
-* For the Firth estimate of step 2 (fast_core 0.22.0): the LAPACK routines `dgeqrf`,
+* For the Firth estimate of step 2 (fast_core 0.22.0, `dnrm2` on the x87 unit since 0.23.0): the LAPACK routines `dgeqrf`,
   `dorgqr`, `dpotrf` and `dpotri` (modified BSD; the University of Tennessee and the LAPACK
   authors) as OpenBLAS 0.3.34 builds them, with its `dsyrk`, `dgemv` and `dnrm2`, in
   `fast_openblas::v0334::lapack`; R 4.5.2's `glm()` for the offset of a model without one

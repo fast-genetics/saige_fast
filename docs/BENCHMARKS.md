@@ -657,28 +657,26 @@ thread in containers of 2 cores, saige_fast on 32 threads in containers of 32 co
 
 | People | Run | SAIGE, 1 thread: CPU | wall | peak | saige_fast, 1 thread: CPU | wall | peak | saige_fast, 32 threads: CPU | wall | peak | Files |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| 400,000 | 8,000 markers, default cut-off | 109 s | 111 s | 0.88 GB | 84 s | 86 s | 0.41 GB | 139 s | 8.7 s | 2.31 GB | same bytes |
-| 400,000 | 1,000 markers, all fitted | 98 s | 99 s | 0.88 GB | 265 s | 269 s | 0.39 GB | 336 s | 12.7 s | 2.71 GB | same bytes |
-| 400,000 | BURDEN, 484 genes | 256 s | 260 s | 0.87 GB | 131 s | 134 s | 0.39 GB | 128 s | 130 s | 0.39 GB | same bytes |
-| 800,000 | 8,000 markers, default cut-off | 185 s | 189 s | 1.42 GB | 228 s * | 234 s * | 0.80 GB | 358 s | 21.9 s | 4.51 GB | same bytes |
-| 800,000 | 1,000 markers, all fitted | 170 s | 173 s | 1.42 GB | 593 s * | 604 s * | 0.76 GB | 764 s | 28.6 s | 5.24 GB | same bytes |
+| 400,000 | 8,000 markers, default cut-off | 109 s | 111 s | 0.88 GB | 68 s | 69 s | 0.41 GB | 110 s | 7.7 s | 2.22 GB | same bytes |
+| 400,000 | 1,000 markers, all fitted | 98 s | 99 s | 0.88 GB | 79 s | 81 s | 0.39 GB | 248 s | 11.3 s | 2.60 GB | same bytes |
+| 400,000 | BURDEN, 484 genes | 256 s | 260 s | 0.87 GB | 120 s | 123 s | 0.39 GB | 142 s | 144 s | 0.39 GB | same bytes |
+| 800,000 | 8,000 markers, default cut-off | 185 s | 189 s | 1.42 GB | 129 s | 132 s | 0.81 GB | 281 s | 15.0 s | 4.24 GB | same bytes |
+| 800,000 | 1,000 markers, all fitted | 170 s | 173 s | 1.42 GB | 161 s | 164 s | 0.76 GB | 470 s | 18.9 s | 5.03 GB | same bytes |
 
-All runs on AMD Zen 3 (family 25, model 1) but \* (AMD Zen 2, family 23, model 49). Every file
-is SAIGE's (the result file, and for BURDEN the `.index`), and so is the count line of the
-single-variant runs.
+All runs on AMD Zen 3 (family 25, model 1); saige_fast 0.7.0 with fast_core 0.23.0. Every file
+is SAIGE's (the result file and the `.index`), and so is the count line of the single-variant
+runs.
 
-**The fit itself is slower than SAIGE's.** At 400,000 people one fit takes saige_fast about
-0.25 s on one thread against about 0.08 s for SAIGE (estimated from the two kinds of run
-above). A run
-with timers shows where it goes: of 0.30 s for a fit of 6 or 7 steps, the QR decomposition
-takes 37 ms a step, 33 of them in two calls of `dnrm2`. OpenBLAS sums its squares on the x87
-unit in 80-bit arithmetic, which fast_core 0.22.0 computes in integers so that every
-platform gets the same bits (17 ms for 400,000 numbers). Running those instructions on the
-processor, as is done for the beta weights of the set tests, should bring the fit near
-SAIGE's time; that is a change to fast_core. Until then, a run where a large share of the markers gets the estimate is slower
-on one thread than SAIGE (2.7 times at 400,000 people with every marker fitted), and the
-threads take it back: 13 to 29 s on 32 threads where SAIGE needs 99 to 173 s on one. At the
-default cut-off, where about one marker in a hundred gets it, the fits hardly matter.
+**A fit costs about what it costs SAIGE.** From the two kinds of run above, one fit takes
+saige_fast about 0.07 s on one thread at 400,000 people against about 0.09 s for SAIGE, and
+0.15 s for both at 800,000; a run with timers gives 0.09 s for a fit of 6 or 7 steps at
+400,000. In the QR decomposition of each step OpenBLAS's `dnrm2` sums its squares on the x87
+unit in 80-bit arithmetic; fast_core 0.23.0 runs that sum on the processor's x87 unit as
+well (0.3 ms for 400,000 numbers), with the same bits as its portable integer version, which
+took 17 ms and made a fit about three times slower than SAIGE's in the first build of 0.7.0
+(0.25 s). With every marker fitted saige_fast now needs a little less CPU time than SAIGE
+on one thread, and 11 to 19 s on 32 threads where SAIGE needs 99 to 173 s. At the default
+cut-off, where about one marker in a hundred gets the estimate, the fits hardly matter.
 
 ### What this says
 

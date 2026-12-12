@@ -150,8 +150,8 @@ saige_fast SPAtests --bedFile=chr1.bed --bimFile=chr1.bim --famFile=chr1.fam --c
     --GMMATmodelFile=out.rda --varianceRatioFile=out.varianceRatio.txt --SAIGEOutputFile=chr1.txt --nThreads=16
 ```
 
-`out.rda` and `out.varianceRatio.txt` are the files SAIGE's step 2 takes, and `chr1.txt` is
-SAIGE's result file. For another genotype file give SAIGE's options in place of the fileset:
+`out.rda` and `out.varianceRatio.txt` are the files SAIGE's step 2 takes, `chr1.txt` is
+SAIGE's result file, and `chr1.txt.index` SAIGE's record of the chunks of markers finished. For another genotype file give SAIGE's options in place of the fileset:
 `--pgenPrefix=chr1 --AlleleOrder=ref-first`, or `--bgenFile=chr1.bgen --bgenFileIndex=chr1.bgen.bgi
 --AlleleOrder=ref-first`, or `--vcfFile=chr1.vcf.gz --vcfFileIndex=chr1.vcf.gz.csi --vcfField=DS`,
 or `--savFile=chr1.sav --savFileIndex=chr1.sav.s1r --vcfField=DS`. In R: `fitNULLGLMM_fast()` and `SPAGMMATtest_fast()`. The result is
@@ -288,6 +288,14 @@ The set tests were reviewed the same way, on 217 calls (BURDEN and SKAT-O, both 
 five formats, every kind of null model, people in another order or missing, dosages): all
 217 were identical in the first run, on 1 and on 8 threads
 ([docs/VALIDATION.md](docs/VALIDATION.md#held-out-review-of-the-set-tests)).
+
+The Firth estimate was reviewed the same way, on 207 calls (the single-variant and the set
+tests, every kind of null model, the four formats, separated and monomorphic markers): in
+the first run every Firth `BETA` and `SE` was SAIGE's, and 104 calls were identical. 101
+others lacked SAIGE's `.index` file of the single-variant tests, which saige_fast now writes,
+and two SKAT-O calls on a model without covariates differ in the last digit of one gene, an
+error of 0.6.0 that is fixed in 0.6.1. After the fix 205 of 207 are identical
+([docs/VALIDATION.md](docs/VALIDATION.md#held-out-review-of-the-firth-estimate)).
 
 </details>
 
