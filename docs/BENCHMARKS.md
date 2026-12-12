@@ -645,6 +645,41 @@ results to the answer key), and in none of its runs on other processors. Whether
 there without that setting was not tested. SAIGE's SKAT-O also writes scratch files of about
 300 MB beside its output (`_P1Mat_Chunk_*.bin`), which saige_fast does not write.
 
+### The Firth estimate, 400,000 and 800,000 people
+
+The binary trait of the cohorts of "Step 2, the single-variant tests" with its full-matrix
+model, `--LOCO=FALSE --is_Firth_beta=TRUE`: the first 8,000 markers at the default cut-off
+(0.01; 65 and 70 markers get the estimate), the first 1,000 markers with
+`--pCutoffforFirth=1` (every marker gets it), and at 400,000 people BURDEN on the cohort of
+the set tests (4,506 rows, 34 of them at p ≤ 0.01). Each program in a container of its own,
+under `/usr/bin/time`, with the inputs copied to local disk first: SAIGE and saige_fast on one
+thread in containers of 2 cores, saige_fast on 32 threads in containers of 32 cores.
+
+| People | Run | SAIGE, 1 thread: CPU | wall | peak | saige_fast, 1 thread: CPU | wall | peak | saige_fast, 32 threads: CPU | wall | peak | Files |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 400,000 | 8,000 markers, default cut-off | 109 s | 111 s | 0.88 GB | 84 s | 86 s | 0.41 GB | 139 s | 8.7 s | 2.31 GB | same bytes |
+| 400,000 | 1,000 markers, all fitted | 98 s | 99 s | 0.88 GB | 265 s | 269 s | 0.39 GB | 336 s | 12.7 s | 2.71 GB | same bytes |
+| 400,000 | BURDEN, 484 genes | 256 s | 260 s | 0.87 GB | 131 s | 134 s | 0.39 GB | 128 s | 130 s | 0.39 GB | same bytes |
+| 800,000 | 8,000 markers, default cut-off | 185 s | 189 s | 1.42 GB | 228 s * | 234 s * | 0.80 GB | 358 s | 21.9 s | 4.51 GB | same bytes |
+| 800,000 | 1,000 markers, all fitted | 170 s | 173 s | 1.42 GB | 593 s * | 604 s * | 0.76 GB | 764 s | 28.6 s | 5.24 GB | same bytes |
+
+All runs on AMD Zen 3 (family 25, model 1) but \* (AMD Zen 2, family 23, model 49). Every file
+is SAIGE's (the result file, and for BURDEN the `.index`), and so is the count line of the
+single-variant runs.
+
+**The fit itself is slower than SAIGE's.** At 400,000 people one fit takes saige_fast about
+0.25 s on one thread against about 0.08 s for SAIGE (estimated from the two kinds of run
+above). A run
+with timers shows where it goes: of 0.30 s for a fit of 6 or 7 steps, the QR decomposition
+takes 37 ms a step, 33 of them in two calls of `dnrm2`. OpenBLAS sums its squares on the x87
+unit in 80-bit arithmetic, which fast_core 0.22.0 computes in integers so that every
+platform gets the same bits (17 ms for 400,000 numbers). Running those instructions on the
+processor, as is done for the beta weights of the set tests, should bring the fit near
+SAIGE's time; that is a change to fast_core. Until then, a run where a large share of the markers gets the estimate is slower
+on one thread than SAIGE (2.7 times at 400,000 people with every marker fitted), and the
+threads take it back: 13 to 29 s on 32 threads where SAIGE needs 99 to 173 s on one. At the
+default cut-off, where about one marker in a hundred gets it, the fits hardly matter.
+
 ### What this says
 
 * **Step 1** is where the time of an analysis goes, and it grows with people times markers

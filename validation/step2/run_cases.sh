@@ -10,6 +10,7 @@
 # leaves (.singleAssoc.txt, .markerList.txt, .index) is kept beside the result file and compared.
 # S1B: a second directory of step 1 results, for the models that are not in the first.
 # SETS: the directory of make_set_inputs.sh, for the cases with $SETS.
+# FI: the directory of make_small_firth.py, for the cases with @FIRTH (its fileset) and $FI.
 set -u
 FILESET=${FILESET:-}
 # PG: the directory of the PGEN filesets (validation/step2/make_pgen_inputs.sh), for the cases with $PG
@@ -24,6 +25,7 @@ SP=${SP:-}
 THREADS=${THREADS:-1}
 S1B=${S1B:-}
 SETS=${SETS:-}
+FI=${FI:-}
 HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$OUT"
 W=${TMPDIR:-/tmp}/step2_$MODE; mkdir -p "$W"
@@ -43,6 +45,8 @@ one() {
   opts=${opts//@SMALL/--bedFile=$small.bed --bimFile=$small.bim --famFile=$small.fam}
   opts=${opts//@B100/--bgenFile=$IN/genotype_100markers.bgen --bgenFileIndex=$IN/genotype_100markers.bgen.bgi --sampleFile=$IN/samplelist.txt --AlleleOrder=ref-first}
   opts=${opts//@V100/--vcfFile=$IN/genotype_100markers.vcf.gz --vcfFileIndex=$IN/genotype_100markers.vcf.gz.csi --vcfField=GT}
+  opts=${opts//@FIRTH/--bedFile=$FI/firth.bed --bimFile=$FI/firth.bim --famFile=$FI/firth.fam}
+  opts=${opts//\$FI/$FI}
   opts=${opts//\$IN/$IN}
   opts=${opts//\$SETS/$SETS}
   opts=${opts//\$PG/$PG}
@@ -94,9 +98,14 @@ one() {
       [ -n "$extra" ] && r="$r; further files: $same the same"
       [ -n "$bad" ] && r="$r, further files DIFFERENT:$bad"
     fi
+    # --is_Firth_beta=TRUE: the counts SAIGE prints per chunk of markers, the same lines
+    fs=$(grep -ao "Firth approx was applied.*" $OUT/$name.log 2>/dev/null); ff=$(grep -ao "Firth approx was applied.*" $W/$name.log)
+    if [ -n "$fs$ff" ]; then
+      if [ "$fs" = "$ff" ]; then r="$r; Firth counts the same ($(echo "$fs" | wc -l) lines)"; else r="$r; Firth counts DIFFERENT"; fi
+    fi
     [ $e -ne 0 ] && r="$r; $(tail -1 $W/$name.log | cut -c1-160)"
     echo "$name: $r, $(( $(date +%s) - t0 )) s"
   fi
 }
-export -f one; export MODE IN S1 OUT W FILESET PG PM G SP THREADS S1B SETS
+export -f one; export MODE IN S1 OUT W FILESET PG PM G SP THREADS S1B SETS FI
 grep -v "^#" "${CASES:-$HERE/cases.txt}" | grep -v "^$" | { [ -n "$ONLY" ] && grep -E "$ONLY" || cat; } | tr '\t' ' ' | xargs -P "$JOBS" -I{} bash -c 'one {}'

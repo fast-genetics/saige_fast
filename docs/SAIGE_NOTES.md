@@ -599,5 +599,77 @@ was found on the way:
   region needed more than one chunk; with `--is_fastTest` it writes
   `<output>.singleAssoc.txt_temp`. These hold no results and are not written by saige_fast
   (`run_cases.sh` lists them per case in `<name>.leftover`).
-* **Refused:** `--condition`, Firth estimates and survival traits, as for the single-variant
-  tests; step 3 (the LD matrices) is not ported.
+* **Refused:** `--condition` and survival traits, as for the single-variant tests; step 3
+  (the LD matrices) is not ported. The Firth estimate (section 13) is made for the
+  single-variant rows and the BURDEN tests as SAIGE makes it.
+
+## 13. Step 2 with the Firth estimate (`--is_Firth_beta=TRUE`): what SAIGE does, and is copied
+
+For a binary trait SAIGE can replace `BETA` (and `SE`) of a marker by an approximate Firth
+estimate: a logistic regression of the trait on an intercept and the marker's genotypes
+adjusted for the covariates, with Firth's penalty, and the offset of the null model. The
+p-value, `Tstat`, `var`, `p.value.NA` and `Is.SPA` stay those of the score test. Where it is
+made, and how (`SAIGEClass::getMarkerPval` and `fast_logistf_fit_simple`, SAIGE_test.cpp;
+`ReadModel`, readInGLMM.R), all reproduced:
+
+* **Which markers.** Every marker that `getMarkerPval` tests: the single-variant tests (on
+  both passes of `--is_fastTest`), the rows of `.singleAssoc.txt` and the BURDEN tests of the
+  set tests. A marker of the exact test of the rarest variants gets the estimate when the
+  exact p-value is at most `--pCutoffforFirth` (default 0.01); any other binary marker when
+  its p-value is: the saddlepoint p-value where the approximation converged, else that of
+  the normal approximation. A quantitative trait ignores the option.
+* **The quantile behind `SE`.** `SE = |BETA| / |q|`, where `q` is the normal quantile of half
+  the p-value, so `SE` keeps the p-value of the score test. Where the p-value has
+  underflowed and SAIGE carries its logarithm, the comparison is with `log(cut-off)` and the
+  quantile is `qnorm(log p / 2, log.p = TRUE)`: the logarithm is halved, which is the
+  quantile of the square root of p, not of p/2. Such markers get a smaller `|q|` and a
+  larger `SE` than the formula means (the cases `f04_` on 50,000 simulated people, with
+  p-values to 1e-7272). Reproduced. For the exact test `q` is Boost's quantile of
+  `p/2` (infinite, and `SE` 0, where it overflows).
+* **The fit** starts at (0, 0) and takes at most 50 Newton steps, each cut to a largest
+  element of 15, without step halving; it ends when the step and the score are both at most
+  1e-5, or after the 50th step. It always "converges" (the count SAIGE prints), unless it
+  stops the run. Complete separation still gives a finite estimate, as Firth's penalty
+  intends (10 steps for the fit `separated` of `make_firth_fits.R`). Where the adjusted
+  genotypes are of rounding size (a marker in the span of the covariates, tiny genotypes)
+  every step is cut to 15 and the fit takes all 50: `BETA` is 750, with `SE` of 3.6e10 or
+  `inf` on the bundled fileset (the p-value is 1 there).
+* **Its numbers.** Every Armadillo expression of the fit is computed as Armadillo 15.6
+  dispatches it with OpenBLAS 0.3.34 on one thread (the module documentation of
+  `src/step2/firth.rs` lists them): `dgemv` with `alpha = -1` for `-x * beta`, glibc's
+  `exp`, `dgeqrf` and `dorgqr` for the economical QR decomposition, `dgemv` for `h` and the
+  score, `syrk` for the Fisher matrix (two dot products up to 24 people, else `dsyrk`), and
+  `inv_sympd` in its three routes (the 2 x 2 formula where the determinant lies in
+  `[eps, 1/eps]`, the inverse of a diagonal matrix, else `dpotrf` and `dpotri`). The fit is
+  sensitive to the kernels of OpenBLAS: on a processor with AVX-512 SAIGE's own fit with its
+  native kernels differed from that with the Haswell kernels in the last bits of `BETA` (4
+  units in the last place at 50 people). The key is made with `OPENBLAS_CORETYPE=Haswell` on
+  AMD Zen 3. Even with those kernels SAIGE on AMD Zen 4 gave other last bits than on Zen 3
+  in 3 of the 14 fits of `make_firth_fits.R` (probabilities near 0 and 1, tiny genotypes,
+  separation); saige_fast gives Zen 3's on every processor tried.
+* **The stop.** Where `inv_sympd` fails (a Fisher matrix that is not positive definite in
+  floating point), Armadillo empties the inverse, the loop ends, and the next read of it
+  throws `Mat::operator(): index out of bounds`: the run stops with an R error. It happens
+  when the adjusted genotypes are one value for everybody (a marker of heterozygotes only,
+  without covariates, in `cargo test`); a marker in the span of covariates gives adjusted
+  genotypes of rounding size that still vary, and no stop. saige_fast stops there with the
+  same message; the result file holds the chunks of markers finished before.
+* **The offset.** With `--LOCO=TRUE` the offset saved for the chromosome left out (step 1
+  with `--isCovariateOffset=FALSE`), else the model's (`modglmm$offset`). A model without an
+  offset (from an older step 1) gets `glm(y ~ covariates, family = binomial)` fitted
+  in step 2, and the covariates times its coefficients (`ReadModel()` prints `Applying
+  is_Firth_beta = TRUE ...`); without covariates, zeros. saige_fast fits that `glm()` as R
+  does (`fast_r_openblas::glm`); the formula is built from the names of the columns of
+  `X`, and names R would read otherwise in a formula (not syntactic, `y`, twice) are refused,
+  as is a `glm()` with an aliased coefficient.
+* **What is printed.** At the end of each chunk of markers of the single-variant tests:
+  `Firth approx was applied to <m> markers. <m> sucessfully converged.` (SAIGE's spelling),
+  on standard output, as saige_fast does. With `--r.corr=0` SAIGE prints that the
+  correction "has not been implemented for Burden test effect sizes when SKAT-O test is
+  conducted" (and, with `--is_single_in_groupTest=TRUE`, that it "will be used for effect
+  sizes of single variant tests"), both as R's `print()` writes them. The region file of
+  SKAT-O is indeed the same with and without the estimate (SAIGE's own, compared): SKAT-O
+  takes the score statistics and the p-values, which the estimate does not change; only the
+  rows of `.singleAssoc.txt` get it.
+* **Refused:** a model of at most two people (Armadillo takes another route for the QR
+  decomposition there).

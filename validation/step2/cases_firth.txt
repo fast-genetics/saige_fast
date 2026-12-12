@@ -1,0 +1,71 @@
+# The step 2 cases of the Firth estimate (--is_Firth_beta=TRUE) on SAIGE's example files: a
+# name, the step 1 case whose model is used (validation/step1/cases.txt; <case>_nooff is that
+# model without its offset, made by make_firth_models.R, in S1B), then the options. Binary
+# traits unless the model says otherwise. The cases f09_ and f10_ with @SPGRM take their models
+# from validation/step2/models_sparse.txt (S1 = their directory).
+#
+# f01: the default cut-off (0.01), with and without leaving a chromosome out
+f01_loco	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --is_output_moreDetails=TRUE
+f01_chr7	b_default	@BIG --chrom=7 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE
+f01_noloco	b_noloco	@SMALL --LOCO=FALSE --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=0.3
+# f02: every marker (also those without the saddlepoint approximation)
+f02_all	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=1 --is_output_moreDetails=TRUE
+f02_small	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=1
+f02_chunks	b_default	@BIG --chrom=4 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=0.2 --markers_per_chunk=1000
+f02_reffirst	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=0.5 --AlleleOrder=ref-first
+f02_spa3	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=0.1 --SPAcutoff=3
+# f03: the bounds of the cut-off
+f03_zero	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=0
+f03_neg	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=-1
+f03_two	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=2
+f03_tiny	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=1e-300
+f03_false	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_Firth_beta=FALSE --pCutoffforFirth=1
+# f04: p-values that underflow (SAIGE's log p-values): not on these 1,000 people. These cases
+# run on a simulated cohort of 50,000 (validation/synthetic/simulate.py, its binary model of
+# step 1 as full_binary in S1) and the markers make_strong_markers.R makes from its trait (FILESET)
+f04_strong	full_binary	@BIG --LOCO=FALSE --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --is_output_moreDetails=TRUE
+f04_strong_all	full_binary	@BIG --LOCO=FALSE --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=1
+f04_strong_tiny	full_binary	@BIG --LOCO=FALSE --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=1e-300 --max_MAC_for_ER=0
+# f05: the exact test of the rarest markers
+f05_er10	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=1 --max_MAC_for_ER=10
+f05_noer	b_default	@BIG --chrom=2 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=1 --max_MAC_for_ER=0
+# f06: the offsets of the chromosomes left out (--isCovariateOffset=FALSE)
+f06_covfit	b_covfit	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=1
+f06_covfit7	b_covfit	@BIG --chrom=7 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=0.05
+f06_notransform	b_notransform_covfit	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=0.05
+f06_catevr	b_catevr	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=0.05
+# f07: a model without offset (as from an older step 1): glm() of the trait on the covariates, or zeros
+f07_glm	b_default_nooff	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=0.2
+f07_glm_noloco	b_noloco_nooff	@SMALL --LOCO=FALSE --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=1
+f07_glm_one	b_onecov_nooff	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=0.2
+f07_glm_factor	b_factor_nooff	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=0.2
+f07_zeros	b_nocov_nooff	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=0.2
+f07_loco_off	b_covfit_nooff	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=0.2
+f07_covfit_noloco	b_covfit_nooff	@SMALL --LOCO=FALSE --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=1
+f07_nooff_false	b_default_nooff	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --pCutoffforFirth=1
+# f08: a quantitative trait: the option changes nothing
+f08_q	q_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=1
+# f09, f10: a sparse matrix, the fast test, no adjustment for the covariates
+f09_sparse	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=1 --is_output_moreDetails=TRUE @SPGRM
+f09_sparsefit	s_b_novr	@BIG --chrom=1 --LOCO=FALSE --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=0.2 @SPGRM @NOVR
+f10_fast	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=1 --is_fastTest=TRUE @SPGRM
+f10_fast_cut	v_b	@BIG --chrom=2 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=0.05 --is_fastTest=TRUE @SPGRM
+f10_noadj	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=1 --is_noadjCov=TRUE
+f10_noadj_sparse	v_b	@BIG --chrom=3 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=1 --is_noadjCov=TRUE --is_fastTest=TRUE @SPGRM
+# f11: the genotype formats
+f11_pgen	b_default	--pgenPrefix=$PG/g100 --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=1 --is_output_moreDetails=TRUE
+f11_bgen	b_default	@B100 --chrom=1 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=1
+f11_bgen_imputed	b_default	@B100 --chrom=1 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=1 --is_imputed_data=TRUE --impute_method=mean
+f11_vcf_gt	b_default	@V100 --chrom=1 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=1
+f11_vcf_miss	b_default	--vcfFile=$IN/genotype_100markers_missGT.vcf.bgz --vcfFileIndex=$IN/genotype_100markers_missGT.vcf.bgz.csi --vcfField=GT --chrom=1 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=1 --is_output_moreDetails=TRUE
+f11_vcf_ds	b_default	--vcfFile=$IN/dosage_10markers.vcf.gz --vcfFileIndex=$IN/dosage_10markers.vcf.gz.csi --vcfField=DS --chrom=1 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=1 --is_imputed_data=TRUE
+f11_sav_ds	b_default	--savFile=$IN/dosage_10markers.sav --savFileIndex=$IN/dosage_10markers.sav.s1r --vcfField=DS --chrom=1 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=1 --is_imputed_data=TRUE
+f11_plink_miss	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=1 --impute_method=mean --maxMissing=0.5
+# f17: the set tests (BURDEN and SKAT-O), with the single-variant file of the markers of the sets
+f17_burden	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --is_single_in_groupTest=TRUE --is_output_moreDetails=TRUE --is_Firth_beta=TRUE --pCutoffforFirth=1
+f17_burden_cut	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --maxMAF_in_groupTest=0.01,0.5 --is_Firth_beta=TRUE --pCutoffforFirth=0.05
+f17_skato	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --is_single_in_groupTest=TRUE --is_output_markerList_in_groupTest=TRUE --is_Firth_beta=TRUE --pCutoffforFirth=1
+f17_skato_nosingle	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --is_Firth_beta=TRUE --pCutoffforFirth=0.05
+f17_q	q_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --is_single_in_groupTest=TRUE --is_Firth_beta=TRUE --pCutoffforFirth=1
+f17_sparse_fast	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --is_single_in_groupTest=TRUE --is_fastTest=TRUE --is_Firth_beta=TRUE --pCutoffforFirth=1 @SPGRM
+f17_bgen	b_default	@B100 --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$IN/group_new_chrposa1a2.txt --annotation_in_groupTest=lof,missense:lof,missense:lof:synonymous --maxMAF_in_groupTest=0.0001,0.001,0.01 --is_single_in_groupTest=TRUE --r.corr=1 --is_Firth_beta=TRUE --pCutoffforFirth=1

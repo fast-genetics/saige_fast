@@ -6,6 +6,7 @@
 //! trait and the exact test for its rarest variants, written as SAIGE writes its result file.
 pub mod bgen;
 pub mod er;
+pub mod firth;
 pub mod num;
 pub mod pgen;
 pub mod region;
@@ -17,6 +18,8 @@ pub mod vcf;
 use fast_base::fread::{parse_double_regular, Version};
 use fast_rlib::nmath::pchisq;
 use fast_rlib::nmath::qnorm;
+use fast_r_openblas::glm::{glm_fit, Family};
+use fast_r_openblas::{matprod, Matrix};
 use fast_rstats::serialize::{read_rda, Robj};
 use num::{accu, chisq1_sf, dot, dot_loop, dot_loop_by, fmt_e6, fmt_g, fmt_logp, gemv, gemv_into, mean};
 use std::collections::HashMap;
@@ -37,6 +40,8 @@ pub const HELP: &str = "  saige_fast SPAtests <genotype file> --GMMATmodelFile=<
       --max_MAC_for_ER (4), --dosage_zerod_cutoff (0.2), --dosage_zerod_MAC_cutoff (10), --is_noadjCov (FALSE),
       --is_imputed_data (FALSE), --is_output_moreDetails (FALSE), --markers_per_chunk (10000), --idstoIncludeFile,
       --rangestoIncludeFile, --nThreads (1)
+      --is_Firth_beta (FALSE), --pCutoffforFirth (0.01)   binary traits: SAIGE's approximate Firth estimate of BETA
+                                            (and SE from it) for the markers whose p-value is at most the cut-off
       With a sparse relationship matrix (the variance ratio file needs the rows \"sparse\" of step 1 with
       --useSparseGRMforVarRatio=TRUE, or is left out):
       --sparseGRMFile=<.mtx> --sparseGRMSampleIDFile=<file> [--relatednessCutoff (0)]
@@ -50,8 +55,8 @@ pub const HELP: &str = "  saige_fast SPAtests <genotype file> --GMMATmodelFile=<
       [--is_output_markerList_in_groupTest (FALSE)] [--markers_per_chunk_in_groupTest (100)] [--groups_per_chunk (100)]
       [--minGroupMAC_in_BurdenTest (5)] [--r.corr (0)]
       Not ported, and refused when asked for: BCF and VCF files that are not bgzip-compressed, --vcfFilters,
-      conditioning, Firth estimates, sample subsets, the X chromosome rewrite for males, restarting an
-      interrupted run, survival traits.";
+      conditioning, sample subsets, the X chromosome rewrite for males, restarting an interrupted run,
+      survival traits.";
 
 /// The null model as step 2 uses it (`ReadModel()` and `setSAIGEobjInCPP()`).
 pub struct Model {
@@ -80,6 +85,8 @@ pub struct Model {
     pub sum_res: f64,
     /// n x p, of a model fitted with a sparse matrix and without variance ratios (`m_isVarPsadj`)
     pub sigma_ixx: Option<Vec<f64>>,
+    /// the offset of the Firth estimate (`m_offset`); empty unless `--is_Firth_beta=TRUE` and a binary trait
+    pub offset: Vec<f64>,
 }
 
 fn field<'a>(o: &'a Robj, name: &str) -> Result<&'a Robj, String> { o.get(name).ok_or_else(|| format!("the model file has no {name}")) }
@@ -101,7 +108,7 @@ fn chrom_number(chrom: &str) -> Option<f64> {
 }
 
 impl Model {
-    pub fn load(path: &str, chrom: &str, loco: bool) -> Result<Model, String> {
+    pub fn load(path: &str, chrom: &str, loco: bool, firth: bool) -> Result<Model, String> {
         let bytes = std::fs::read(path).map_err(|_| format!("GMMATmodelFile {path} does not exist"))?;
         let (_, objs) = read_rda(&bytes).map_err(|e| format!("{path}: {e}"))?;
         let m = &objs.first().ok_or_else(|| format!("{path} holds no object"))?.1;
@@ -148,9 +155,57 @@ impl Model {
             Some(v) if v.len() > 1 => return Err(format!("Sigma_iXXSigma_iX of the model file has {} values, not {n} x {p}", v.len())),
             _ => None,
         };
+        let offset = if firth && binary { firth_offset(m, src, n, p, &x, &y)? } else { Vec::new() };
         Ok(Model { binary, n, p, tau, sample_ids, y, x, mu, mu2, res, xv: nums(nk, "XV")?, xvx: nums(nk, "XVX")?, xxvx_inv: nums(nk, "XXVX_inv")?,
-                   xvx_inv_xv: nums(nk, "XVX_inv_XV")?, s_a: nums(nk, "S_a")?, case_idx, ctrl_idx, sum_mu2, sum_res, sigma_ixx })
+                   xvx_inv_xv: nums(nk, "XVX_inv_XV")?, s_a: nums(nk, "S_a")?, case_idx, ctrl_idx, sum_mu2, sum_res, sigma_ixx, offset })
     }
+}
+
+/// Whether R reads the name as one variable in a formula: a syntactic name of ASCII letters,
+/// digits, points and underscores that is not a reserved word (and not `.`, which a formula
+/// reads as every column).
+fn formula_name(s: &str) -> bool {
+    let b = s.as_bytes();
+    let Some(&c0) = b.first() else { return false };
+    let start_ok = c0.is_ascii_alphabetic() || (c0 == b'.' && b.len() > 1 && !b[1].is_ascii_digit());
+    let reserved = ["if", "else", "repeat", "while", "function", "for", "next", "break", "in", "TRUE", "FALSE", "NULL", "Inf", "NaN", "NA",
+                    "NA_integer_", "NA_real_", "NA_character_", "NA_complex_"];
+    start_ok && b.iter().all(|c| c.is_ascii_alphanumeric() || *c == b'.' || *c == b'_') && !reserved.contains(&s)
+}
+
+/// The offset `ReadModel(is_Firth_beta = TRUE)` leaves for a binary trait (readInGLMM.R): that
+/// of the fit without the chromosome where step 1 saved one, else the model's, else (a model
+/// of a step 1 older than the offset) the covariates times their coefficients in
+/// `glm(y ~ covariates, family = binomial)`, zeros without covariates.
+fn firth_offset(m: &Robj, src: &Robj, n: usize, p: usize, x: &[f64], y: &[f64]) -> Result<Vec<f64>, String> {
+    let of = |o: &Robj| -> Result<Option<Vec<f64>>, String> {
+        match o.get("offset") {
+            None => Ok(None),
+            Some(v) => match v.to_f64() {
+                Some(v) if v.len() == n => Ok(Some(v)),
+                Some(v) if v.is_empty() => Ok(None),
+                Some(v) => Err(format!("the offset of the model file has {} values, not {n}", v.len())),
+                None => Ok(None),
+            },
+        }
+    };
+    if !std::ptr::eq(src, m) { if let Some(v) = of(src)? { return Ok(v); } }
+    if let Some(v) = of(m)? { return Ok(v); }
+    println!("Applying is_Firth_beta = TRUE and note the results would be more accurate withe Step 1 results using the more rencet version of SAIGE/SAIGE-GENE. ");
+    if p == 1 { return Ok(vec![0.0; n]); }
+    // glm(y ~ <the names of the columns of X but the first>, binomial): the formula must name the columns
+    let names: Vec<String> = field(m, "X")?.attr("dimnames").and_then(|d| d.as_list()).and_then(|d| d.get(1)).and_then(|c| c.as_strs())
+        .map(|c| c.iter().map(|s| s.as_str().unwrap_or("NA").to_string()).collect()).unwrap_or_default();
+    if names.len() != p { return Err("--is_Firth_beta=TRUE with a model without offset whose covariates have no names: SAIGE stops on such a model as well (its formula is empty)".to_string()); }
+    let rest = &names[1..];
+    if let Some(bad) = rest.iter().find(|s| !formula_name(s) || s.as_str() == "y" || rest.iter().filter(|t| t == s).count() > 1) {
+        return Err(format!("--is_Firth_beta=TRUE with a model without offset and a covariate named '{bad}': the formula SAIGE builds from the names is not ported for such a name (a name that is not syntactic in R, y, or one given twice)"));
+    }
+    let mut design = vec![1.0f64; n];
+    design.extend_from_slice(&x[n..n * p]);
+    let g = glm_fit(&Matrix::new(n, p, design), y, None, None, Family::Binomial)?;
+    if g.coefficients[1..].iter().any(|c| c.is_nan()) { return Err("--is_Firth_beta=TRUE with a model without offset whose covariates are collinear (a coefficient of glm() is NA): not ported".to_string()); }
+    Ok(matprod(&Matrix::new(n, p - 1, x[n..n * p].to_vec()), &Matrix::new(p - 1, 1, g.coefficients[1..].to_vec()))?.data)
 }
 
 /// The variance ratios of step 1 (`Get_Variance_Ratio()`): for the test with the sparse matrix,
@@ -231,6 +286,9 @@ pub struct Opts {
     pub cate_max: Vec<f64>,
     /// the set tests (`--groupFile`); `None` for the single-variant tests
     pub group: Option<region::GroupOpts>,
+    /// `--is_Firth_beta`, `--pCutoffforFirth`
+    pub firth: bool,
+    pub firth_cutoff: f64,
 }
 
 fn logical(v: &str, name: &str) -> Result<bool, String> {
@@ -247,14 +305,13 @@ pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
     for k in ["condition", "subSampleFile", "sampleFile_male", "X_PARregion"] {
         if let Some(v) = take(k) { if !v.is_empty() { return Err(format!("--{k} is not ported yet: step 2 makes the single-variant tests and the set tests, without conditioning or a subset of the samples")); } }
     }
-    for k in ["is_Firth_beta", "is_rewrite_XnonPAR_forMales"] {
-        if let Some(v) = take(k) { if logical(&v, k)? { return Err(format!("--{k}=TRUE is not ported yet")); } }
-    }
+    if let Some(v) = take("is_rewrite_XnonPAR_forMales") { if logical(&v, "is_rewrite_XnonPAR_forMales")? { return Err("--is_rewrite_XnonPAR_forMales=TRUE is not ported yet".to_string()); } }
+    let firth = match take("is_Firth_beta") { Some(v) => logical(&v, "is_Firth_beta")?, None => false };
+    let firth_cutoff_text = take("pCutoffforFirth");
     // the options of the set tests: read as step2_SPAtests.R converts them, used with --groupFile only
     let group_raw = region::GroupRaw::take(&mut take)?;
     if let Some(v) = take("is_overwrite_output") { if !logical(&v, "is_overwrite_output")? { return Err("--is_overwrite_output=FALSE (restarting an interrupted run) is not ported: the output file is always written anew".to_string()); } }
     if let Some(v) = take("vcfFilters") { if !v.is_empty() { return Err("--vcfFilters is not ported yet".to_string()); } }
-    let _ = take("pCutoffforFirth");
     let bed = take("bedFile").unwrap_or_default();
     if bed.is_empty() && bgen.is_empty() && vcf.is_empty() && sav.is_empty() && pgen.is_empty() { return Err("a genotype file is required: --bedFile, --pgenPrefix, --bgenFile, --vcfFile or --savFile".to_string()); }
     let swap = |ext: &str| -> String { match bed.strip_suffix("bed") { Some(s) => format!("{s}{ext}"), None => bed.clone() } };
@@ -303,6 +360,8 @@ pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
         cate_min: list(take("cateVarRatioMinMACVecExclude"), "cateVarRatioMinMACVecExclude", if group_file.is_empty() { vec![10.5, 20.5] } else { vec![10.0, 20.5] })?,
         cate_max: list(take("cateVarRatioMaxMACVecInclude"), "cateVarRatioMaxMACVecInclude", vec![20.5])?,
         group: None,
+        firth,
+        firth_cutoff: num(firth_cutoff_text, "pCutoffforFirth", 0.01)?,
     };
     let mut o = o;
     // checkArgsListNumeric: checkArgNumeric(dosage_zerod_MAC_cutoff, ..., dosage_zerod_cutoff, 100)
@@ -377,8 +436,15 @@ pub(crate) fn marker_order(bim: &[BimLine], o: &Opts) -> Result<Vec<(String, Vec
     Ok(groups)
 }
 
-/// What the tests of one marker write.
-pub struct Line { pub text: String }
+/// What the tests of one marker write, and whether the Firth estimate was made for it (and
+/// ended by its rule).
+pub struct Line { pub text: String, pub firth: Option<bool> }
+
+/// SAIGE's line on standard output at the end of a chunk of markers with `--is_Firth_beta=TRUE`
+/// and a binary trait (`writeOutfile_single`).
+pub(crate) fn firth_note(applied: usize, converged: usize) {
+    println!("Firth approx was applied to {applied} markers. {converged} sucessfully converged.");
+}
 
 /// One marker as a reader of dosages hands it over: what SAIGE's `getOneMarker` returns.
 pub struct Variant {
@@ -439,8 +505,9 @@ pub struct Ctx<'a> {
 struct Score { beta: f64, se: f64, pval_str: String, pval: f64, islog: bool, tstat: f64, var1: f64, var2: f64 }
 
 /// What `getMarkerPval` hands back: the score test, the p-value as text, the one without the
-/// saddlepoint approximation, and whether the approximation (or the exact test) gave the p-value.
-struct Pv { sc: Score, text: String, nospa: String, converged: bool }
+/// saddlepoint approximation, whether the approximation (or the exact test) gave the p-value,
+/// and whether the Firth estimate replaced BETA and SE (with whether it ended by its rule).
+pub(crate) struct Pv { sc: Score, text: String, nospa: String, converged: bool, firth: Option<bool> }
 
 /// `std::stod` of a p-value as SAIGE printed it, 0 where it throws (a value below the smallest
 /// normal double is out of range for it).
@@ -748,7 +815,12 @@ impl Ctx<'_> {
         let mut converged = false;
         let mut pval_text = pval_nospa.clone();
         let is_er = (std_stat > o.spa_cutoff || std_stat.is_nan()) && m.binary && er_allowed;
+        // the quantile of the Firth estimate's SE, where the estimate is made
+        let mut firth_q: Option<f64> = None;
+        // whether work.adj holds the adjusted genotypes of this marker (is_gtilde)
+        let mut have_adj = work.has_adj;
         if !is_er {
+            let mut spa_p = f64::NAN;
             if !std_stat.is_nan() && std_stat > o.spa_cutoff && m.binary {
                 let (mut prod, mut gt) = (std::mem::take(&mut work.prod), std::mem::take(&mut work.adj));
                 if !work.has_adj { self.adj_g(g1, nonzero, &mut prod, &mut gt); }
@@ -756,7 +828,7 @@ impl Ctx<'_> {
                 let m1 = dot(&m.mu, &gt);
                 let q = sc.tstat / (sc.var1 / sc.var2).sqrt() + m1;
                 let qinv = if (q - m1) > 0.0 { -1.0 * (q - m1).abs() + m1 } else if (q - m1) == 0.0 { m1 } else { (q - m1).abs() + m1 };
-                let (spa_p, conv) = if p_comp >= 0.5 && !sparse {
+                let (p_spa, conv) = if p_comp >= 0.5 && !sparse {
                     let g_nb: Vec<f64> = nonzero.iter().map(|&i| gt[i]).collect();
                     let mu_nb: Vec<f64> = nonzero.iter().map(|&i| m.mu[i]).collect();
                     let gmu_nb = dot(&g_nb, &mu_nb);
@@ -770,6 +842,8 @@ impl Ctx<'_> {
                     spa::spa(&c, &gt, q, qinv, sc.pval, self.tol1, sc.islog)
                 };
                 (work.prod, work.adj) = (prod, gt);
+                spa_p = p_spa;
+                have_adj = true;
                 converged = conv;
                 if converged {
                     let qval = qnorm(spa_p / 2.0, 0.0, 1.0, false, sc.islog).abs();
@@ -778,19 +852,44 @@ impl Ctx<'_> {
                 if !sc.islog && spa_p == 0.0 { converged = false; }
                 if converged { pval_text = if !sc.islog { fmt_e6(spa_p) } else { fmt_logp(spa_p) }; }
             }
+            if m.binary && o.firth {
+                // the p-value of the line (that of the approximation where it converged), a logarithm where the score test's is;
+                // with a logarithm the logarithm is halved, as SAIGE does
+                let pval = if converged { spa_p } else { sc.pval };
+                if !sc.islog {
+                    if pval <= o.firth_cutoff { firth_q = Some(qnorm(pval / 2.0, 0.0, 1.0, false, false)); }
+                } else if pval <= fast_libm::log(o.firth_cutoff) {
+                    firth_q = Some(qnorm(pval / 2.0, 0.0, 1.0, false, true));
+                }
+            }
         } else {
             let zero = zero();
             let p_er = er::exact_pvalue(g1, &m.res, &m.mu, m.case_idx.len(), nonzero, &zero)?;
             pval_text = fmt_e6(p_er);
+            let q_er;
             if p_er / 2.0 > 0.0 {
-                let q = num::boost_qnorm(p_er / 2.0).abs();
-                sc.se = sc.beta.abs() / q;
+                q_er = num::boost_qnorm(p_er / 2.0).abs();
+                sc.se = sc.beta.abs() / q_er;
                 converged = true;
             } else {
+                q_er = f64::INFINITY;
                 sc.se = 0.0;
             }
+            if o.firth && p_er <= o.firth_cutoff { firth_q = Some(q_er); }
         }
-        Ok(Pv { sc, text: pval_text, nospa: pval_nospa, converged })
+        let mut firth = None;
+        if let Some(q) = firth_q {
+            // fast_logistf_fit_simple on [1, gtilde], then SE from the p-value
+            let (mut prod, mut gt) = (std::mem::take(&mut work.prod), std::mem::take(&mut work.adj));
+            if !have_adj { self.adj_g(g1, nonzero, &mut prod, &mut gt); }
+            let f = firth::fit(&gt, &m.y, &m.offset);
+            (work.prod, work.adj) = (prod, gt);
+            let f = f?;
+            sc.beta = f.beta;
+            sc.se = f.beta.abs() / q.abs();
+            firth = Some(f.converged);
+        }
+        Ok(Pv { sc, text: pval_text, nospa: pval_nospa, converged, firth })
     }
 
     /// The tests of one marker and its line (`getMarkerPval` and what `mainMarkerInCPP` writes):
@@ -811,7 +910,7 @@ impl Ctx<'_> {
             let ratio = self.var_ratio(mac, sparse_cur, false)?;
             pv = self.marker_pval(g1, nonzero, zero, false, false, sparse_cur, ratio, work)?;
         }
-        let Pv { sc, text: pval_text, nospa: pval_nospa, converged } = pv;
+        let Pv { sc, text: pval_text, nospa: pval_nospa, converged, firth } = pv;
         let sgn = if flip { -1.0 } else { 1.0 };
         let mut t = String::with_capacity(160);
         let mut put = |s: &str| { if !t.is_empty() { t.push('\t'); } t.push_str(s); };
@@ -836,7 +935,7 @@ impl Ctx<'_> {
             put(&n.to_string());
         }
         t.push('\n');
-        Ok(Some(Line { text: t }))
+        Ok(Some(Line { text: t, firth }))
     }
 }
 
@@ -859,7 +958,8 @@ pub(crate) fn header(binary: bool, imputed: bool, more: bool) -> String {
 pub fn run(a: HashMap<String, String>) -> Result<(), String> {
     let o = parse(a)?;
     let t0 = std::time::Instant::now();
-    let m = Model::load(&o.model_file, &o.chrom, o.loco)?;
+    let m = Model::load(&o.model_file, &o.chrom, o.loco, o.firth)?;
+    if o.firth && m.binary && m.n <= 2 { return Err("--is_Firth_beta=TRUE with a model of at most two samples is not ported (Armadillo takes another QR route there)".to_string()); }
     if m.binary && o.max_mac_er > er::MAX_CARRIERS as f64 { return Err(format!("--max_MAC_for_ER above {} is not ported (SAIGE itself warns above 4)", er::MAX_CARRIERS)); }
     // setSparseSigma_new(), before the variance ratios are read
     let sigma = if o.sparse_grm.is_empty() { None } else { Some(sigma::Sigma::load(&o.sparse_grm, &o.sparse_ids, o.relatedness_cutoff, &m)?) };
@@ -879,7 +979,14 @@ pub fn run(a: HashMap<String, String>) -> Result<(), String> {
     }
     let mut cate_max = o.cate_max.clone();
     cate_max.push(m.n as f64);
-    if o.group.is_some() { return region::run(&o, &m, &ratios, cate_max, sigma.as_ref(), fast, t0); }
+    if let Some(g) = &o.group {
+        // SPAGMMATtest(): R's print() of two notes on standard output
+        if g.r_corr == 0.0 && o.firth {
+            println!("[1] \"WARNING: Note that the Firth correction has not been implemented for Burden test effect sizes when SKAT-O test is conducted. If the corrected Burden test effect sizes is needed, please use r.corr=1 to only conduct Burden test.\"");
+            if g.single { println!("[1] \"Firth correction will be used for effect sizes of single variant tests\""); }
+        }
+        return region::run(&o, &m, &ratios, cate_max, sigma.as_ref(), fast, t0);
+    }
     if o.bed.is_empty() { return source::run(&o, &m, &ratios, cate_max, sigma.as_ref(), fast, t0); }
     let bim = read_bim(&o.bim)?;
     // the samples of the model in the fileset
@@ -936,8 +1043,13 @@ pub fn run(a: HashMap<String, String>) -> Result<(), String> {
         let gone = || "a worker thread ended early".to_string();
         let mut scratch = Scratch::default();
         let mut shared: std::sync::Arc<Vec<u8>> = std::sync::Arc::new(Vec::new());
+        // SAIGE writes its result file a chunk of markers at a time: the lines of a chunk in
+        // which a marker stops the run (the Firth estimate) are never written
+        let firth_log = o.firth && m.binary;
         for (_, list) in &groups {
             for chunk in list.chunks(o.chunk) {
+                let mut pending = String::new();
+                let (mut applied, mut conv) = (0usize, 0usize);
                 for (bstart, batch) in chunk.chunks(BATCH).enumerate().map(|(k, b)| (k * BATCH, b)) {
                     if std::sync::Arc::get_mut(&mut shared).is_none() { shared = std::sync::Arc::new(Vec::new()); }
                     let raws = std::sync::Arc::get_mut(&mut shared).expect("bytes of its own");
@@ -973,9 +1085,15 @@ pub fn run(a: HashMap<String, String>) -> Result<(), String> {
                     };
                     for l in lines {
                         tested += 1;
-                        if let Some(l) = l? { out.write_all(l.text.as_bytes()).map_err(|e| e.to_string())?; written += 1; }
+                        if let Some(l) = l? {
+                            if let Some(c) = l.firth { applied += 1; conv += c as usize; }
+                            pending.push_str(&l.text);
+                            written += 1;
+                        }
                     }
                 }
+                out.write_all(pending.as_bytes()).map_err(|e| e.to_string())?;
+                if firth_log { firth_note(applied, conv); }
             }
         }
         Ok(())

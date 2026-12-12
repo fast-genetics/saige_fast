@@ -182,8 +182,8 @@ repeated run.
 | Called from R (`fitNULLGLMM_fast`, `SPAGMMATtest_fast` against SAIGE's functions): model, variance ratios, the state of R's random generator afterwards, the result of step 2 (one case with the sparse ratios and the fast test); step 2 with a sparse matrix and the fast test (`validation/step2_sparse_from_r.R`) | 5 + 3 cases | **0** |
 | SAIGE's own step 2 on the models of saige_fast | 9 cases | **0** |
 
-One option of step 2 in SAIGE's own case list is not ported (`--is_Firth_beta`) and is
-refused; it is not counted above. Not compared at 50,000 people: the model of step 1,
+The case of SAIGE's own list with `--is_Firth_beta=TRUE` (`b_firth`) is compared in section 9
+and not counted above. Not compared at 50,000 people: the model of step 1,
 because SAIGE on one thread would need hours there; SAIGE with 8 threads gave variance
 ratios that differ from those of saige_fast from the eighth digit (1.28226735 and
 1.28226734), as its own results differ between numbers of threads.
@@ -532,6 +532,55 @@ and on 8 threads (the two calls with Firth wait for the port of Firth). No case 
 to `cases_sets.txt` (two of them, binary SKAT-O with the full and with a sparse matrix,
 differed before the fix) and one to the bundled key (`gs_b_nocov`, which differed before
 the fix).
+
+## 9. Step 2 with the Firth estimate (SAIGE 1.5.3)
+
+`saige_fast SPAtests --is_Firth_beta=TRUE`: SAIGE's approximate Firth estimate of `BETA` (and
+`SE`) for binary traits, in the single-variant tests, the rows of `.singleAssoc.txt` and the
+BURDEN tests of the set tests. The reference is SAIGE 1.5.3 in its image, held to one thread
+with OpenBLAS's Haswell kernels (`RCPP_PARALLEL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+OPENBLAS_CORETYPE=Haswell`), as in section 6. Compared: every file SAIGE writes beside
+`--SAIGEOutputFile`, byte for byte (the `.index` of the single-variant tests, which saige_fast
+does not write, aside), the line `Firth approx was applied to ...` of each chunk on standard
+output, and where SAIGE stops, the exit status and the lines written. What SAIGE does, and
+what is copied: [SAIGE_NOTES.md](SAIGE_NOTES.md), section 13.
+
+| What | How many | The same bytes | SAIGE stops, saige_fast too | Different |
+|---|---:|---:|---:|---:|
+| SAIGE's example data (`validation/step2/cases_firth.txt`): the default cut-off and every marker, with and without leaving a chromosome out, the bounds of the cut-off (0, below 0, above 1, 1e-300), the allele order, the saddlepoint cut-off, chunks; the exact test; the offsets of the chromosomes left out (`--isCovariateOffset=FALSE`, also with categorical ratios and without the transform); models without offset (SAIGE's `glm()` with one covariate, several, a factor; zeros without covariates); a quantitative trait; a sparse matrix, the fast test, no adjustment for the covariates; PLINK 2, BGEN (also as imputed data), VCF and SAV, dosages and missing genotypes; BURDEN and SKAT-O with and without the single-variant rows, on PLINK and BGEN; on 1 and on 4 threads | 49 cases: 42 of single-variant tests (176,460 tests, 65,628 Firth fits), 7 of set tests | 49 result files, 14 other files of the set tests, the count line of every chunk | 0 | **0** |
+| Markers whose p-values underflow (SAIGE's log p-values, to 1e-7272): 11 markers made from the trait of a simulated cohort of 50,000 people (`make_strong_markers.R`), at the default cut-off, every marker, and 1e-300 without the exact test | 3 cases (33 tests, 26 fits) | 3 | 0 | **0** |
+| SAIGE's own case `b_firth` (`validation/step2/cases.txt`) | 1 case | 1 | 0 | **0** |
+| The bundled key (`validation/step2/cases_small_firth.txt`, in `cargo test`): the default cut-off and every marker; 21 markers made for the edges (`make_small_firth.py`: one to four carriers for the exact test, carriers among the cases or the controls only, 30 % missing, a monomorphic marker, markers that follow the trait, and markers in the span of the covariates, which take all 50 steps to `BETA` 750); the offset of the chromosome left out with the exact test; `glm()` and zeros for models without offset; PLINK 2 dosages; BURDEN and SKAT-O; the stop (a marker of heterozygotes only, without covariates) and the same marker with covariates; on 1 and on 3 threads | 11 cases | 10 | 1 | **0** |
+| The fit by itself against SAIGE's `fast_logistf_fit` called from R (`make_firth_fits.R`, in `cargo test`): 3 to 1,000 people, constant and tiny genotypes, separation, a single carrier, large offsets; both coefficients, every bit | 14 fits | 14 | – | **0** |
+| *Additional check on simulated data* ([BENCHMARKS.md](BENCHMARKS.md), section 8): cohorts of 400,000 and 800,000 people, 8,000 markers at the default cut-off and 1,000 markers all fitted, and at 400,000 a BURDEN run on the rare-variant cohort with the estimate; saige_fast on 1 and on 32 threads against SAIGE on one | 5 runs, 10 of saige_fast | 5 (all files) | 0 | **0** |
+
+**The processor.** The key was first made on AMD Zen 4, a processor with AVX-512, with the
+Haswell kernels. Against SAIGE's runs on Zen 3 it differed in two places: the SKAT-O region
+file of `f17_skato` and `f17_skato_nosingle` (the last digit of two numbers of one gene;
+SAIGE's region file is the same with and without the estimate, so this is SKAT-O, not the
+fit) and 3 of the 14 fits by themselves (the last bits, in the fits with probabilities near 0
+and 1, tiny genotypes and separation). Every other file was the same bytes. The key in use
+is SAIGE's on Zen 3, as the reference asks for (section 6). saige_fast gives it on AMD Zen 3
+and on Intel (family 6, model 106): its fit does not depend on the processor.
+
+**Not reproduced, and refused with a message** (SAIGE_NOTES.md, section 13): a model of at
+most two people (Armadillo's QR decomposition takes another route there), and for a model
+without offset, covariates named in a way SAIGE's formula would read otherwise (not a
+syntactic R name, `y`, a name given twice) or collinear covariates (an `NA` coefficient of
+`glm()`). The stop of the fit is reproduced: the exit status, SAIGE's message, and the chunks
+written before it.
+
+How to repeat it (the scripts for SAIGE inside the image of `saige_1.5.3.def`; `s1/` holds the
+models of section 6, `m/` those without offset):
+
+```bash
+Rscript validation/step2/make_firth_models.R m/ s1/b_default s1/b_noloco s1/b_onecov s1/b_factor s1/b_nocov s1/b_covfit
+Rscript validation/step2/make_firth_fits.R fits/ 1000                     # the fits by themselves
+Rscript validation/step2/make_strong_markers.R <model of 50,000 people>.rda strong/strong
+CASES=validation/step2/cases_firth.txt S1B=m/ SETS=<group files> PG=<PLINK 2 files> \
+  bash validation/step2/run_cases.sh original <SAIGE extdata/input> s1/ s2fi/ 8   # then: fast
+python3 validation/step2/make_small_firth.py tests/key/step12 tests/key/step12/firth  # the bundled fileset
+```
 
 ## The other platforms
 

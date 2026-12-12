@@ -88,6 +88,8 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Opti
         // SAIGE writes its result file a chunk of markers at a time (--markers_per_chunk): the
         // lines of a chunk in which a marker stops the run are never written.
         let mut pending = String::new();
+        let firth_log = o.firth && m.binary;
+        let (mut applied, mut conv) = (0usize, 0usize);
         loop {
             let batch = src.next_jobs(512.max(64 * o.threads))?;
             if batch.is_empty() { break; }
@@ -107,11 +109,20 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Opti
             };
             for l in lines {
                 read += 1;
-                if let Some(l) = l? { pending.push_str(&l.text); written += 1; }
-                if read % o.chunk == 0 { out.write_all(pending.as_bytes()).map_err(|e| e.to_string())?; pending.clear(); }
+                if let Some(l) = l? {
+                    if let Some(c) = l.firth { applied += 1; conv += c as usize; }
+                    pending.push_str(&l.text);
+                    written += 1;
+                }
+                if read % o.chunk == 0 {
+                    out.write_all(pending.as_bytes()).map_err(|e| e.to_string())?;
+                    pending.clear();
+                    if firth_log { super::firth_note(applied, conv); (applied, conv) = (0, 0); }
+                }
             }
         }
         out.write_all(pending.as_bytes()).map_err(|e| e.to_string())?;
+        if firth_log && read % o.chunk != 0 { super::firth_note(applied, conv); }
         Ok(())
     })?;
     out.flush().map_err(|e| e.to_string())?;

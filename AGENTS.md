@@ -5,9 +5,9 @@ relationship matrix of `createSparseGRM.R` (SAIGE 1.5.1), the null model and the
 ratios of `step1_fitNULLGLMM.R` with the full or a sparse relationship matrix, and the single-variant
 tests and the set tests of SAIGE-GENE+ (BURDEN and SKAT-O) of `step2_SPAtests.R` for a PLINK 1
 or PLINK 2 fileset, a BGEN, VCF or SAV file (both SAIGE 1.5.3), for binary and quantitative
-traits. It also writes the sparse matrix in the formats of other programs. Not here: survival
-traits, conditioning, Firth estimates, the LD matrices of SAIGE-GENE+. Part 1 is how to use
-it, part 2 how to work on this repository.
+traits, with SAIGE's approximate Firth estimate of the effect. It also writes the sparse
+matrix in the formats of other programs. Not here: survival traits, conditioning, the LD
+matrices of SAIGE-GENE+. Part 1 is how to use it, part 2 how to work on this repository.
 
 # Part 1: using the tool
 
@@ -23,11 +23,12 @@ null model, and the single-variant and set tests (SAIGE 1.5.3).
 | `step1_fitNULLGLMM.R` and `SAIGE::fitNULLGLMM()` for binary and quantitative traits, with the full relationship matrix or a sparse one | `fitNULLGLMM`, `fitNULLGLMM_fast()` in R |
 | `step2_SPAtests.R` and `SAIGE::SPAGMMATtest()`: the single-variant tests, with the saddlepoint approximation and the exact test of the rarest variants, on the genotype files SAIGE reads: PLINK 1 (`--bedFile`), PLINK 2 (`--pgenPrefix`), BGEN (`--bgenFile`), VCF (`--vcfFile`) and SAV (`--savFile`); with the full relationship matrix (through the variance ratios) or with a sparse one (`--sparseGRMFile`), and the fast test (`--is_fastTest`) | `SPAtests`, `SPAGMMATtest_fast()` in R |
 | The set tests of SAIGE-GENE+ in `step2_SPAtests.R` (`--groupFile`): BURDEN (`--r.corr=1`) and SKAT-O (`--r.corr=0`), with a sparse matrix and `--is_fastTest` | `SPAtests --groupFile=...` |
+| The approximate Firth estimate of the effect of step 2 for binary traits (`--is_Firth_beta=TRUE`, `--pCutoffforFirth`), in the single-variant tests and the set tests | `SPAtests --is_Firth_beta=TRUE` |
 
 | Not here | Why |
 |---|---|
 | Survival traits, the sex-specific options, the low-memory leave-one-chromosome-out of step 1, the sparse variance ratios together with a fit on the sparse matrix | not ported yet; refused with a message |
-| Conditioning, Firth estimates, `--vcfFilters`, BCF files and VCF files that are not compressed with bgzip | not ported yet; refused with a message |
+| Conditioning, `--vcfFilters`, BCF files and VCF files that are not compressed with bgzip | not ported yet; refused with a message |
 | SAIGE-QTL, RareEffect, the LD matrices of SAIGE-GENE+ (step 3) | not ported |
 
 To have a part added, look first whether it is listed here, then propose it in an issue of
@@ -276,10 +277,29 @@ SAIGE's region file and, where SAIGE writes them, `.singleAssoc.txt`, `.markerLi
 (`_P1Mat_Chunk_*.bin`, `.singleAssoc.txt_temp`) are not written. What SAIGE does there, and
 what is copied: `docs/SAIGE_NOTES.md`, section 12.
 
+With `--is_Firth_beta=TRUE` (binary traits; a quantitative trait ignores it) `BETA` of every
+marker whose p-value is at most `--pCutoffforFirth` (0.01) is SAIGE's approximate Firth
+estimate, and `SE` is `|BETA|` divided by the normal quantile of half the p-value; the
+p-value and the other columns are those of the score test. That holds for the single-variant
+file, for `.singleAssoc.txt` and for the region file of BURDEN (`--r.corr=1`); the region file
+of SKAT-O keeps its own BURDEN effect, as in SAIGE. The offset of the fit is the one step 1
+saved (per chromosome left out, with `--isCovariateOffset=FALSE`); a model without one (from
+an older step 1) gets SAIGE's `glm()` of the trait on the covariates. At the end of each chunk
+of markers the line `Firth approx was applied to <m> markers. <m> sucessfully converged.`
+goes to standard output, as SAIGE prints it. Where the fit meets a Fisher matrix that is
+not positive definite (adjusted genotypes that are one value for everybody), SAIGE stops with
+`Mat::operator(): index out of bounds`; saige_fast stops there too and leaves the chunks
+finished before. On one thread a fit costs saige_fast about three times what it costs SAIGE
+(0.25 s against 0.08 s at 400,000 people: fast_core computes the 80-bit sums of OpenBLAS's
+`dnrm2` in integers); the fits run on the threads (`docs/BENCHMARKS.md`, section 8). What SAIGE does, and what is copied:
+`docs/SAIGE_NOTES.md`, section 13.
+
 Refused with a message: BCF files, VCF files that are not compressed with bgzip, `--vcfFilters`,
-`--condition`, `--is_Firth_beta=TRUE`, `--subSampleFile`, the X chromosome rewrite for males,
+`--condition`, `--subSampleFile`, the X chromosome rewrite for males,
 `--is_overwrite_output=FALSE` (no restart; for the single-variant tests SAIGE's `.index` file
-is not written), `--max_MAC_for_ER` above 12, files of the sparse matrix that R reads by rules not ported here: a file of sample IDs that `fread()` could read as several columns or with quotes (a comma, `|`, `;`, a tab, a quote or a space within an ID), or with control characters or a carriage return within a line, and a matrix file with hexadecimal numbers, quotes in its header or control characters.
+is not written), `--max_MAC_for_ER` above 12, with `--is_Firth_beta=TRUE` a model of at most
+two people and a model without offset whose covariates are named in a way SAIGE's formula
+would read otherwise (not a syntactic R name, `y`, or a name given twice) or are collinear, files of the sparse matrix that R reads by rules not ported here: a file of sample IDs that `fread()` could read as several columns or with quotes (a comma, `|`, `;`, a tab, a quote or a space within an ID), or with control characters or a carriage return within a line, and a matrix file with hexadecimal numbers, quotes in its header or control characters.
 
 ## For other programs
 
@@ -423,6 +443,8 @@ Steps 1 and 2:
 | `src/step1/arma.rs`, `cli.rs` | Armadillo's operations on floats; the options of step 1 |
 | `src/step2/mod.rs` | the model, the order of the markers, the score tests, the result file, the options; the PLINK 1 fileset |
 | `src/step2/spa.rs`, `er.rs`, `num.rs` | the saddlepoint approximation; the exact test; printing, sums and tails |
+| `src/step2/firth.rs` | the Firth estimate (`fast_logistf_fit_simple`), every Armadillo expression as it reaches OpenBLAS and LAPACK (`fast_openblas::v0334::lapack`); where it is made and the offset are in `mod.rs` |
+| `validation/step2/cases_firth.txt`, `cases_small_firth.txt`, `make_small_firth.py`, `make_firth_models.R`, `make_firth_fits.R`, `make_strong_markers.R` | the Firth cases (SAIGE's example files; the bundled key, `tests/key/step12/s2fi`), the fileset of hard markers and the one that stops (`tests/key/step12/firth`), models without offset, the fit by itself against SAIGE's `fast_logistf_fit()` (`firth/fits`), markers whose p-values underflow |
 | `src/step2/source.rs` | the other genotype formats: the trait `Source` (a reader hands over one marker after the other, as SAIGE's `Unified_getOneMarker` does), which reader is opened, the loop over the markers and its threads |
 | `src/step2/bgen.rs` | BGEN as SAIGE's own parser reads it (layout 2, zlib or zstd); the sample file; the bgenix index, read as the SQLite file it is, in the order SQLite returns its rows |
 | `src/step2/pgen.rs` | PLINK 2: the variant and sample tables as SAIGE reads them, the records of the genotype file as pgenlib decodes one variant (the record types, the lists of differences, records that refer to an earlier variant, dosages) |
