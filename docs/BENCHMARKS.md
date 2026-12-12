@@ -580,53 +580,63 @@ hold markers; of the 50,000 markers about 18,000 fall in the genes and pass the 
 --maxMAF_in_groupTest=0.0001,0.001,0.01`; the models are the full-matrix models of the
 previous section, whose variance ratio files have the rows `sparse`, and SKAT-O is also run
 with the sparse matrix. Each program in containers of its own: SAIGE and saige_fast on one
-thread in containers of 2 cores, saige_fast on 32 threads in containers of 16 or 32 cores.
+thread in containers of 2 cores, saige_fast on 32 threads in containers of 32 cores. The
+numbers of saige_fast are those of 0.6.1.
 
 | People | Test | Trait | Sparse matrix | SAIGE, 1 thread: CPU | wall | peak | saige_fast, 1 thread: CPU | wall | peak | saige_fast, 32 threads: CPU | wall | peak | Files |
 |---:|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| 400,000 | BURDEN | quantitative | no | 187 s | 200 s | 0.62 GB | 105 s | 113 s | 0.37 GB | 115 s | 121 s | 0.37 GB | same bytes |
-| 400,000 | BURDEN | binary | no | 206 s | 212 s | 0.88 GB | 145 s | 153 s | 0.39 GB | 126 s | 131 s | 0.39 GB | same bytes |
-| 400,000 | SKAT-O | quantitative | no | 936 s | 960 s | 2.19 GB | 821 s | 839 s | 0.68 GB | 774 s | 224 s | 2.40 GB | same bytes |
-| 400,000 | SKAT-O | binary | no | 1,145 s | 1,170 s | 2.33 GB | 830 s | 850 s | 0.68 GB | 1,114 s | 326 s | 2.58 GB | same bytes |
-| 400,000 | SKAT-O | quantitative | yes | 1,039 s | 1,062 s | 2.24 GB | 895 s | 915 s | 0.71 GB | 1,160 s | 354 s | 2.44 GB | same bytes |
-| 400,000 | SKAT-O | binary | yes | 1,450 s | 1,495 s | 2.40 GB | 966 s | 985 s | 0.72 GB | 1,124 s | 349 s | 2.61 GB | same bytes |
-| 800,000 | BURDEN | quantitative | no | 414 s | 430 s | 0.81 GB | 249 s | 264 s | 0.74 GB | 230 s | 244 s | 0.74 GB | same bytes |
-| 800,000 | BURDEN | binary | no | 449 s | 463 s | 1.42 GB | 254 s | 267 s | 0.76 GB | 157 s | 165 s | 0.76 GB | same bytes |
-| 800,000 | SKAT-O | quantitative | no | 1,524 s | 1,559 s | 3.85 GB | 1,555 s | 1,587 s | 1.36 GB | 1,513 s | 486 s | 4.50 GB | same bytes |
-| 800,000 | SKAT-O | binary | no | 1,801 s | 1,852 s | 4.23 GB | 1,344 s | 1,379 s | 1.37 GB | 1,643 s | 514 s | 4.73 GB | same bytes |
-| 800,000 | SKAT-O | quantitative | yes | 1,402 s | 1,431 s | 3.92 GB | 1,296 s | 1,327 s | 1.44 GB | 1,857 s | 595 s | 4.58 GB | same bytes |
-| 800,000 | SKAT-O | binary | yes | 1,737 s | 1,772 s | 4.15 GB | 1,400 s | 1,430 s | 1.45 GB | 1,868 s | 623 s | 4.80 GB | same bytes |
+| 400,000 | BURDEN | quantitative | no | 187 s | 200 s | 0.62 GB | 15 s | 15 s | 0.37 GB | 40 s | 9 s | 0.97 GB | same bytes |
+| 400,000 | BURDEN | binary | no | 206 s | 212 s | 0.88 GB | 30 s | 31 s | 0.39 GB | 43 s | 9 s | 1.15 GB | same bytes |
+| 400,000 | SKAT-O | quantitative | no | 936 s | 960 s | 2.19 GB | 685 s | 696 s | 0.65 GB | 862 s | 63 s | 2.72 GB | same bytes |
+| 400,000 | SKAT-O | binary | no | 1,145 s | 1,170 s | 2.33 GB | 749 s | 762 s | 0.65 GB | 936 s | 64 s | 2.85 GB | same bytes |
+| 400,000 | SKAT-O | quantitative | yes | 1,039 s | 1,062 s | 2.24 GB | 688 s | 701 s | 0.68 GB | 959 s | 74 s | 3.26 GB | same bytes |
+| 400,000 | SKAT-O | binary | yes | 1,450 s | 1,495 s | 2.40 GB | 758 s | 771 s | 0.69 GB | 1,115 s | 90 s | 3.40 GB | same bytes |
+| 800,000 | BURDEN | quantitative | no | 414 s | 430 s | 0.81 GB | 28 s | 29 s | 0.74 GB | 52 s | 14 s | 1.90 GB | same bytes |
+| 800,000 | BURDEN | binary | no | 449 s | 463 s | 1.42 GB | 37 s | 38 s | 0.76 GB | 59 s | 15 s | 2.21 GB | same bytes |
+| 800,000 | SKAT-O | quantitative | no | 1,524 s | 1,559 s | 3.85 GB | 895 s | 910 s | 1.31 GB | 1,523 s | 113 s | 5.23 GB | same bytes |
+| 800,000 | SKAT-O | binary | no | 1,801 s | 1,852 s | 4.23 GB | 1,037 s | 1,054 s | 1.32 GB | 1,577 s | 120 s | 5.55 GB | same bytes |
+| 800,000 | SKAT-O | quantitative | yes | 1,402 s | 1,431 s | 3.92 GB | 951 s | 968 s | 1.39 GB | 1,573 s | 132 s | 6.26 GB | same bytes |
+| 800,000 | SKAT-O | binary | yes | 1,737 s | 1,772 s | 4.15 GB | 1,128 s | 1,148 s | 1.39 GB | 1,695 s | 146 s | 6.56 GB | same bytes |
 
 Every file of saige_fast (the region file, `.singleAssoc.txt` for SKAT-O, `.index`) is
-SAIGE's byte for byte, on one thread and on 32. Most runs were on AMD Zen 3 (family 25,
-model 1); the others: SAIGE's 400,000 BURDEN runs on AMD Zen 4 (family 25, model 17) and
-its 400,000 binary SKAT-O with the sparse matrix on Intel (family 6, model 85); saige_fast's
-400,000 binary SKAT-O on one thread on Intel (family 6, model 143) and its 800,000
-quantitative SKAT-O on one thread on AMD Zen 2 (family 23, model 49); saige_fast's 400,000
-quantitative SKAT-O and 800,000 binary BURDEN on 32 threads on Zen 4.
+SAIGE's byte for byte, on one thread and on 32. All runs of saige_fast and most of SAIGE's
+were on AMD Zen 3 (family 25, model 1); the others: SAIGE's 400,000 BURDEN runs on AMD Zen 4
+(family 25, model 17) and its 400,000 binary SKAT-O with the sparse matrix on Intel (family
+6, model 85).
 
-On one thread saige_fast needs 1.0 to 1.8 times less CPU time than SAIGE (1.0 where they ran
-on different processors). On 32 threads the gain is small: BURDEN takes about as long as on one
-thread, and SKAT-O 2.4 to 4.3 times less wall time than SAIGE on one thread. A run with timers
-(400,000 people, binary trait, AMD Zen 3, 16 cores) shows why: almost all of the work is done
-marker after marker on one thread.
+On one thread saige_fast needs 7 to 15 times less CPU time than SAIGE for BURDEN and 1.4 to
+1.9 times less for SKAT-O (the ratios at 400,000 people lean towards SAIGE for BURDEN, which
+it ran on the newer Zen 4, and away from it for binary SKAT-O with the sparse matrix, which it
+ran on Intel), and a third of its memory for SKAT-O. On 32 threads BURDEN takes 9 to 15 s,
+23 to 32 times less wall time than SAIGE on one thread, and SKAT-O 1 to 2.4 minutes, 11 to
+18 times less.
+
+Since 0.6.1 the markers of a region run on the threads: they are taken from the file in
+SAIGE's order on one thread, read, decoded, filtered, weighted and tested on the others, and
+taken back in the order of the markers, where every sum over the markers is made as before.
+The pseudo-markers of the ultra-rare variants and the BURDEN tests of the cells run on the
+threads in the same way. A PLINK marker is counted through a table of its bytes and decoded
+over its carriers only, which is most of the gain on one thread. A run with timers (400,000
+people, binary trait, AMD Zen 3, 32 cores; wall time of each step):
 
 | Step | BURDEN, 1 thread | BURDEN, 32 threads | SKAT-O (first 120 genes), 1 thread | 32 threads |
 |---|---:|---:|---:|---:|
-| Reading the markers (the PLINK bytes into a vector over all people) | 92.5 s | 91.7 s | 23.4 s | 23.5 s |
-| The single-variant tests of the markers | – | – | 18.8 s | 20.6 s |
-| The rest of the loop over the markers (fill, filters, carriers, collapsing) | 35.7 s | 33.9 s | 18.9 s | 20.1 s |
-| The pseudo-markers of the ultra-rare variants | 6.9 s | 6.6 s | 10.0 s | 10.4 s |
-| The covariance of the markers (on the threads) | – | – | 48.5 s | 7.9 s |
-| The SKAT-O p-values (on the threads) | – | – | 120.0 s | 9.0 s |
-| The BURDEN statistics; model, group file, writing | 8.5 s | 7.6 s | 1 s | 1 s |
-| **Wall** | **144 s** | **140 s** | **244 s** | **96 s** |
+| The markers: taken from the file, read, decoded and tested on the threads, added to the sets in order | 6.3 s | 2.2 s | 27.3 s | 3.2 s |
+| The columns of the cells over all people (made and zeroed on the threads) | 2.1 s | 1.1 s | 0.7 s | 0.3 s |
+| The pseudo-markers of the ultra-rare variants | 5.2 s | 1.7 s | 7.3 s | 1.5 s |
+| The covariance of the markers | – | – | 48.7 s | 6.7 s |
+| The SKAT-O p-values | – | – | 109.2 s | 7.7 s |
+| The BURDEN tests of the cells and their text | 5.2 s | 3.1 s | – | – |
+| Model, group file, writing | 1.4 s | 1.1 s | 0.9 s | 1.3 s |
+| **Wall** | **20.0 s** | **9.1 s** | **194 s** | **20.6 s** |
+| Wall in 0.6.0 (32 threads in a container of 16 cores) | 144 s | 140 s | 244 s | 96 s |
 
-Only the covariance of the markers and the SKAT-O p-values run on the threads now. Running
-the markers of a region on the threads as well, with the results taken in the order of the
-markers so that every sum stays as it is, is the next change to the set tests; by the
-estimate of the timers it would make BURDEN about 5 times and SKAT-O about 2.6 times faster
-on 32 threads.
+What still runs on one thread: the regions come one after the other, and within a region the
+sums over its markers, its text, and the cells, of which there are at most as many as
+annotations times cut-offs (9 here). On 32 threads BURDEN used about 4 cores' worth of CPU
+time and SKAT-O 12 to 15. The threads also hold more at once: on 32 threads the peak memory
+of BURDEN is 2.6 to 2.9 times that of 0.6.0 (up to 2.2 GB at 800,000 people) and that of
+SKAT-O 1.1 to 1.4 times (up to 6.6 GB).
 
 **SAIGE on AMD Zen 4.** SAIGE's SKAT-O crashed with a segmentation fault in 7 of 7 runs at
 400,000 and 800,000 people on AMD Zen 4 (family 25, model 17), in OpenBLAS's

@@ -370,9 +370,11 @@ session's random generator and leaves it in the state SAIGE leaves it in.
   with SAIGE on one thread.
 * Do not expect step 2 without a sparse matrix to need less CPU time than SAIGE's: it needs
   the same. Use the threads. (With `--sparseGRMFile` it needs less: `docs/BENCHMARKS.md`.)
-* Do not expect the set tests to gain much from threads yet: the markers of a region are read
-  and tested on one thread, and only the covariance of the markers and the SKAT-O p-values run
-  on the others (`docs/BENCHMARKS.md`, section 8).
+* Do not expect the set tests to keep every thread busy: the markers of a region, its
+  pseudo-markers and its BURDEN tests run on the threads, but the regions come one after the
+  other and the sums of a region are made on one thread. On 32 threads at 400,000 and 800,000
+  people BURDEN used about 4 cores' worth of CPU time and SKAT-O 12 to 15
+  (`docs/BENCHMARKS.md`, section 8).
 * saige_fast reads no table of statistics and no p-value: nothing here depends on one.
 
 # Part 2: improving this repository
@@ -426,7 +428,7 @@ Steps 1 and 2:
 | `src/step2/pgen.rs` | PLINK 2: the variant and sample tables as SAIGE reads them, the records of the genotype file as pgenlib decodes one variant (the record types, the lists of differences, records that refer to an earlier variant, dosages) |
 | `src/step2/vcf.rs` | VCF and SAV as SAIGE reads them through savvy: the CSI index and which records a query of a region returns, the text of a record, a FORMAT field as numbers, what SAIGE computes from them; opens SAV files through `sav.rs` |
 | `src/step2/bgzf.rs` | a bgzip-compressed file block by block, with the virtual offsets the index is compared with |
-| `src/step2/region.rs` | the set tests (`SAIGE.Region()` with `mainRegionInCPP()`), on fast_core's `fast_boost::v190` (Boost's beta density in `long double` on the processor's own x87 instructions, `v190::native`, and the Cauchy distribution), `fast_rlib::nmath::r452` (`dbeta`, `qchisq(log.p = TRUE)`), `fast_base::fwrite` and `fast_rstats::text::as_numeric` |
+| `src/step2/region.rs` | the set tests (`SAIGE.Region()` with `mainRegionInCPP()`; the markers of a region on worker threads, `Pool`, their sums in SAIGE's order), on fast_core's `fast_boost::v190` (Boost's beta density in `long double` on the processor's own x87 instructions, `v190::native`, and the Cauchy distribution), `fast_rlib::nmath::r452` (`dbeta`, `qchisq(log.p = TRUE)`), `fast_base::fwrite` and `fast_rstats::text::as_numeric` |
 | `validation/step2/cases_sets.txt`, `cases_small_sets.txt`, `make_set_inputs.sh`, `validation/synthetic/make_groups.py` | the set-test cases (SAIGE's example files; the bundled key, `tests/key/step12/s2g`) and their group files |
 | `validation/step2/known_differences_small_sets.tsv` | the values of SAIGE's bundled set-test files that saige_fast writes otherwise on targets without x87 instructions, with both texts (a beta weight that the processor's x87 instructions do not round correctly; `docs/SAIGE_NOTES.md`, section 12); the test requires exactly this list there, and every byte on x86-64 |
 | `src/step2/sav.rs` | SAV: the zstd frames, the S1R index, the records of format versions 1 and 2 (sparse vectors, the positional Burrows-Wheeler transform undone) |
@@ -481,6 +483,13 @@ Steps 1 and 2:
 * **The threads of step 1** split the markers for the dot products and the samples for the
   sums, never a sum; `the_vector_forms_give_the_bits_of_the_plain_path` in `tests/step12.rs`
   holds the vector forms and the threads to the plain path.
+* **The threads of the set tests** (`Pool` in `src/step2/region.rs`): the markers of a region
+  are taken from the genotype file in SAIGE's order on one thread, handled on the workers
+  (`Tester::marker`: read, filled in, flipped, filtered, weighted, tested) and taken back in
+  the order of the markers, where every sum over markers and what SAIGE carries from one
+  marker to the next are made. A worker's job must not depend on another marker. A step of a
+  test after its p-value belongs in `Tester::test`, which the markers, the pseudo-markers of
+  the ultra-rare variants and the BURDEN tests of the cells all call on the workers.
 * **A new export format** is added in `src/export.rs`, and is not announced before the real
   program has read it in `validation/consumers/`.
 * **Releasing:** raise `version` in `Cargo.toml` and add `docs/releases/vX.Y.Z.md` in a pull

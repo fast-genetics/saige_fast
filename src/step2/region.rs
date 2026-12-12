@@ -14,7 +14,8 @@ use fast_rlib::nmath::r452::{pcauchy, pchisq, qnchisq_log};
 use fast_rlib::nmath::qnorm;
 use fast_rstats::stats::summary::sum as rsum;
 use std::collections::HashMap;
-use std::io::{Read, Seek, SeekFrom, Write};
+use std::io::Write;
+use std::sync::Arc;
 
 // ---------------------------------------------------------------- options
 
@@ -143,17 +144,194 @@ pub struct MarkerInfo {
 
 /// A PLINK 1 fileset read as `PlinkClass::getOneMarker()` reads one marker: C's `fseek` and
 /// `fread` on the place SAIGE's file is at, into a buffer that keeps what was there before
-/// when the file gives fewer bytes.
-struct PlinkR { file: std::fs::File, size: u64, at: u64, bpm: u64, buf: Vec<u8>, bim: Vec<BimLine>, pos_in_fam: Vec<usize>, alt_first: bool }
+/// when the file gives fewer bytes. The places are followed here, marker after marker
+/// (`fetch`); what the buffer then holds is read and decoded by the workers (`Fetched::Plink`).
+struct PlinkR { shared: Arc<PlinkShared>, size: u64, at: u64, held: Held }
+
+/// What SAIGE's buffer holds after a read: nothing read yet (zeros), the bytes of one marker
+/// at a place of the file, or fewer bytes read over what was there before (a read at the end of
+/// the file; with the size of the file checked, that does not happen).
+#[derive(Clone)]
+enum Held { Zero, At(u64), Over(u64, usize, Arc<Held>) }
+
+/// The part of a PLINK 1 fileset the workers read from.
+struct PlinkShared { file: std::fs::File, bpm: usize, bim: Vec<BimLine>, alt_first: bool, samples: PlinkSamples }
+
+/// The samples of the model in a PLINK 1 fileset.
+struct PlinkSamples {
+    n_fam: usize,
+    /// for every sample of the model its place in the fileset
+    pos_in_fam: Vec<usize>,
+    /// for every sample of the fileset its place in the model (`u32::MAX`: not in it), when no
+    /// two samples of the model have one place in the fileset
+    to_model: Option<Vec<u32>>,
+    /// the samples of the fileset outside the model (with `to_model`)
+    outside: Vec<usize>,
+    /// whether the places in the model rise with the places in the fileset
+    rising: bool,
+}
+
+/// For every byte of a PLINK 1 marker: how many of its four samples have each code, in four
+/// lanes of 16 bits.
+static CODE_COUNTS: [u64; 256] = {
+    let mut t = [0u64; 256];
+    let mut b = 0;
+    while b < 256 {
+        let mut s = 0;
+        while s < 4 { t[b] += 1u64 << (16 * ((b >> (2 * s)) & 3)); s += 1; }
+        b += 1;
+    }
+    t
+};
+
+/// The code of the sample at place `f` of the fileset.
+#[inline(always)]
+fn code_at(raw: &[u8], f: usize) -> u8 { (raw[f / 4] >> (2 * (f % 4))) & 3 }
+
+impl PlinkSamples {
+    fn new(pos_in_fam: Vec<usize>, n_fam: usize) -> PlinkSamples {
+        let rising = pos_in_fam.windows(2).all(|w| w[0] < w[1]);
+        let mut to_model = vec![u32::MAX; n_fam];
+        let mut one_each = pos_in_fam.len() < u32::MAX as usize;
+        for (i, &f) in pos_in_fam.iter().enumerate() {
+            if !one_each { break; }
+            if to_model[f] != u32::MAX { one_each = false; }
+            to_model[f] = i as u32;
+        }
+        let (to_model, outside) = if one_each {
+            let outside = (0..n_fam).filter(|&f| to_model[f] == u32::MAX).collect();
+            (Some(to_model), outside)
+        } else {
+            (None, Vec::new())
+        };
+        PlinkSamples { n_fam, pos_in_fam, to_model, outside, rising }
+    }
+
+    /// How many samples of the model have each code.
+    fn counts(&self, raw: &[u8]) -> [usize; 4] {
+        let mut c = [0usize; 4];
+        if self.to_model.is_some() {
+            // the whole bytes through the table, the samples of the last byte one by one, less the samples outside the model
+            let full = self.n_fam / 4;
+            for part in raw[..full].chunks(16383) {
+                let mut acc = 0u64;
+                for &b in part { acc += CODE_COUNTS[b as usize]; }
+                for (k, ck) in c.iter_mut().enumerate() { *ck += ((acc >> (16 * k)) & 0xFFFF) as usize; }
+            }
+            for f in 4 * full..self.n_fam { c[code_at(raw, f) as usize] += 1; }
+            for &f in &self.outside { c[code_at(raw, f) as usize] -= 1; }
+        } else {
+            let mut acc = 0u64;
+            for (k, &f) in self.pos_in_fam.iter().enumerate() {
+                acc += 1u64 << (16 * code_at(raw, f));
+                if k % 16383 == 16382 { for (j, cj) in c.iter_mut().enumerate() { *cj += ((acc >> (16 * j)) & 0xFFFF) as usize; } acc = 0; }
+            }
+            for (j, cj) in c.iter_mut().enumerate() { *cj += ((acc >> (16 * j)) & 0xFFFF) as usize; }
+        }
+        c
+    }
+
+    /// The samples of the model whose code is one of `keep`, with their codes, in the order of
+    /// the model; `most` is a code left out, the one most samples have.
+    fn with_codes(&self, raw: &[u8], keep: [bool; 4], most: u8, hits: &mut Vec<(usize, u8)>) {
+        hits.clear();
+        let Some(to_model) = &self.to_model else {
+            for (i, &f) in self.pos_in_fam.iter().enumerate() { let c = code_at(raw, f); if keep[c as usize] { hits.push((i, c)); } }
+            return;
+        };
+        let nb = self.n_fam.div_ceil(4);
+        let byte = |k: usize, b: u8, hits: &mut Vec<(usize, u8)>| {
+            for s in 0..4 {
+                let f = 4 * k + s;
+                if f >= self.n_fam { break; }
+                let c = (b >> (2 * s)) & 3;
+                if keep[c as usize] { let m = to_model[f]; if m != u32::MAX { hits.push((m as usize, c)); } }
+            }
+        };
+        // bytes whose four samples all have the code most samples have are passed over, eight at a time
+        let mut k = 0;
+        if !keep[most as usize] {
+            let zb = most * 0x55;
+            let zw = u64::from_ne_bytes([zb; 8]);
+            while k + 8 <= nb {
+                let w = u64::from_ne_bytes(raw[k..k + 8].try_into().expect("eight bytes"));
+                if w != zw { for (j, &b) in raw.iter().enumerate().take(k + 8).skip(k) { if b != zb { byte(j, b, hits); } } }
+                k += 8;
+            }
+        }
+        while k < nb { byte(k, raw[k], hits); k += 1; }
+        if !self.rising { hits.sort_unstable_by_key(|h| h.0); }
+    }
+}
+
+impl PlinkShared {
+    /// The bytes SAIGE's buffer holds.
+    fn fill(&self, held: &Held, buf: &mut [u8]) -> Result<(), String> {
+        match held {
+            Held::Zero => buf.fill(0),
+            Held::At(at) => read_at(&self.file, buf, *at).map_err(|e| e.to_string())?,
+            Held::Over(at, k, under) => { self.fill(under, buf)?; read_at(&self.file, &mut buf[..*k], *at).map_err(|e| e.to_string())?; }
+        }
+        Ok(())
+    }
+
+    /// The marker as `getOneMarker()` hands it over, with the values of every sample.
+    fn dense(&self, raw: &[u8], b: &BimLine) -> Variant {
+        let n = self.samples.pos_in_fam.len();
+        let map: [f64; 4] = if self.alt_first { [2.0, -1.0, 1.0, 0.0] } else { [0.0, -1.0, 1.0, 2.0] };
+        let mut g = vec![0.0f64; n];
+        let mut missing = Vec::new();
+        let mut counts = [0usize; 4];
+        for i in 0..n {
+            let code = code_at(raw, self.samples.pos_in_fam[i]) as usize;
+            counts[code] += 1;
+            if code == 1 { missing.push(i); }
+            g[i] = map[code];
+        }
+        let (alt_freq, missing_rate) = self.freq(&counts);
+        let (a1, a2) = if self.alt_first { (&b.a6, &b.a5) } else { (&b.a5, &b.a6) };
+        Variant { chr: b.chr.clone(), pos: b.pos.to_string(), id: b.id.clone(), allele1: a1.clone(), allele2: a2.clone(), alt_freq, alt_counts: 0.0, missing_rate, info: 1.0, g, missing }
+    }
+
+    /// The frequency `getOneMarker()` gives (of the allele counted; with ref-first the other
+    /// allele's), and the rate of missing genotypes.
+    fn freq(&self, counts: &[usize; 4]) -> (f64, f64) {
+        let n = self.samples.pos_in_fam.len();
+        let count = n - counts[1];
+        let mut alt_freq = if count > 0 { (counts[2] + 2 * counts[0]) as f64 / count as f64 / 2.0 } else { 0.0 };
+        if !self.alt_first { alt_freq = 1.0 - alt_freq; }
+        (alt_freq, counts[1] as f64 / n as f64)
+    }
+}
+
+/// `pread`: the bytes at a place of the file, from any thread.
+fn read_at(file: &std::fs::File, buf: &mut [u8], at: u64) -> std::io::Result<()> {
+    #[cfg(unix)]
+    { use std::os::unix::fs::FileExt; file.read_exact_at(buf, at) }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::FileExt;
+        let mut done = 0;
+        while done < buf.len() {
+            let k = file.seek_read(&mut buf[done..], at + done as u64)?;
+            if k == 0 { return Err(std::io::ErrorKind::UnexpectedEof.into()); }
+            done += k;
+        }
+        Ok(())
+    }
+}
 
 impl PlinkR {
-    fn read(&mut self, gi: u64, prev: u64) -> Result<Option<Variant>, String> {
+    /// The move of SAIGE's place in the file for marker `gi` after `prev`, and what its buffer
+    /// then holds.
+    fn fetch(&mut self, gi: u64, prev: u64) -> Fetched {
+        let bpm = self.shared.bpm as u64;
         if gi > 0 {
             if prev == 0 {
-                let p = 3u64.wrapping_add(self.bpm.wrapping_mul(gi));
+                let p = 3u64.wrapping_add(bpm.wrapping_mul(gi));
                 if (p as i64) >= 0 { self.at = p; }
             } else {
-                let step = self.bpm.wrapping_mul(gi.wrapping_sub(prev).wrapping_sub(1));
+                let step = bpm.wrapping_mul(gi.wrapping_sub(prev).wrapping_sub(1));
                 if step > 0 {
                     let to = (self.at as i64).wrapping_add(step as i64);
                     if to >= 0 { self.at = to as u64; }
@@ -161,45 +339,30 @@ impl PlinkR {
             }
         }
         if self.at < self.size {
-            let k = self.bpm.min(self.size - self.at) as usize;
-            self.file.seek(SeekFrom::Start(self.at)).map_err(|e| e.to_string())?;
-            self.file.read_exact(&mut self.buf[..k]).map_err(|e| e.to_string())?;
-            self.at += k as u64;
+            let k = bpm.min(self.size - self.at);
+            self.held = if k == bpm { Held::At(self.at) } else { Held::Over(self.at, k as usize, Arc::new(std::mem::replace(&mut self.held, Held::Zero))) };
+            self.at += k;
         }
-        let b = self.bim.get(gi as usize).ok_or("a marker outside the fileset")?;
-        let n = self.pos_in_fam.len();
-        let map: [f64; 4] = if self.alt_first { [2.0, -1.0, 1.0, 0.0] } else { [0.0, -1.0, 1.0, 2.0] };
-        let mut g = vec![0.0f64; n];
-        let mut missing = Vec::new();
-        let mut counts = [0usize; 4];
-        for i in 0..n {
-            let ind = self.pos_in_fam[i];
-            let code = ((self.buf[ind / 4] >> (2 * (ind % 4))) & 3) as usize;
-            counts[code] += 1;
-            if code == 1 { missing.push(i); }
-            g[i] = map[code];
-        }
-        let count = n - counts[1];
-        let mut alt_freq = if count > 0 { (counts[2] + 2 * counts[0]) as f64 / count as f64 / 2.0 } else { 0.0 };
-        if !self.alt_first { alt_freq = 1.0 - alt_freq; }
-        let (a1, a2) = if self.alt_first { (&b.a6, &b.a5) } else { (&b.a5, &b.a6) };
-        Ok(Some(Variant { chr: b.chr.clone(), pos: b.pos.to_string(), id: b.id.clone(), allele1: a1.clone(), allele2: a2.clone(), alt_freq, alt_counts: 0.0,
-                          missing_rate: counts[1] as f64 / n as f64, info: 1.0, g, missing }))
+        Fetched::Plink { p: self.shared.clone(), gi, held: self.held.clone() }
     }
 }
+
+/// A marker taken from the genotype file in SAIGE's order, still to be read or decoded: the
+/// bytes of a PLINK 1 marker, or a reader's job.
+enum Fetched { Plink { p: Arc<PlinkShared>, gi: u64, held: Held }, Job(super::source::Job) }
 
 enum Geno { Plink(PlinkR), Pgen(super::pgen::RegionPgen), Bgen(super::bgen::Bgen), Vcf(super::vcf::VcfSource) }
 
 impl Geno {
     fn is_vcf(&self) -> bool { matches!(self, Geno::Vcf(_)) }
     fn is_bgen(&self) -> bool { matches!(self, Geno::Bgen(_)) }
-    /// `Unified_getOneMarker()`; `None` when no marker was read.
-    fn read(&mut self, gi: u64, prev: u64) -> Result<Option<Variant>, String> {
+    /// `Unified_getOneMarker()` up to what moves in the file; `None` when no marker was read.
+    fn fetch(&mut self, gi: u64, prev: u64) -> Result<Option<Fetched>, String> {
         match self {
-            Geno::Plink(p) => p.read(gi, prev),
-            Geno::Pgen(p) => p.read(gi),
-            Geno::Bgen(b) => b.region_read(gi, prev),
-            Geno::Vcf(v) => v.region_read(),
+            Geno::Plink(p) => Ok(Some(p.fetch(gi, prev))),
+            Geno::Pgen(p) => p.region_fetch(gi).map(|j| Some(Fetched::Job(j))),
+            Geno::Bgen(b) => b.region_fetch(gi, prev).map(|j| j.map(Fetched::Job)),
+            Geno::Vcf(v) => v.region_fetch().map(|j| j.map(Fetched::Job)),
         }
     }
 }
@@ -242,8 +405,8 @@ fn open_geno(o: &Opts, m: &Model) -> Result<(Geno, Option<MarkerInfo>), String> 
         }
         rows.sort_by(|a, b| a.id.as_bytes().cmp(b.id.as_bytes()));
     }
-    let buf = vec![0u8; bpm as usize];
-    Ok((Geno::Plink(PlinkR { file, size, at: 3, bpm, buf, bim, pos_in_fam, alt_first: o.alt_first }), Some(MarkerInfo { rows, numeric_chrom: numeric })))
+    let shared = PlinkShared { file, bpm: bpm as usize, bim, alt_first: o.alt_first, samples: PlinkSamples::new(pos_in_fam, fam_ids.len()) };
+    Ok((Geno::Plink(PlinkR { shared: Arc::new(shared), size, at: 3, held: Held::Zero }), Some(MarkerInfo { rows, numeric_chrom: numeric })))
 }
 
 // ---------------------------------------------------------------- the group file
@@ -641,8 +804,8 @@ struct RegionOut {
     mac_ctrl: Vec<f64>,
     num_rare: Vec<f64>,
     num_ur: Vec<f64>,
-    /// n x qam by columns
-    geno_sum: Vec<f64>,
+    /// per cell (annotation and cut-off) the burden of every sample
+    geno_sum: Vec<Vec<f64>>,
     var_mat: Vec<f64>,
     i1: usize,
     /// per annotation: the place of the first cut-off that is at least the largest frequency
@@ -656,6 +819,188 @@ struct RegionOut {
 
 struct Tested { beta: f64, se: f64, tstat: f64, var: f64, pval: String, pval_na: String, conv: bool, gy: f64, p1: Vec<f64>, p2: Vec<f64> }
 
+// ---------------------------------------------------------------- the worker threads
+
+/// What a thread keeps between jobs: the vectors of the tests, the bytes of a marker, its carriers.
+#[derive(Default)]
+struct Scratch { work: Work, raw: Vec<u8>, hits: Vec<(usize, u8)> }
+
+type Task<'s> = Box<dyn FnOnce(&mut Scratch) + Send + 's>;
+
+/// A job for the workers, and what it hands back.
+type PoolJob<'s, R> = Box<dyn FnOnce(&mut Scratch) -> R + Send + 's>;
+
+/// The worker threads of the set tests. They live as long as the run, each with what it keeps
+/// between jobs; a job goes to the first that is free, and its result comes back to the thread
+/// that gave it out, which takes the results in the order of the jobs. With one thread there are
+/// no workers and the jobs run where they are given out.
+struct Pool<'s> {
+    send: Option<std::sync::mpsc::Sender<Task<'s>>>,
+    /// how many jobs may be out before their results are taken
+    ahead: usize,
+    here: std::cell::RefCell<Scratch>,
+}
+
+impl<'s> Pool<'s> {
+    fn new<'scope>(sc: &'scope std::thread::Scope<'scope, 's>, threads: usize) -> Pool<'s> {
+        let mut send = None;
+        if threads > 1 {
+            let (tx, rx) = std::sync::mpsc::channel::<Task<'s>>();
+            let rx = Arc::new(std::sync::Mutex::new(rx));
+            for _ in 0..threads {
+                let rx = rx.clone();
+                sc.spawn(move || {
+                    let mut s = Scratch::default();
+                    loop {
+                        let task = rx.lock().expect("the queue of the workers").recv();
+                        let Ok(task) = task else { break };
+                        task(&mut s);
+                    }
+                });
+            }
+            send = Some(tx);
+        }
+        Pool { send, ahead: 2 * threads.max(1), here: Default::default() }
+    }
+
+    /// The jobs `next` gives, until it gives none, run on the workers; their results handed to
+    /// `take` in the order of the jobs, until it returns false or an error.
+    fn in_order<R: Send + 's>(&self, mut next: impl FnMut() -> Option<PoolJob<'s, R>>, mut take: impl FnMut(R) -> Result<bool, String>) -> Result<(), String> {
+        let Some(send) = &self.send else {
+            let mut s = self.here.borrow_mut();
+            while let Some(job) = next() { if !take(job(&mut s))? { break; } }
+            return Ok(());
+        };
+        let gone = || "a worker thread ended early".to_string();
+        let (back, results) = std::sync::mpsc::channel::<(usize, std::thread::Result<R>)>();
+        let mut held: std::collections::VecDeque<Option<std::thread::Result<R>>> = std::collections::VecDeque::new();
+        let (mut given, mut taken, mut more) = (0usize, 0usize, true);
+        loop {
+            while more && given - taken < self.ahead {
+                let Some(job) = next() else { more = false; break };
+                let (back, k) = (back.clone(), given);
+                let task: Task<'s> = Box::new(move |s: &mut Scratch| {
+                    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| job(s)));
+                    let _ = back.send((k, r));
+                });
+                send.send(task).map_err(|_| gone())?;
+                held.push_back(None);
+                given += 1;
+            }
+            if taken == given { return Ok(()); }
+            if let Some(r) = held.front_mut().and_then(Option::take) {
+                held.pop_front();
+                taken += 1;
+                let r = r.unwrap_or_else(|p| std::panic::resume_unwind(p));
+                if !take(r)? { return Ok(()); }
+                continue;
+            }
+            let (k, r) = results.recv().map_err(|_| gone())?;
+            held[k - taken] = Some(r);
+        }
+    }
+}
+
+// ---------------------------------------------------------------- a marker of a region
+
+/// What `mainRegionInCPP()` keeps from one region to the next.
+struct State {
+    /// `m_flagSparseGRM_cur`
+    flag_cur: bool,
+    /// `N_case` and `N_ctrl` as the last marker tested by itself left them
+    n_case_last: f64,
+    n_ctrl_last: f64,
+}
+
+/// A marker of a region as a worker leaves it: read, filled in and flipped, filtered, weighted
+/// and tested, as `mainRegionInCPP()` handles it before it adds it to the sets of the region.
+struct Marker { chr: String, pos: String, id: String, allele1: String, allele2: String, alt_freq: f64, alt_counts: f64, missing_rate: f64, maf: f64, info: f64, kept: Option<Kept> }
+
+/// A marker that passes the filters.
+struct Kept {
+    flip: bool,
+    mac: f64,
+    /// its weight in the burden of a set
+    w0: f64,
+    /// the samples whose value is not 0, in the order of the model, and their values
+    nonzero: Vec<usize>,
+    g1: Vec<f64>,
+    /// for a marker above `MACCutoff_to_CollapseUltraRare`: its own test
+    own: Option<Own>,
+}
+
+struct Own {
+    /// the switch of the sparse matrix for its test
+    flag: bool,
+    /// `None` where the markers are not tested by themselves (BURDEN without `is_single_in_groupTest`)
+    tested: Option<Tested>,
+    grp: Grp,
+}
+
+/// A marker among the cases and among the controls (binary traits), as SAIGE takes it from the
+/// vector of each group: the sums, the means, the samples with two copies and with one.
+#[derive(Default)]
+struct Grp { sum_case: f64, sum_ctrl: f64, mean_case: f64, mean_ctrl: f64, n_case: f64, n_ctrl: f64, case_hom: f64, case_het: f64, ctrl_hom: f64, ctrl_het: f64 }
+
+/// The values of a marker after `imputeGenoAndFlip()`: those of every sample, or for a PLINK 1
+/// marker whose values are whole numbers the value of each code, the codes read from its bytes.
+enum Vals<'r> { All(&'r [f64]), Codes(&'r [u8], &'r PlinkSamples, [f64; 4]) }
+
+/// The samples whose value is not 0, and their values.
+fn carriers(g: &[f64]) -> (Vec<usize>, Vec<f64>) {
+    let nonzero: Vec<usize> = (0..g.len()).filter(|&i| g[i] != 0.0).collect();
+    let g1 = nonzero.iter().map(|&i| g[i]).collect();
+    (nonzero, g1)
+}
+
+/// `imputeGenoAndFlip()` for a PLINK 1 marker, on the value of each of its four codes (the
+/// three genotypes, flipped where the frequency is above 0.5, and the value that replaces a
+/// missing one): the values and whether they were flipped, with the count and frequency SAIGE
+/// sums over all samples. Sums of whole numbers are exact in any order; `None` when a value is
+/// not a whole number (`mean` imputation of missing genotypes), and the values of all samples are
+/// then summed in SAIGE's order.
+fn impute_flip_codes(o: &Opts, alt_first: bool, counts: &[usize; 4], alt_freq: &mut f64, alt_counts: &mut f64, mut mac: f64) -> Option<([f64; 4], bool)> {
+    let two_n = (2 * counts.iter().sum::<usize>()) as f64;
+    let mut val: [f64; 4] = if alt_first { [2.0, -1.0, 1.0, 0.0] } else { [0.0, -1.0, 1.0, 2.0] };
+    let mut af = *alt_freq;
+    let mut flip = false;
+    if af > 0.5 {
+        flip = true;
+        for x in val.iter_mut() { *x = 2.0 - *x; }
+        af = 1.0 - af;
+    }
+    if counts[1] > 0 {
+        let impute_g = match o.impute.as_str() { "best_guess" => (2.0 * af).round(), "mean" => 2.0 * af, _ => 0.0 };
+        val[1] = impute_g;
+        mac += impute_g * counts[1] as f64;
+    }
+    if o.zerod_cutoff > 0.0 && mac <= o.zerod_mac_cutoff {
+        for x in val.iter_mut() { if x.abs() <= o.zerod_cutoff { *x = 0.0; } }
+    }
+    if (0..4).any(|c| counts[c] > 0 && val[c].fract() != 0.0) { return None; }
+    let mut ac = 0.0f64;
+    for c in 0..4 { if counts[c] > 0 { ac += counts[c] as f64 * val[c]; } }
+    af = ac / two_n;
+    if flip {
+        af = 1.0 - af;
+        ac = two_n - ac;
+    }
+    (*alt_freq, *alt_counts) = (af, ac);
+    Some((val, flip))
+}
+
+/// The cells (annotation and cut-off) of a region whose ultra-rare markers are collapsed into
+/// one pseudo-marker: what its job hands back.
+struct UrCell {
+    /// the burden of the cell, with the pseudo-marker added
+    col: Vec<f64>,
+    count: f64,
+    /// `None`: no sample carries one of the markers
+    found: Option<UrFound>,
+}
+
+struct UrFound { alt_freq: f64, alt_counts: f64, maf: f64, mac: f64, flip: bool, grp: Grp, tested: Option<(bool, Tested)> }
+
 struct Tester<'a> {
     ctx: Ctx<'a>,
     g: &'a GroupOpts,
@@ -664,50 +1009,199 @@ struct Tester<'a> {
     max_maf_limit: f64,
     burden: bool,
     single: bool,
-    /// `m_flagSparseGRM_cur`
-    flag_cur: bool,
-    work: Work,
-    /// `N_case` and `N_ctrl` as the last marker tested by itself left them
-    n_case_last: f64,
-    n_ctrl_last: f64,
 }
 
 impl Tester<'_> {
-    /// The variance ratio of a marker, with the switch of the sparse matrix SAIGE makes before it.
-    fn ratio(&mut self, mac: f64) -> Result<f64, String> {
-        self.flag_cur = if mac > self.ctx.o.cate_min.last().copied().unwrap_or(f64::NAN) { false } else { self.ctx.sigma.is_some() };
-        self.ctx.var_ratio(mac, self.flag_cur, false)
+    /// The variance ratio of a marker, and the switch of the sparse matrix SAIGE sets before it.
+    fn ratio(&self, mac: f64) -> Result<(f64, bool), String> {
+        let flag = if mac > self.ctx.o.cate_min.last().copied().unwrap_or(f64::NAN) { false } else { self.ctx.sigma.is_some() };
+        Ok((self.ctx.var_ratio(mac, flag, false)?, flag))
     }
 
-    /// `Unified_getMarkerPval()` as the set tests call it: the test, and the two vectors of the covariance.
-    fn test(&mut self, g: &[f64], ratio: f64, er: bool, vectors: bool) -> Result<Tested, String> {
+    /// `Unified_getMarkerPval()` as the set tests call it, for a marker given by the samples whose
+    /// value is not 0 and their values: the test, and with `vectors` the two vectors of the
+    /// covariance. It runs on any thread; a further step of a test, after its p-value, has its
+    /// place here.
+    #[allow(clippy::too_many_arguments)]
+    fn test(&self, nonzero: &[usize], g1: &[f64], sparse: bool, ratio: f64, er: bool, vectors: bool, work: &mut Work) -> Result<Tested, String> {
         let (m, n) = (self.ctx.m, self.ctx.m.n);
-        let nonzero: Vec<usize> = (0..n).filter(|&i| g[i] != 0.0).collect();
-        let g1: Vec<f64> = nonzero.iter().map(|&i| g[i]).collect();
-        let zero = || -> Vec<usize> { (0..n).filter(|&i| g[i] == 0.0).collect() };
-        let sparse = self.flag_cur;
-        let pvl = self.ctx.marker_pval(&g1, &nonzero, &zero, er, false, sparse, ratio, &mut self.work)?;
+        let zero = || -> Vec<usize> {
+            let mut z = Vec::with_capacity(n - nonzero.len());
+            let mut j = 0;
+            for i in 0..n { if j < nonzero.len() && nonzero[j] == i { j += 1; } else { z.push(i); } }
+            z
+        };
+        let pvl = self.ctx.marker_pval(g1, nonzero, &zero, er, false, sparse, ratio, work)?;
         let (mut gy, mut p1, mut p2) = (0.0, Vec::new(), Vec::new());
         if vectors {
-            let w = &mut self.work;
             if !sparse {
-                let (mut prod, mut gt) = (std::mem::take(&mut w.prod), std::mem::take(&mut w.adj));
-                self.ctx.adj_g(&g1, &nonzero, &mut prod, &mut gt);
-                (w.prod, w.adj) = (prod, gt);
+                let (mut prod, mut gt) = (std::mem::take(&mut work.prod), std::mem::take(&mut work.adj));
+                self.ctx.adj_g(g1, nonzero, &mut prod, &mut gt);
+                (work.prod, work.adj) = (prod, gt);
             }
-            let gt = &w.adj;
+            let gt = &work.adj;
             if m.binary { gy = dot(gt, &m.y); }
             let s = ratio.sqrt();
             p1 = gt.iter().map(|&v| s * v).collect();
-            p2 = if sparse { w.pcg.solution().iter().map(|&v| s * v).collect() } else { (0..n).map(|i| s * (gt[i] * m.mu2[i] * m.tau[0])).collect() };
+            p2 = if sparse { work.pcg.solution().iter().map(|&v| s * v).collect() } else { (0..n).map(|i| s * (gt[i] * m.mu2[i] * m.tau[0])).collect() };
         }
         Ok(Tested { beta: pvl.sc.beta, se: pvl.sc.se, tstat: pvl.sc.tstat, var: pvl.sc.var1, pval: pvl.text, pval_na: pvl.nospa, conv: pvl.converged, gy, p1, p2 })
     }
 
-    #[allow(clippy::too_many_lines)]
-    fn main_region(&mut self, geno: &mut Geno, reg: &Region, weight: &[f64], beta: &BetaWeights) -> Result<RegionOut, String> {
-        let (m, o, n) = (self.ctx.m, self.ctx.o, self.ctx.m.n);
+    /// A marker among the cases and the controls, from the values of all samples (in SAIGE's order).
+    fn groups_all(&self, g: &[f64]) -> Grp {
+        let m = self.ctx.m;
+        let (d_case, d_ctrl): (Vec<f64>, Vec<f64>) = (m.case_idx.iter().map(|&i| g[i]).collect(), m.ctrl_idx.iter().map(|&i| g[i]).collect());
+        let hom = |d: &[f64]| d.iter().filter(|&&x| x <= 2.0 && x >= 1.5).count() as f64;
+        let het = |d: &[f64]| d.iter().filter(|&&x| x < 1.5 && x >= 0.5).count() as f64;
+        let more = self.ctx.o.more;
+        Grp {
+            sum_case: accu(&d_case), sum_ctrl: accu(&d_ctrl), mean_case: mean(&d_case), mean_ctrl: mean(&d_ctrl), n_case: d_case.len() as f64, n_ctrl: d_ctrl.len() as f64,
+            case_hom: if more { hom(&d_case) } else { 0.0 }, case_het: if more { het(&d_case) } else { 0.0 },
+            ctrl_hom: if more { hom(&d_ctrl) } else { 0.0 }, ctrl_het: if more { het(&d_ctrl) } else { 0.0 },
+        }
+    }
+
+    /// The same from the samples whose value is not 0, for values that are whole numbers: their
+    /// sums are exact in any order, and `arma::mean` is the sum over the number of samples (0 for none).
+    fn groups_whole(&self, nonzero: &[usize], g1: &[f64]) -> Grp {
+        let m = self.ctx.m;
+        let (mut sum, mut hom, mut het) = ([0.0f64; 3], [0.0f64; 3], [0.0f64; 3]);
+        for (&i, &x) in nonzero.iter().zip(g1) {
+            let k = self.ctx.group[i] as usize;
+            sum[k] += x;
+            if x <= 2.0 && x >= 1.5 { hom[k] += 1.0; }
+            if x < 1.5 && x >= 0.5 { het[k] += 1.0; }
+        }
+        let mean_of = |s: f64, len: usize| if len == 0 { 0.0 } else { s / len as f64 };
+        let (nc, nt) = (m.case_idx.len(), m.ctrl_idx.len());
+        Grp { sum_case: sum[1], sum_ctrl: sum[0], mean_case: mean_of(sum[1], nc), mean_ctrl: mean_of(sum[0], nt), n_case: nc as f64, n_ctrl: nt as f64, case_hom: hom[1], case_het: het[1], ctrl_hom: hom[0], ctrl_het: het[0] }
+    }
+
+    /// One marker of a region, on any thread: the reading or decoding, `imputeGenoAndFlip()`, the
+    /// filters, the weight and the test. `None` at the end of the genotype file.
+    fn marker(&self, f: Fetched, wi: Option<f64>, beta: &BetaWeights, s: &mut Scratch) -> Result<Option<Marker>, String> {
+        let (o, n) = (self.ctx.o, self.ctx.m.n);
         let two_n = (2 * n) as f64;
+        let Scratch { work, raw, hits } = s;
+        let (mut v, plink) = match f {
+            Fetched::Job(job) => (job()?, None),
+            Fetched::Plink { p, gi, held } => {
+                raw.resize(p.bpm, 0);
+                p.fill(&held, raw)?;
+                let b = p.bim.get(gi as usize).ok_or("a marker outside the fileset")?;
+                let counts = p.samples.counts(raw);
+                let (alt_freq, missing_rate) = p.freq(&counts);
+                let (a1, a2) = if p.alt_first { (&b.a6, &b.a5) } else { (&b.a5, &b.a6) };
+                let v = Variant { chr: b.chr.clone(), pos: b.pos.to_string(), id: b.id.clone(), allele1: a1.clone(), allele2: a2.clone(), alt_freq, alt_counts: 0.0, missing_rate, info: 1.0, g: Vec::new(), missing: Vec::new() };
+                (v, Some((p, counts, gi as usize)))
+            }
+        };
+        let (mut alt_freq, mut alt_counts) = (v.alt_freq, v.alt_counts);
+        let maf0 = alt_freq.min(1.0 - alt_freq);
+        let mac0 = maf0 * 2.0 * n as f64 * (1.0 - v.missing_rate);
+        // imputeGenoAndFlip(): by the value of each code where the values are whole numbers
+        let mut codes = None;
+        if let Some((p, counts, gi)) = &plink {
+            match impute_flip_codes(o, p.alt_first, counts, &mut alt_freq, &mut alt_counts, mac0) {
+                Some((val, flip)) => codes = Some((val, flip)),
+                None => { let d = p.dense(raw, &p.bim[*gi]); (v.g, v.missing) = (d.g, d.missing); }
+            }
+        }
+        let flip = match codes { Some((_, flip)) => flip, None => impute_flip(o, &mut v.g, &mut alt_freq, &mut alt_counts, &v.missing, mac0) };
+        let maf = alt_freq.min(1.0 - alt_freq);
+        let mac = alt_counts.min(two_n - alt_counts);
+        let pass = !(v.missing_rate > o.max_missing || maf > self.max_maf_limit || maf < o.min_maf || mac < o.min_mac || v.info < o.min_info);
+        let kept = if !pass { None } else {
+            let vals = match (&plink, codes) { (Some((p, _, _)), Some((val, _))) => Vals::Codes(raw.as_slice(), &p.samples, val), _ => Vals::All(&v.g) };
+            Some(self.kept(vals, hits, flip, maf, mac, wi, beta, work)?)
+        };
+        Ok(Some(Marker { chr: v.chr, pos: v.pos, id: v.id, allele1: v.allele1, allele2: v.allele2, alt_freq, alt_counts, missing_rate: v.missing_rate, maf, info: v.info, kept }))
+    }
+
+    /// A marker that passes the filters: its weight, its carriers, and, above the cut-off of the
+    /// ultra-rare markers, its test.
+    #[allow(clippy::too_many_arguments)]
+    fn kept(&self, vals: Vals, hits: &mut Vec<(usize, u8)>, flip: bool, maf: f64, mac: f64, wi: Option<f64>, beta: &BetaWeights, work: &mut Work) -> Result<Kept, String> {
+        let (m, o) = (self.ctx.m, self.ctx.o);
+        let w0 = match wi { Some(w) => w, None => beta.pdf(maf)? };
+        let (nonzero, g1) = match &vals {
+            Vals::All(g) => carriers(g),
+            Vals::Codes(raw, samples, val) => {
+                let keep: [bool; 4] = std::array::from_fn(|c| val[c] != 0.0);
+                let most = if val[0] == 0.0 { 0 } else { 3 };
+                samples.with_codes(raw, keep, most, hits);
+                (hits.iter().map(|h| h.0).collect(), hits.iter().map(|h| val[h.1 as usize]).collect())
+            }
+        };
+        let own = if mac > self.g.mac_cutoff {
+            let (ratio, flag) = self.ratio(mac)?;
+            let tested = if !self.burden || self.single { Some(self.test(&nonzero, &g1, flag, ratio, mac <= o.max_mac_er && m.binary, !self.burden, work)?) } else { None };
+            let grp = if !m.binary { Grp::default() } else { match &vals { Vals::All(g) => self.groups_all(g), Vals::Codes(..) => self.groups_whole(&nonzero, &g1) } };
+            Some(Own { flag, tested, grp })
+        } else { None };
+        Ok(Kept { flip, mac, w0, nonzero, g1, own })
+    }
+
+    /// The ultra-rare markers of a cell (annotation and cut-off) as one pseudo-marker, on any
+    /// thread: added to the burden of the cell (`col`, and `count`), and tested.
+    #[allow(clippy::too_many_arguments)]
+    fn ur_cell(&self, mut ur: Vec<f64>, mut col: Vec<f64>, now: Vec<f64>, mut count: f64, custom: bool, equal: bool, beta: &BetaWeights, work: &mut Work) -> Result<UrCell, String> {
+        let (m, o, n) = (self.ctx.m, self.ctx.o, self.ctx.m.n);
+        let nz0: Vec<usize> = (0..n).filter(|&k| ur[k] != 0.0).collect();
+        if nz0.is_empty() { return Ok(UrCell { col, count, found: None }); }
+        let mut alt_freq = mean(&ur) / 2.0;
+        let mut alt_counts = accu(&ur);
+        let maf = alt_freq.min(1.0 - alt_freq);
+        let mac = maf * 2.0 * n as f64 * (1.0 - 0.0);
+        let flip = impute_flip(o, &mut ur, &mut alt_freq, &mut alt_counts, &[], mac);
+        if custom {
+            for &k in &nz0 { col[k] += ur[k]; count += now[k]; }
+        } else {
+            let w0 = beta.pdf(maf)?;
+            for &k in &nz0 { col[k] += ur[k] * w0; count += ur[k]; }
+        }
+        if !self.burden {
+            let p = m.p;
+            let mut t = vec![0.0f64; p];
+            // XV * col: with the intercept alone XV is one row, and Armadillo then takes the
+            // column as the matrix, BLAS's dgemv of it transposed, another order of the sum
+            if p == 1 { gemv_into(true, n, 1, &col, &m.xv, &mut t) } else { gemv_into(false, p, n, &m.xv, &col, &mut t) }
+            let mut u = vec![0.0f64; n];
+            gemv_into(false, n, p, &m.xxvx_inv, &t, &mut u);
+            for k in 0..n { col[k] -= u[k]; }
+        }
+        let grp = if m.binary { self.groups_all(&ur) } else { Grp::default() };
+        let tested = if !self.burden || self.single {
+            let (ratio, flag) = self.ratio(mac)?;
+            let er = mac <= o.max_mac_er && m.binary && (!custom || equal);
+            let (nonzero, g1) = carriers(&ur);
+            Some((flag, self.test(&nonzero, &g1, flag, ratio, er, !self.burden, work)?))
+        } else { None };
+        Ok(UrCell { col, count, found: Some(UrFound { alt_freq, alt_counts, maf, mac, flip, grp, tested }) })
+    }
+
+    /// The BURDEN test of a cell, on any thread: `None` for a cell without a carrier or below
+    /// `minGroupMAC_in_BurdenTest`.
+    fn burden_cell(&self, gs: &[f64], alt_counts: f64, custom: bool, equal: bool, work: &mut Work) -> Result<Option<(bool, Tested)>, String> {
+        let (m, o, n) = (self.ctx.m, self.ctx.o, self.ctx.m.n);
+        let alt_freq = alt_counts / (2 * n) as f64;
+        let mac = if alt_freq > 1.0 { n as f64 } else { alt_freq.min(1.0 - alt_freq) * 2.0 * n as f64 };
+        if !(gs.iter().any(|&x| x != 0.0) && mac >= self.g.min_group_mac) { return Ok(None); }
+        let (ratio, flag) = self.ratio(mac)?;
+        let er = mac <= o.max_mac_er && m.binary && (!custom || equal);
+        let (nonzero, g1) = carriers(gs);
+        Ok(Some((flag, self.test(&nonzero, &g1, flag, ratio, er, false, work)?)))
+    }
+
+    /// `mainRegionInCPP()` for one region. The markers are taken from the genotype file here, in
+    /// SAIGE's order, and handled by the workers (`marker`); their results come back in the order
+    /// of the markers and are added to the sets here, so that every sum keeps SAIGE's order. The
+    /// pseudo-markers of the ultra-rare markers and the BURDEN tests of the cells run on the
+    /// workers in the same way.
+    #[allow(clippy::too_many_lines)]
+    fn main_region<'s>(&'s self, st: &mut State, pool: &Pool<'s>, geno: &mut Geno, reg: &Region, weight: &[f64], beta: &'s BetaWeights) -> Result<RegionOut, String> {
+        let (m, o, n) = (self.ctx.m, self.ctx.o, self.ctx.m.n);
         let snp = reg.snp.as_ref().expect("markers");
         let (q0, q_anno, q_maf) = (snp.len(), reg.annos.len(), self.max_maf.len());
         let qam = q_anno * q_maf;
@@ -730,139 +1224,134 @@ impl Tester<'_> {
         let mut indicator = vec![0u8; q0];
         let mut anno_maf: Vec<Vec<u8>> = vec![vec![0u8; qam]; q];
         let (mut mac_group, mut mac_case, mut mac_ctrl, mut num_rare, mut num_ur, mut count_now) = (zeros(qam), zeros(qam), zeros(qam), zeros(qam), zeros(qam), zeros(qam));
-        let mut geno_sum = zeros(n * qam);
-        let mut geno_ur = zeros(n * qam);
-        let mut geno_ur_now = if custom { zeros(n * qam) } else { Vec::new() };
+        // the columns of the cells over all people, made and zeroed on the workers: on the main
+        // thread that took nearly half of the wall time of BURDEN on 32 threads
+        let mut cols = Vec::with_capacity(3 * qam);
+        let mut left = if custom { 3 * qam } else { 2 * qam };
+        let zeroed = || -> Option<PoolJob<'s, Vec<f64>>> {
+            if left == 0 { return None; }
+            left -= 1;
+            Some(Box::new(move |_: &mut Scratch| vec![0.0f64; n]))
+        };
+        pool.in_order(zeroed, |c| { cols.push(c); Ok(true) })?;
+        let mut cols = cols.into_iter();
+        let mut geno_sum: Vec<Vec<f64>> = cols.by_ref().take(qam).collect();
+        let mut geno_ur: Vec<Vec<f64>> = cols.by_ref().take(qam).collect();
+        let mut geno_ur_now: Vec<Vec<f64>> = (0..qam).map(|_| cols.next().unwrap_or_default()).collect();
         let mut max_maf_per_anno = zeros(q_anno);
         let (mut p1, mut p2): (Vec<Vec<f64>>, Vec<Vec<f64>>) = (Vec::new(), Vec::new());
         let mut chunks: Vec<usize> = Vec::new();
         let (mut i1, mut i1_in_chunk, mut i2) = (0usize, 0usize, 0usize);
-        let groups = |g: &[f64]| -> (Vec<f64>, Vec<f64>) { (m.case_idx.iter().map(|&i| g[i]).collect(), m.ctrl_idx.iter().map(|&i| g[i]).collect()) };
-        let hom = |d: &[f64]| d.iter().filter(|&&x| x <= 2.0 && x >= 1.5).count() as f64;
-        let het = |d: &[f64]| d.iter().filter(|&&x| x < 1.5 && x >= 0.5).count() as f64;
 
-        for i in 0..q0 {
-            let gi = if geno.is_vcf() { 0 } else { reg.gi[i] };
-            let prev = if i == 0 || geno.is_vcf() { 0 } else if geno.is_bgen() { reg.gi_prev[i - 1] } else { reg.gi[i - 1] };
-            let Some(mut v) = geno.read(gi, prev)? else { break };
-            let (mut alt_freq, mut alt_counts) = (v.alt_freq, v.alt_counts);
-            let maf0 = alt_freq.min(1.0 - alt_freq);
-            let mac0 = maf0 * 2.0 * n as f64 * (1.0 - v.missing_rate);
-            let flip = impute_flip(o, &mut v.g, &mut alt_freq, &mut alt_counts, &v.missing, mac0);
-            let g = &v.g;
-            let maf = alt_freq.min(1.0 - alt_freq);
-            let mac = alt_counts.min(two_n - alt_counts);
-            chr[i] = v.chr.clone(); pos[i] = v.pos.clone(); refa[i] = v.allele1.clone(); alta[i] = v.allele2.clone(); marker[i] = v.id.clone();
-            alt_freq_v[i] = alt_freq; missing_v[i] = v.missing_rate; alt_counts_v[i] = alt_counts; maf_v[i] = maf; info_v[i] = v.info;
-            if v.missing_rate > o.max_missing || maf > self.max_maf_limit || maf < o.min_maf || mac < o.min_mac || v.info < o.min_info { continue; }
-            let w0 = if custom { weight[i] } else { beta.pdf(maf)? };
-            let nonzero: Vec<usize> = (0..n).filter(|&k| g[k] != 0.0).collect();
-            let in_maf: Vec<bool> = self.max_maf.iter().map(|&c| c >= maf).collect();
-            if mac > self.g.mac_cutoff {
-                indicator[i] = 1;
-                let ratio = self.ratio(mac)?;
-                if tested {
-                    let t = self.test(g, ratio, mac <= o.max_mac_er && m.binary, !self.burden)?;
-                    let sgn = if flip { -1.0 } else { 1.0 };
-                    beta_v[i] = t.beta * sgn; se_v[i] = t.se; pval[i] = t.pval; pval_na[i] = t.pval_na; tstat_v[i] = t.tstat * sgn; tstat_flip[i] = t.tstat;
-                    gy_v[i] = t.gy; var_v[i] = t.var; conv[i] = t.conv;
-                    if !self.burden { p1.push(t.p1); p2.push(t.p2); }
-                }
-                i1 += 1;
-                i1_in_chunk += 1;
-                let (d_case, d_ctrl) = if m.binary { groups(g) } else { (Vec::new(), Vec::new()) };
-                let (mac_case_g, mac_ctrl_g) = (accu(&d_case), accu(&d_ctrl));
-                for j in 0..q_anno {
-                    if !reg.ind[i][j] { continue; }
-                    max_maf_per_anno[j] = f64::max(max_maf_per_anno[j], maf);
-                    for mm in 0..q_maf {
-                        if !in_maf[mm] { continue; }
-                        let jm = j * q_maf + mm;
-                        anno_maf[i][jm] = 1;
-                        mac_group[jm] += mac;
-                        if m.binary { mac_case[jm] += mac_case_g; mac_ctrl[jm] += mac_ctrl_g; }
-                        let col = &mut geno_sum[jm * n..(jm + 1) * n];
-                        for &k in &nonzero { col[k] += w0 * g[k]; count_now[jm] += g[k]; }
-                        num_rare[jm] += 1.0;
+        // the markers: taken from the file here, handled by the workers, added to the sets in order
+        let (vcf, bgen) = (geno.is_vcf(), geno.is_bgen());
+        let (mut at, mut ended) = (0usize, false);
+        let next = || -> Option<PoolJob<'s, Result<Option<Marker>, String>>> {
+            if ended || at >= q0 { return None; }
+            let i = at;
+            at += 1;
+            let gi = if vcf { 0 } else { reg.gi[i] };
+            let prev = if i == 0 || vcf { 0 } else if bgen { reg.gi_prev[i - 1] } else { reg.gi[i - 1] };
+            let wi = if custom { Some(weight[i]) } else { None };
+            match geno.fetch(gi, prev) {
+                Ok(Some(f)) => Some(Box::new(move |s: &mut Scratch| self.marker(f, wi, beta, s))),
+                // no marker read: the loop ends here; an error: the run stops at this marker
+                Ok(None) => { ended = true; Some(Box::new(|_: &mut Scratch| Ok(None))) }
+                Err(e) => { ended = true; Some(Box::new(move |_: &mut Scratch| Err(e))) }
+            }
+        };
+        let mut i = 0usize;
+        let take = |r: Result<Option<Marker>, String>| -> Result<bool, String> {
+            let Some(mk) = r? else { return Ok(false) };
+            let Marker { chr: c, pos: p, id, allele1, allele2, alt_freq, alt_counts, missing_rate, maf, info, kept } = mk;
+            (chr[i], pos[i], refa[i], alta[i], marker[i]) = (c, p, allele1, allele2, id);
+            alt_freq_v[i] = alt_freq; missing_v[i] = missing_rate; alt_counts_v[i] = alt_counts; maf_v[i] = maf; info_v[i] = info;
+            if let Some(Kept { flip, mac, w0, nonzero, g1, own }) = kept {
+                let in_maf: Vec<bool> = self.max_maf.iter().map(|&c| c >= maf).collect();
+                if let Some(Own { flag, tested: t, grp }) = own {
+                    indicator[i] = 1;
+                    st.flag_cur = flag;
+                    if let Some(t) = t {
+                        let sgn = if flip { -1.0 } else { 1.0 };
+                        beta_v[i] = t.beta * sgn; se_v[i] = t.se; pval[i] = t.pval; pval_na[i] = t.pval_na; tstat_v[i] = t.tstat * sgn; tstat_flip[i] = t.tstat;
+                        gy_v[i] = t.gy; var_v[i] = t.var; conv[i] = t.conv;
+                        if !self.burden { p1.push(t.p1); p2.push(t.p2); }
                     }
-                }
-                if tested {
-                    if m.binary {
-                        let (mut a, mut b) = (mean(&d_case) / 2.0, mean(&d_ctrl) / 2.0);
+                    i1 += 1;
+                    i1_in_chunk += 1;
+                    for j in 0..q_anno {
+                        if !reg.ind[i][j] { continue; }
+                        max_maf_per_anno[j] = f64::max(max_maf_per_anno[j], maf);
+                        for mm in 0..q_maf {
+                            if !in_maf[mm] { continue; }
+                            let jm = j * q_maf + mm;
+                            anno_maf[i][jm] = 1;
+                            mac_group[jm] += mac;
+                            if m.binary { mac_case[jm] += grp.sum_case; mac_ctrl[jm] += grp.sum_ctrl; }
+                            let col = &mut geno_sum[jm];
+                            for (&k, &x) in nonzero.iter().zip(&g1) { col[k] += w0 * x; count_now[jm] += x; }
+                            num_rare[jm] += 1.0;
+                        }
+                    }
+                    if tested && m.binary {
+                        let (mut a, mut b) = (grp.mean_case / 2.0, grp.mean_ctrl / 2.0);
                         if flip { a = 1.0 - a; b = 1.0 - b; }
                         af_case[i] = a; af_ctrl[i] = b;
-                        (self.n_case_last, self.n_ctrl_last) = (d_case.len() as f64, d_ctrl.len() as f64);
-                        n_case_v[i] = self.n_case_last; n_ctrl_v[i] = self.n_ctrl_last;
+                        (st.n_case_last, st.n_ctrl_last) = (grp.n_case, grp.n_ctrl);
+                        n_case_v[i] = st.n_case_last; n_ctrl_v[i] = st.n_ctrl_last;
                         if o.more {
-                            case_hom[i] = hom(&d_case); case_het[i] = het(&d_case); ctrl_hom[i] = hom(&d_ctrl); ctrl_het[i] = het(&d_ctrl);
-                            if flip { case_hom[i] = self.n_case_last - case_het[i] - case_hom[i]; ctrl_hom[i] = self.n_ctrl_last - ctrl_het[i] - ctrl_hom[i]; }
+                            case_hom[i] = grp.case_hom; case_het[i] = grp.case_het; ctrl_hom[i] = grp.ctrl_hom; ctrl_het[i] = grp.ctrl_het;
+                            if flip { case_hom[i] = st.n_case_last - case_het[i] - case_hom[i]; ctrl_hom[i] = st.n_ctrl_last - ctrl_het[i] - ctrl_hom[i]; }
                         }
                     }
-                }
-            } else {
-                indicator[i] = 2;
-                for j in 0..q_anno {
-                    if !reg.ind[i][j] { continue; }
-                    max_maf_per_anno[j] = f64::max(max_maf_per_anno[j], maf);
-                    for mm in 0..q_maf {
-                        if !in_maf[mm] { continue; }
-                        let jm = j * q_maf + mm;
-                        anno_maf[i][jm] = 2;
-                        let col = &mut geno_ur[jm * n..(jm + 1) * n];
-                        if !custom {
-                            for &k in &nonzero { col[k] = f64::max(col[k], g[k]); }
-                        } else {
-                            let now = &mut geno_ur_now[jm * n..(jm + 1) * n];
-                            for &k in &nonzero { col[k] = f64::max(col[k], weight[i] * g[k]); now[k] = f64::max(now[k], g[k]); }
+                } else {
+                    indicator[i] = 2;
+                    for j in 0..q_anno {
+                        if !reg.ind[i][j] { continue; }
+                        max_maf_per_anno[j] = f64::max(max_maf_per_anno[j], maf);
+                        for mm in 0..q_maf {
+                            if !in_maf[mm] { continue; }
+                            let jm = j * q_maf + mm;
+                            anno_maf[i][jm] = 2;
+                            let col = &mut geno_ur[jm];
+                            if !custom {
+                                for (&k, &x) in nonzero.iter().zip(&g1) { col[k] = f64::max(col[k], x); }
+                            } else {
+                                let now = &mut geno_ur_now[jm];
+                                for (&k, &x) in nonzero.iter().zip(&g1) { col[k] = f64::max(col[k], weight[i] * x); now[k] = f64::max(now[k], x); }
+                            }
+                            num_ur[jm] += 1.0;
                         }
-                        num_ur[jm] += 1.0;
                     }
+                    i2 += 1;
                 }
-                i2 += 1;
+                if i1_in_chunk == m1 { chunks.push(m1); i1_in_chunk = 0; }
             }
-            if i1_in_chunk == m1 { chunks.push(m1); i1_in_chunk = 0; }
-        }
+            i += 1;
+            Ok(true)
+        };
+        pool.in_order(next, take)?;
         if i1_in_chunk != 0 { chunks.push(i1_in_chunk); i1_in_chunk = 0; }
 
         if i2 > 0 {
-            for j in 0..q_anno {
-                for mm in 0..q_maf {
-                    let jm = j * q_maf + mm;
-                    let mut ur: Vec<f64> = geno_ur[jm * n..(jm + 1) * n].to_vec();
-                    let nz0: Vec<usize> = (0..n).filter(|&k| ur[k] != 0.0).collect();
-                    let i = q0 + jm;
-                    marker[i] = "UR".to_string();
-                    if nz0.is_empty() { continue; }
-                    let mut alt_freq = mean(&ur) / 2.0;
-                    let mut alt_counts = accu(&ur);
-                    let maf = alt_freq.min(1.0 - alt_freq);
-                    let mac = maf * 2.0 * n as f64 * (1.0 - 0.0);
-                    let flip = impute_flip(o, &mut ur, &mut alt_freq, &mut alt_counts, &[], mac);
-                    {
-                        let col = &mut geno_sum[jm * n..(jm + 1) * n];
-                        if custom {
-                            let now = &geno_ur_now[jm * n..(jm + 1) * n];
-                            for &k in &nz0 { col[k] += ur[k]; count_now[jm] += now[k]; }
-                        } else {
-                            let w0 = beta.pdf(maf)?;
-                            for &k in &nz0 { col[k] += ur[k] * w0; count_now[jm] += ur[k]; }
-                        }
-                        if !self.burden {
-                            let p = m.p;
-                            let mut t = vec![0.0f64; p];
-                            gemv_into(false, p, n, &m.xv, col, &mut t);
-                            let mut u = vec![0.0f64; n];
-                            gemv_into(false, n, p, &m.xxvx_inv, &t, &mut u);
-                            for k in 0..n { col[k] -= u[k]; }
-                        }
-                    }
-                    let (d_case, d_ctrl) = if m.binary { groups(&ur) } else { (Vec::new(), Vec::new()) };
-                    if tested {
-                        let ratio = self.ratio(mac)?;
+            // the pseudo-markers of the cells, on the workers, added to the sets in the order of the cells
+            let mut cells = (0..qam).map(|jm| (std::mem::take(&mut geno_ur[jm]), std::mem::take(&mut geno_sum[jm]), std::mem::take(&mut geno_ur_now[jm]), count_now[jm])).collect::<Vec<_>>().into_iter();
+            let next = || -> Option<PoolJob<'s, Result<UrCell, String>>> {
+                let (ur, col, now, count) = cells.next()?;
+                Some(Box::new(move |s: &mut Scratch| self.ur_cell(ur, col, now, count, custom, equal, beta, &mut s.work)))
+            };
+            let mut jm = 0usize;
+            let take = |r: Result<UrCell, String>| -> Result<bool, String> {
+                let UrCell { col, count, found } = r?;
+                let (j, mm) = (jm / q_maf, jm % q_maf);
+                let i = q0 + jm;
+                (geno_sum[jm], count_now[jm]) = (col, count);
+                marker[i] = "UR".to_string();
+                if let Some(UrFound { alt_freq, alt_counts, maf, mac, flip, grp, tested: t }) = found {
+                    if let Some((flag, t)) = t {
+                        st.flag_cur = flag;
                         anno_maf[i][jm] = 1;
                         alt_freq_v[i] = alt_freq; alt_counts_v[i] = alt_counts; missing_v[i] = 0.0; maf_v[i] = maf;
-                        let er = mac <= o.max_mac_er && m.binary && (!custom || equal);
-                        let t = self.test(&ur, ratio, er, !self.burden)?;
                         let sgn = if flip { -1.0 } else { 1.0 };
                         beta_v[i] = t.beta * sgn; se_v[i] = t.se; pval[i] = t.pval; pval_na[i] = t.pval_na; tstat_v[i] = t.tstat * sgn; tstat_flip[i] = t.tstat;
                         gy_v[i] = t.gy; var_v[i] = t.var; conv[i] = t.conv;
@@ -870,25 +1359,28 @@ impl Tester<'_> {
                         marker[i] = format!("{}:{}:{}", reg.name, reg.annos[j], to_string_stripped(self.max_maf[mm]));
                         mac_group[jm] += mac;
                         if m.binary {
-                            mac_case[jm] += accu(&d_case); mac_ctrl[jm] += accu(&d_ctrl);
-                            let (mut a, mut b) = (mean(&d_case) / 2.0, mean(&d_ctrl) / 2.0);
+                            mac_case[jm] += grp.sum_case; mac_ctrl[jm] += grp.sum_ctrl;
+                            let (mut a, mut b) = (grp.mean_case / 2.0, grp.mean_ctrl / 2.0);
                             if flip { a = 1.0 - a; b = 1.0 - b; }
                             af_case[i] = a; af_ctrl[i] = b;
-                            n_case_v[i] = d_case.len() as f64; n_ctrl_v[i] = d_ctrl.len() as f64;
+                            n_case_v[i] = grp.n_case; n_ctrl_v[i] = grp.n_ctrl;
                             if o.more {
-                                case_hom[i] = hom(&d_case); case_het[i] = het(&d_case); ctrl_hom[i] = hom(&d_ctrl); ctrl_het[i] = het(&d_ctrl);
-                                if flip { case_hom[i] = self.n_case_last - case_het[i] - case_hom[i]; ctrl_hom[i] = self.n_ctrl_last - ctrl_het[i] - ctrl_hom[i]; }
+                                case_hom[i] = grp.case_hom; case_het[i] = grp.case_het; ctrl_hom[i] = grp.ctrl_hom; ctrl_het[i] = grp.ctrl_het;
+                                if flip { case_hom[i] = st.n_case_last - case_het[i] - case_hom[i]; ctrl_hom[i] = st.n_ctrl_last - ctrl_het[i] - ctrl_hom[i]; }
                             }
                         }
                         if !self.burden { p1.push(t.p1); p2.push(t.p2); }
                     } else {
                         mac_group[jm] += mac;
-                        if m.binary { mac_case[jm] += accu(&d_case); mac_ctrl[jm] += accu(&d_ctrl); }
+                        if m.binary { mac_case[jm] += grp.sum_case; mac_ctrl[jm] += grp.sum_ctrl; }
                     }
                     i1_in_chunk += 1;
                     i1 += 1;
                 }
-            }
+                jm += 1;
+                Ok(true)
+            };
+            pool.in_order(next, take)?;
             if i1_in_chunk != 0 { chunks.push(i1_in_chunk); }
         }
 
@@ -918,11 +1410,28 @@ impl Tester<'_> {
                 }
             }
         }
+        drop((p1, p2));
         let q_maf_for_anno: Vec<usize> = (0..q_anno).map(|j| self.max_maf.iter().position(|&c| c >= max_maf_per_anno[j]).unwrap_or(0)).collect();
 
         let mut iswrite = false;
         let mut burden_text = String::new();
         if self.burden {
+            // the tests of the cells on the workers, in the order of the cells
+            let qmf = &q_maf_for_anno;
+            let cells: Vec<usize> = (0..q_anno).flat_map(|j| (0..q_maf).filter(move |&mm| mm <= qmf[j]).map(move |mm| j * q_maf + mm)).collect();
+            let mut out = cells.iter().map(|&jm| (jm, std::mem::take(&mut geno_sum[jm]), count_now[jm])).collect::<Vec<_>>().into_iter();
+            let next = || -> Option<PoolJob<'s, (usize, Vec<f64>, Result<Option<(bool, Tested)>, String>)>> {
+                let (jm, gs, count) = out.next()?;
+                Some(Box::new(move |s: &mut Scratch| { let r = self.burden_cell(&gs, count, custom, equal, &mut s.work); (jm, gs, r) }))
+            };
+            let mut results: Vec<Option<(bool, Tested)>> = Vec::with_capacity(cells.len());
+            let take = |(jm, gs, r): (usize, Vec<f64>, Result<Option<(bool, Tested)>, String>)| -> Result<bool, String> {
+                geno_sum[jm] = gs;
+                results.push(r?);
+                Ok(true)
+            };
+            pool.in_order(next, take)?;
+            let mut results = results.into_iter();
             let mut b_pval = vec!["NA".to_string(); qam];
             let (mut b_name, mut b_beta, mut b_se) = (text(qam), zeros(qam), zeros(qam));
             // the result of the test made last: what a cut-off above the largest frequency of its annotation repeats
@@ -932,16 +1441,9 @@ impl Tester<'_> {
                 for mm in 0..q_maf {
                     let jm = j * q_maf + mm;
                     if mm <= q_maf_for_anno[j] {
-                        let gs = &geno_sum[jm * n..(jm + 1) * n];
-                        let alt_counts = count_now[jm];
-                        let alt_freq = alt_counts / two_n;
-                        let mac = if alt_freq > 1.0 { n as f64 } else { alt_freq.min(1.0 - alt_freq) * 2.0 * n as f64 };
-                        if gs.iter().any(|&x| x != 0.0) && mac >= self.g.min_group_mac {
+                        if let Some((flag, t)) = results.next().expect("a result for every cell") {
                             poly = true;
-                            let ratio = self.ratio(mac)?;
-                            let er = mac <= o.max_mac_er && m.binary && (!custom || equal);
-                            let gs = gs.to_vec();
-                            let t = self.test(&gs, ratio, er, false)?;
+                            st.flag_cur = flag;
                             (last_pval, last_beta, last_se) = (t.pval, t.beta, t.se);
                             b_name[jm] = to_string_stripped(self.max_maf[mm]);
                             b_pval[jm] = last_pval.clone(); b_beta[jm] = last_beta; b_se[jm] = last_se;
@@ -956,7 +1458,7 @@ impl Tester<'_> {
             }
             let ps: Vec<f64> = b_pval.iter().filter(|p| p.as_str() != "NA").map(|p| super::stod(p)).collect();
             let cct = cct_cpp(&ps)?;
-            iswrite = !self.ctx.fast || self.flag_cur || cct >= 0.1;
+            iswrite = !self.ctx.fast || st.flag_cur || cct >= 0.1;
             if iswrite {
                 let t = &mut burden_text;
                 for j in 0..q_anno {
@@ -970,7 +1472,7 @@ impl Tester<'_> {
                 }
                 t.push_str(&format!("{}\tCauchy\tNA\t{}\tNA\tNA\tNA\t{}NA\tNA\n", reg.name, put_g(cct), if m.binary { "NA\tNA\t" } else { "" }));
             }
-        } else if !self.ctx.fast || self.flag_cur {
+        } else if !self.ctx.fast || st.flag_cur {
             iswrite = true;
         }
 
@@ -1084,7 +1586,6 @@ fn skat_pvalue(score: &[f64], phi: &[f64]) -> ([Option<f64>; 3], Option<f64>, Op
 /// the fast test looks at (1 without a Cauchy row).
 fn skato(t: &Tester, reg: &Region, out: &RegionOut, weight: &[f64], threads: usize) -> Result<(SkRegion, f64), String> {
     let (m, q_maf, q_anno) = (t.ctx.m, t.max_maf.len(), reg.annos.len());
-    let n = m.n;
     let logp: Vec<Option<f64>> = out.pval.iter().map(|p| str_to_log(p)).collect();
     let idx: Vec<usize> = (0..logp.len()).filter(|&k| logp[k].is_some()).collect();
     let k = idx.len();
@@ -1122,7 +1623,7 @@ fn skato(t: &Tester, reg: &Region, out: &RegionOut, weight: &[f64], threads: usi
         if m.binary {
             let p_new: Vec<f64> = pos.iter().map(|&a| logp[idx[a]].unwrap()).collect();
             let q_sum = rsum(&pos.iter().map(|&a| out.gy[idx[a]] * w[a]).collect::<Vec<f64>>(), false);
-            new_phi(m, t.ctx.tol1, q_sum, &out.geno_sum[jm * n..(jm + 1) * n], &p_new, &score, &mut phi)?;
+            new_phi(m, t.ctx.tol1, q_sum, &out.geno_sum[jm], &p_new, &score, &mut phi)?;
         }
         Ok(skat_pvalue(&score, &phi))
     };
@@ -1304,10 +1805,13 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Opti
     if g.no_weight && per == 3 { return Err("is_no_weight_in_groupTest = TRUE but weights are found in the group file.\n".to_string()); }
 
     let none: [usize; 0] = [];
-    let no_group: Vec<u8> = Vec::new();
-    let ctx = Ctx { m, o, ratios, cate_max, pos_in_fam: &none, group: &no_group, tol1: fast_libm::pow(f64::EPSILON, 0.25), sigma, fast };
-    let mut t = Tester { ctx, g, max_maf, max_maf_limit, burden, single, flag_cur: sigma.is_some(), work: Work::default(), n_case_last: 0.0, n_ctrl_last: 0.0 };
-    let mut beta: Option<BetaWeights> = None;
+    // for every sample of the model: 1 a case, 0 a control, 2 neither (a quantitative trait: 0)
+    let group: Vec<u8> = (0..m.n).map(|i| if !m.binary { 0 } else if m.y[i] == 1.0 { 1 } else if m.y[i] == 0.0 { 0 } else { 2 }).collect();
+    let ctx = Ctx { m, o, ratios, cate_max, pos_in_fam: &none, group: &group, tol1: fast_libm::pow(f64::EPSILON, 0.25), sigma, fast };
+    let t = Tester { ctx, g, max_maf, max_maf_limit, burden, single };
+    let mut st = State { flag_cur: sigma.is_some(), n_case_last: 0.0, n_ctrl_last: 0.0 };
+    // made at the first region with markers (where Boost's constructor may stop the run), kept for the run
+    let beta: std::sync::OnceLock<BetaWeights> = std::sync::OnceLock::new();
     let index_path = format!("{}.index", o.out);
     let list_path = format!("{}.markerList.txt", o.out);
     let write = |w: &mut std::io::BufWriter<std::fs::File>, s: &str| w.write_all(s.as_bytes()).map_err(|e| e.to_string());
@@ -1371,86 +1875,91 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Opti
             pending_list.clear();
             cth += 1;
     } }
-    'regions: while i <= n_regions {
-        if mth == in_chunk {
-            let to_read = if i + g.groups_per_chunk > n_regions { n_regions - i + 1 } else { g.groups_per_chunk };
-            let hi = lines.len().min(line_at + to_read * per);
-            list = match region_list(&lines[line_at.min(hi)..hi], per, &g.annos, info.as_ref(), &o.chrom) { Ok(l) => l, Err(e) => { flush!(); return Err(e); } };
-            line_at = hi;
-            mth = 0;
-            in_chunk = to_read;
-        }
-        mth += 1;
-        let Some(regions) = &list else {
-            mth = in_chunk;
-            i += in_chunk;
-            continue;
-        };
-        let Some(reg) = regions.get(mth - 1) else { flush!(); return Err("subscript out of bounds".to_string()) };
-        i += 1;
-        if let (Some(snp), false) = (&reg.snp, reg.annos.is_empty()) {
-            // set_iterator_inVcf(): the markers of the region, and one that is not there when the region has one marker
-            let vcf_ids = || -> Vec<String> {
-                let mut ids = snp.clone();
-                if snp.len() == 1 {
-                    let f: Vec<&str> = snp[0].split(':').collect();
-                    let p = f.get(1).map(|s| as_numeric(s)).unwrap_or(f64::NAN) + 2.0;
-                    ids.push(format!("{}:{}:N:N", f[0], if p.is_nan() { "NA".to_string() } else { as_char(p) }));
-                }
-                ids
+    // the worker threads of the tests (`Pool`) live as long as the regions are read
+    std::thread::scope(|sc| -> Result<(), String> {
+        let pool = Pool::new(sc, o.threads);
+        'regions: while i <= n_regions {
+            if mth == in_chunk {
+                let to_read = if i + g.groups_per_chunk > n_regions { n_regions - i + 1 } else { g.groups_per_chunk };
+                let hi = lines.len().min(line_at + to_read * per);
+                list = match region_list(&lines[line_at.min(hi)..hi], per, &g.annos, info.as_ref(), &o.chrom) { Ok(l) => l, Err(e) => { flush!(); return Err(e); } };
+                line_at = hi;
+                mth = 0;
+                in_chunk = to_read;
+            }
+            mth += 1;
+            let Some(regions) = &list else {
+                mth = in_chunk;
+                i += in_chunk;
+                continue;
             };
-            if let Geno::Vcf(v) = &mut geno {
-                match v.region_list(&vcf_ids()) { Ok(true) => continue 'regions, Ok(false) => {} Err(e) => { flush!(); return Err(e); } }
-            }
-            let weight: Vec<f64> = if g.no_weight { vec![1.0; snp.len()] } else { reg.weight.iter().map(|s| as_numeric(s)).collect() };
-            if beta.is_none() {
-                match BetaWeights::new(g.weights_beta[0], g.weights_beta[1]) { Ok(b) => beta = Some(b), Err(e) => { flush!(); return Err(e); } }
-            }
-            let beta_pdf = beta.as_ref().unwrap();
-            t.flag_cur = if !fast { sigma.is_some() } else { false };
-            let mut out = match t.main_region(&mut geno, reg, &weight, beta_pdf) { Ok(x) => x, Err(e) => { flush!(); return Err(e); } };
-            if defer {
-                window.push(Deferred { reg: reg.clone(), out, weight, i, cth });
-                if window.len() >= 2 * o.threads { flush!(); }
-                if mth == in_chunk { flush!(); chunk_end!(); }
-                continue 'regions;
-            }
-            emit(&out, &mut temp, &mut main_out, &mut single_out)?;
-            if burden && fast && !out.iswrite {
-                t.flag_cur = true;
-                if let Geno::Vcf(v) = &mut geno { v.region_list(&vcf_ids())?; }
-                out = t.main_region(&mut geno, reg, &weight, beta_pdf)?;
-                emit(&out, &mut temp, &mut main_out, &mut single_out)?;
-            }
-            if single && rsum(&weight, false).is_nan() { return Err(NA_CONDITION.to_string()); }
-            n_done += 1;
-            n_markers += out.indicator.iter().filter(|&&x| x > 0).count();
-            if rsum(&out.num_ur, false) + rsum(&out.num_rare, false) > 0.0 {
-                if !burden {
-                    let (mut rows, cct) = skato(&t, reg, &out, &weight, o.threads)?;
-                    if fast {
-                        if cct.is_nan() { return Err(NA_CONDITION.to_string()); }
-                        if cct < o.pval_cutoff {
-                            t.flag_cur = true;
-                            if let Geno::Vcf(v) = &mut geno { v.region_list(&vcf_ids())?; }
-                            out = t.main_region(&mut geno, reg, &weight, beta_pdf)?;
-                            emit(&out, &mut temp, &mut main_out, &mut single_out)?;
-                            rows = skato(&t, reg, &out, &weight, o.threads)?.0;
-                        } else if let (Some(s), Some(tmp)) = (&mut single_out, &temp) {
-                            write(s, tmp)?;
-                        }
+            let Some(reg) = regions.get(mth - 1) else { flush!(); return Err("subscript out of bounds".to_string()) };
+            i += 1;
+            if let (Some(snp), false) = (&reg.snp, reg.annos.is_empty()) {
+                // set_iterator_inVcf(): the markers of the region, and one that is not there when the region has one marker
+                let vcf_ids = || -> Vec<String> {
+                    let mut ids = snp.clone();
+                    if snp.len() == 1 {
+                        let f: Vec<&str> = snp[0].split(':').collect();
+                        let p = f.get(1).map(|s| as_numeric(s)).unwrap_or(f64::NAN) + 2.0;
+                        ids.push(format!("{}:{}:N:N", f[0], if p.is_nan() { "NA".to_string() } else { as_char(p) }));
                     }
-                    pending.push(rows);
+                    ids
+                };
+                if let Geno::Vcf(v) = &mut geno {
+                    match v.region_list(&vcf_ids()) { Ok(true) => continue 'regions, Ok(false) => {} Err(e) => { flush!(); return Err(e); } }
                 }
-                if g.marker_list { pending_list.extend(marker_rows(reg, &out, &t.max_maf)?); }
-                index_chunk = i;
-                start = cth == 1;
-                end = i == n_regions;
+                let weight: Vec<f64> = if g.no_weight { vec![1.0; snp.len()] } else { reg.weight.iter().map(|s| as_numeric(s)).collect() };
+                if beta.get().is_none() {
+                    match BetaWeights::new(g.weights_beta[0], g.weights_beta[1]) { Ok(b) => { let _ = beta.set(b); } Err(e) => { flush!(); return Err(e); } }
+                }
+                let beta_pdf = beta.get().expect("the beta weights");
+                st.flag_cur = if !fast { sigma.is_some() } else { false };
+                let mut out = match t.main_region(&mut st, &pool, &mut geno, reg, &weight, beta_pdf) { Ok(x) => x, Err(e) => { flush!(); return Err(e); } };
+                if defer {
+                    window.push(Deferred { reg: reg.clone(), out, weight, i, cth });
+                    if window.len() >= 2 * o.threads { flush!(); }
+                    if mth == in_chunk { flush!(); chunk_end!(); }
+                    continue 'regions;
+                }
+                emit(&out, &mut temp, &mut main_out, &mut single_out)?;
+                if burden && fast && !out.iswrite {
+                    st.flag_cur = true;
+                    if let Geno::Vcf(v) = &mut geno { v.region_list(&vcf_ids())?; }
+                    out = t.main_region(&mut st, &pool, &mut geno, reg, &weight, beta_pdf)?;
+                    emit(&out, &mut temp, &mut main_out, &mut single_out)?;
+                }
+                if single && rsum(&weight, false).is_nan() { return Err(NA_CONDITION.to_string()); }
+                n_done += 1;
+                n_markers += out.indicator.iter().filter(|&&x| x > 0).count();
+                if rsum(&out.num_ur, false) + rsum(&out.num_rare, false) > 0.0 {
+                    if !burden {
+                        let (mut rows, cct) = skato(&t, reg, &out, &weight, o.threads)?;
+                        if fast {
+                            if cct.is_nan() { return Err(NA_CONDITION.to_string()); }
+                            if cct < o.pval_cutoff {
+                                st.flag_cur = true;
+                                if let Geno::Vcf(v) = &mut geno { v.region_list(&vcf_ids())?; }
+                                out = t.main_region(&mut st, &pool, &mut geno, reg, &weight, beta_pdf)?;
+                                emit(&out, &mut temp, &mut main_out, &mut single_out)?;
+                                rows = skato(&t, reg, &out, &weight, o.threads)?.0;
+                            } else if let (Some(s), Some(tmp)) = (&mut single_out, &temp) {
+                                write(s, tmp)?;
+                            }
+                        }
+                        pending.push(rows);
+                    }
+                    if g.marker_list { pending_list.extend(marker_rows(reg, &out, &t.max_maf)?); }
+                    index_chunk = i;
+                    start = cth == 1;
+                    end = i == n_regions;
+                }
             }
+            if mth == in_chunk { flush!(); chunk_end!(); }
         }
-        if mth == in_chunk { flush!(); chunk_end!(); }
-    }
-    flush!();
+        flush!();
+        Ok(())
+    })?;
     main_out.flush().map_err(|e| e.to_string())?;
     if let Some(s) = &mut single_out { s.flush().map_err(|e| e.to_string())?; }
     eprintln!("saige_fast {}: {} samples, {} regions of {} tested, {} markers in them pass the filters, {} thread{}, {:.1} s", env!("CARGO_PKG_VERSION"), m.n, n_done, n_regions, n_markers, o.threads, if o.threads == 1 { "" } else { "s" }, t0.elapsed().as_secs_f64());

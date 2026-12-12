@@ -472,8 +472,8 @@ does not write.
 
 | What | How many | The same bytes | SAIGE stops, saige_fast too | Different |
 |---|---:|---:|---:|---:|
-| SAIGE's example data (`validation/step2/cases_sets.txt`): the set-test commands of SAIGE's `extdata/cmd.sh` without `--condition` (6); BURDEN (51) and SKAT-O (61) on a PLINK fileset of many rare markers, both traits, with the full and with a sparse matrix, with the fast test, the options of the groups (annotations, frequency and count cut-offs, beta weights and no weights, the collapsing of ultra-rare variants, the single-variant rows and the marker lists, chunks of markers and of groups); 100 markers made for the edges (22: genes of one marker, genes without a marker in the file, exactly one chunk, empty chunks of groups); the other formats (34: BGEN, PLINK 2, VCF, SAV); wrong inputs (33); on 1 and on 8 threads | 207 cases | 168 region files and 340 other files | 39 | **0** |
-| The bundled key (`validation/step2/cases_small_sets.txt`, in `cargo test`): both traits, both tests, weights with leave-one-chromosome-out, a PLINK 2 fileset, a sparse matrix, and the case of a beta weight below | 6 cases on 1 and on 3 threads | 6 | 0 | **0** |
+| SAIGE's example data (`validation/step2/cases_sets.txt`): the set-test commands of SAIGE's `extdata/cmd.sh` without `--condition` (6); BURDEN (51) and SKAT-O (61) on a PLINK fileset of many rare markers, both traits, with the full and with a sparse matrix, with the fast test, the options of the groups (annotations, frequency and count cut-offs, beta weights and no weights, the collapsing of ultra-rare variants, the single-variant rows and the marker lists, chunks of markers and of groups); 100 markers made for the edges (22: genes of one marker, genes without a marker in the file, exactly one chunk, empty chunks of groups); the other formats (34: BGEN, PLINK 2, VCF, SAV); wrong inputs (33); a model without covariates (4); on 1 and on 8 threads | 211 cases | 172 region files and 347 other files | 39 | **0** |
+| The bundled key (`validation/step2/cases_small_sets.txt`, in `cargo test`): both traits, both tests, weights with leave-one-chromosome-out, a PLINK 2 fileset, a sparse matrix, the case of a beta weight below, and a model without covariates | 7 cases on 1 and on 3 threads | 7 | 0 | **0** |
 | Simulated cohorts of 400,000 and 800,000 people with a sequencing spectrum (484 genes, about 19,000 rare markers): BURDEN and SKAT-O, both traits, SKAT-O also with a sparse matrix; saige_fast on 1 and on 32 threads against SAIGE on one ([BENCHMARKS.md](BENCHMARKS.md), section 8) | 12 runs, 24 of saige_fast | 12 (all files) | 0 | **0** |
 
 **The beta weights.** SAIGE weights each marker by Boost's beta density at its frequency
@@ -515,6 +515,23 @@ programs on one Intel processor with AVX-512: 12 of 12 identical. After the beta
 moved to the processor's instructions, the 217 calls were run again: 217 of 217.
 
 **Finding of the reviewer:** this document had no section on the set tests (this one).
+
+**Finding of the held-out review of the Firth estimates.** A later review, of the Firth
+estimates (a set its reviewer made before reading the port: 1,503 simulated people, null
+models of every kind, among them one without covariates), found a difference in the set
+tests that has nothing to do with Firth: SKAT-O with a null model without covariates (the
+intercept alone) differed from SAIGE in the last digit of some values of one gene, in 2 of
+its 207 calls and in a call of the same options without Firth. The first number that
+differs is `XV g`, by which the column of a cell is adjusted for the covariates after its
+ultra-rare variants are added (SKAT-O only). With the intercept alone `XV` is one row, and
+Armadillo then computes the product as BLAS's `dgemv` of the column transposed, where
+saige_fast took `XV` times the column; the two sum in different orders, and in 19 of the 46
+such cells of that call their last bits differed. Released 0.6.0 has the difference; 0.6.1
+computes the product as Armadillo does, and the call without Firth gives SAIGE's files on 1
+and on 8 threads (the two calls with Firth wait for the port of Firth). No case had a set test with a model without covariates before: four were added
+to `cases_sets.txt` (two of them, binary SKAT-O with the full and with a sparse matrix,
+differed before the fix) and one to the bundled key (`gs_b_nocov`, which differed before
+the fix).
 
 ## The other platforms
 
