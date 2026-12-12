@@ -565,15 +565,16 @@ fn gemm_cols(a_rows: &[Vec<f64>], b_cols: &[Vec<f64>], chunks: &[(usize, usize)]
 unsafe fn gemm_cols_fma(a_rows: &[Vec<f64>], b_cols: &[Vec<f64>], chunks: &[(usize, usize)], j0: usize, cols: &mut [f64]) { gemm_cols_body(a_rows, b_cols, chunks, j0, cols) }
 
 /// The beta weights of `mainRegionInCPP()`: `boost::math::pdf(beta_dist, MAF)` with
-/// `beta_dist(weights.beta)` made at the start of each region (`fast_boost::v190`, Boost 1.90 in
-/// `long double` through glibc 2.31's x87 functions). The densities are kept, as a frequency
-/// comes back for many markers.
-struct BetaWeights { dist: fast_boost::v190::BetaDistribution, seen: std::sync::Mutex<HashMap<u64, f64>> }
+/// `beta_dist(weights.beta)` made at the start of each region (`fast_boost::v190::native`, Boost
+/// 1.90 in `long double` through glibc 2.31's x87 functions, on this processor's own x87
+/// instructions on x86-64, as SAIGE's are: docs/SAIGE_NOTES.md, section 12). The densities are
+/// kept, as a frequency comes back for many markers.
+struct BetaWeights { dist: fast_boost::v190::native::BetaDistribution, seen: std::sync::Mutex<HashMap<u64, f64>> }
 
 impl BetaWeights {
     /// The distribution, or the message of Boost's constructor.
     fn new(a: f64, b: f64) -> Result<BetaWeights, String> {
-        Ok(BetaWeights { dist: fast_boost::v190::BetaDistribution::new(a, b)?, seen: Default::default() })
+        Ok(BetaWeights { dist: fast_boost::v190::native::BetaDistribution::new(a, b)?, seen: Default::default() })
     }
 
     /// The density at `x`, or the message of Boost's exception.

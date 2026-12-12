@@ -544,27 +544,34 @@ was found on the way:
   `powl`, which rest on the x87 instructions `fyl2x`, `fyl2xp1` and `f2xm1`. These are not
   correctly rounded and are documented to differ between processors, so SAIGE's weights,
   in their last bit, can depend on the processor. saige_fast reproduces the glibc routines
-  step by step with those three instructions correctly rounded (fast_core's
-  `fast_libm::v231::x87`, under `fast_boost::v190::BetaDistribution`). Against SAIGE's image
-  on AMD processors (families 23 and 25, which gave the same bytes): of fast_core's key of
-  6,046 densities (counts of up to 60 in samples of 240 to 100,000 people on twelve pairs of
-  shapes, the default 1 and 25 among them, and random shapes and frequencies) all but two
-  are the same; those two, found on a larger key of 69,041 (shapes 1.5 and 7.25, and two
-  random shapes), differ in the last bit and are listed in fast_core with both values. The
-  functions themselves differ more often in the last bit of the 64-bit result (about 2 to 3%
-  of the arguments of `logl` and `log1pl`), almost never after rounding to `double`. Where a
-  weight differs, so do the last digits of a set test: the weight enters the sums of the
-  genotypes (`genoSumMat`), and for a binary trait through them SKAT-O's adjustment of the
-  covariance (the burden p-value, its ratio `r`). Found so far: one weight of 5,140 in the
-  simulated rare-variant cohort of 400,000 people (frequency 0.00187875, shapes 1 and 25:
-  `fyl2xp1` gives the neighbour of the correctly rounded value; with the processor's result
-  in its place the port's density is SAIGE's), which changes 44 values of binary SKAT-O at
+  step by step (fast_core's `fast_libm::v231::x87`) and, on x86-64, runs the three
+  instructions on the processor's own x87 unit (`fast_boost::v190::native::BetaDistribution`,
+  fast_core 0.20.0; fast-genetics/skills#86, option B, 2026-12-12), so its weights are the
+  ones SAIGE computes on the same machine, every bit. Without x87 instructions (other
+  targets) the module computes them correctly rounded. How often the two differ: against
+  SAIGE's image on AMD processors (families 23 and 25, which gave the same bytes) and an
+  Intel one (family 6, model 85, the same densities), of fast_core's key of 6,046 densities
+  (counts of up to 60 in samples of 240 to 100,000 people on twelve pairs of shapes, the
+  default 1 and 25 among them, and random shapes and frequencies) all but two are the same
+  when the instructions are correctly rounded; the native module gives every one on each of
+  those processors. The functions themselves differ more often in the last bit of the
+  64-bit result (about 2 to 3% of the arguments of `logl` and `log1pl` on AMD, about 10% on
+  that Intel processor), almost never after rounding to `double`. Where a weight differs, so
+  do the last digits of a set test: the weight enters the sums of the genotypes
+  (`genoSumMat`), and for a binary trait through them SKAT-O's adjustment of the covariance
+  (the burden p-value, its ratio `r`). Found with correctly rounded instructions (0.5.0's
+  set-test branch): one weight of 5,140 in the simulated rare-variant cohort of 400,000
+  people (frequency 0.00187875, shapes 1 and 25: the processor's `fyl2xp1` gives the
+  neighbour of the correctly rounded value), which changed 44 values of binary SKAT-O at
   400,000 and 800,000 people; and, on the bundled fileset, the case `gs_b_beta_x87`
-  (`--weights.beta=3,16`, frequency 15/480), in `cargo test`. Both are listed with SAIGE's
-  text and saige_fast's in `validation/step2/known_differences_*.tsv`, and the test requires
-  exactly those differences. SAIGE gave the same bytes on an AMD and on an Intel processor
-  (family 6, model 143) for the bundled case, and on Intel for one of the cohort runs: the
-  Intel processors' instructions gave the same results there as AMD's.
+  (`--weights.beta=3,16`, frequency 15/480), in `cargo test`. With the processor's
+  instructions both give SAIGE's bytes, and on x86-64 the test compares every byte. The
+  five values of `gs_b_beta_x87` that differ on other targets are listed with both texts in
+  `validation/step2/known_differences_small_sets.tsv`, which the test reads only there; the
+  list of the cohort runs is gone, as those runs are made on x86-64 only. SAIGE gave the
+  same bytes on an AMD and on an Intel processor (family 6, model 143) for the bundled case,
+  and on Intel for one of the cohort runs. A processor whose instructions round otherwise
+  at one of these arguments would give other last digits, in SAIGE as in saige_fast.
 * **`--weights.beta` is used in C++ only.** In R the SKAT-O weights of a group file without
   weights are `dbeta(MAF, 1, 25)` whatever `--weights.beta` says, so with other shapes the
   sums (C++) and the SKAT-O statistic (R) are weighted differently.

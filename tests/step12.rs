@@ -253,7 +253,9 @@ fn the_set_tests_give_the_files_of_saige() {
     // every file SAIGE left beside the result file (<name>.txt*), the same bytes, and no other
     let dir = scratch("s2g");
     let g = format!("{KEY}/sparse_relatednessCutoff_0.125_1000_randomMarkersUsed.sparseGRM.mtx");
-    let known = known_differences("step2/known_differences_small_sets.tsv");
+    // on x86-64 the beta weights are the processor's (fast_boost::v190::native), as SAIGE's are, and
+    // every byte is compared; elsewhere they are correctly rounded, and the values of the list differ
+    let known = if cfg!(target_arch = "x86_64") { Vec::new() } else { known_differences("step2/known_differences_small_sets.tsv") };
     let mut bad = Vec::new();
     for c in cases("step2/cases_small_sets.txt") {
         let (name, model) = (&c[0], &c[1]);
