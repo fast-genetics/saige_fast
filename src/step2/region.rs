@@ -1164,7 +1164,9 @@ impl Tester<'_> {
         if !self.burden {
             let p = m.p;
             let mut t = vec![0.0f64; p];
-            gemv_into(false, p, n, &m.xv, &col, &mut t);
+            // XV * col: with the intercept alone XV is one row, and Armadillo then takes the
+            // column as the matrix, BLAS's dgemv of it transposed, another order of the sum
+            if p == 1 { gemv_into(true, n, 1, &col, &m.xv, &mut t) } else { gemv_into(false, p, n, &m.xv, &col, &mut t) }
             let mut u = vec![0.0f64; n];
             gemv_into(false, n, p, &m.xxvx_inv, &t, &mut u);
             for k in 0..n { col[k] -= u[k]; }

@@ -582,6 +582,10 @@ was found on the way:
   p-values change with this option (case `sk_b_mchunk20`). The chunks are kept.
 * **The pseudo-marker's column of the sums is adjusted for the covariates
   (`g - XXVX_inv (XV g)`) for SKAT-O only**; for BURDEN it is not.
+  With the intercept alone (a model without covariates) `XV` is one row, and Armadillo
+  computes `XV g` as BLAS's `dgemv` of `g` transposed, which sums in another order than `XV`
+  times `g`; the last bit differs in many cells (case `gs_b_nocov`; found by the held-out
+  review of the Firth estimates, fixed in 0.6.1).
 * **A Cauchy row turns the columns into text.** R binds the rows of a chunk of regions
   into one data frame; when one of them has the Cauchy row (`NA` in numeric columns as
   text), all columns of the chunk are character, and `fwrite()` prints the numbers with

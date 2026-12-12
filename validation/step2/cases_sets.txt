@@ -127,6 +127,11 @@ sk_b_sp_fast_one	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/bi
 sk_b_fast_nosp	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --is_fastTest=TRUE --is_noadjCov=TRUE --pval_cutoff_for_fastTest=0.5
 sk_q_sp_weights	v_q	@BIG --chrom=2 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big2w.txt @SPGRM --is_fastTest=TRUE --pval_cutoff_for_fastTest=0.5
 sk_b_sp_relcut	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt @SPGRM --relatednessCutoff=0.3
+# --- a model without covariates (the intercept alone): Armadillo multiplies by a row there (XV * g of the ultra-rare columns)
+sk_b_nocov	b_nocov	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt
+sk_q_nocov	q_nocov	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt
+sk_b_sp_nocov	v_b_nocov	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt @SPGRM
+bu_b_nocov	b_nocov	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt
 # --- the 100 markers: genes of one marker, without a marker in the file, exactly one chunk of markers, weights, empty chunks of groups
 h_bu_b	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/hand.txt --maxMAF_in_groupTest=0.01,0.1,0.5 --is_single_in_groupTest=TRUE --is_output_markerList_in_groupTest=TRUE
 h_sk_b	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/hand.txt --maxMAF_in_groupTest=0.01,0.1,0.5 --is_output_markerList_in_groupTest=TRUE
