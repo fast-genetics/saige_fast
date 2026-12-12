@@ -1,0 +1,211 @@
+DIFF S1_b3_off0_cdef [single]
+    file missing: res.txt.index
+DIFF S1_b3_off0_c1 [single]
+    file missing: res.txt.index
+DIFF S1_b3_off0_c0 [single]
+    file missing: res.txt.index
+DIFF S1_b3_fit0_cdef [single]
+    file missing: res.txt.index
+DIFF S1_b3_fit0_c1 [single]
+    file missing: res.txt.index
+DIFF S1_b3_fit0_c0 [single]
+    file missing: res.txt.index
+DIFF S1_b10_off0_cdef [single]
+    file missing: res.txt.index
+DIFF S1_b10_off0_c1 [single]
+    file missing: res.txt.index
+DIFF S1_b10_off0_c0 [single]
+    file missing: res.txt.index
+DIFF S1_b15_off0_cdef [single]
+    file missing: res.txt.index
+DIFF S1_b15_off0_c1 [single]
+    file missing: res.txt.index
+DIFF S1_b15_off0_c0 [single]
+    file missing: res.txt.index
+DIFF S1_b3_nocov0_cdef [single]
+    file missing: res.txt.index
+DIFF S1_b3_nocov0_c1 [single]
+    file missing: res.txt.index
+DIFF S1_b3_nocov0_c0 [single]
+    file missing: res.txt.index
+DIFF S1_b3_nooff0_cdef [single]
+    file missing: res.txt.index
+DIFF S1_b3_nooff0_c1 [single]
+    file missing: res.txt.index
+DIFF S1_b3_nooff0_c0 [single]
+    file missing: res.txt.index
+DIFF S1_b3_cat_cdef [single]
+    file missing: res.txt.index
+DIFF S1_b3_cat_c1 [single]
+    file missing: res.txt.index
+DIFF S1_b3_catsp_cdef [single]
+    file missing: res.txt.index
+DIFF S1_b3_catsp_c1 [single]
+    file missing: res.txt.index
+DIFF S1_b3_sp_cdef [single]
+    file missing: res.txt.index
+DIFF S1_b3_sp_c1 [single]
+    file missing: res.txt.index
+DIFF S1_b3_sp_c0 [single]
+    file missing: res.txt.index
+DIFF S1_q_fit0_cdef [single]
+    file missing: res.txt.index
+DIFF S1_q_fit0_c1 [single]
+    file missing: res.txt.index
+DIFF S1_b3_off1_cdef [single]
+    file missing: res.txt.index
+DIFF S1_b3_off1_c1 [single]
+    file missing: res.txt.index
+DIFF S1_b3_off1_c0 [single]
+    file missing: res.txt.index
+DIFF S1_b3_fit1_cdef [single]
+    file missing: res.txt.index
+DIFF S1_b3_fit1_c1 [single]
+    file missing: res.txt.index
+DIFF S1_b3_fit1_c0 [single]
+    file missing: res.txt.index
+DIFF S1_b10_fit1_cdef [single]
+    file missing: res.txt.index
+DIFF S1_b10_fit1_c1 [single]
+    file missing: res.txt.index
+DIFF S1_b15_fit1_cdef [single]
+    file missing: res.txt.index
+DIFF S1_b15_fit1_c1 [single]
+    file missing: res.txt.index
+DIFF S1_b3_nocov1_cdef [single]
+    file missing: res.txt.index
+DIFF S1_b3_nocov1_c1 [single]
+    file missing: res.txt.index
+DIFF S1_b3_nooff1_cdef [single]
+    file missing: res.txt.index
+DIFF S1_b3_nooff1_c1 [single]
+    file missing: res.txt.index
+DIFF S1_b3_nooff1_c0 [single]
+    file missing: res.txt.index
+DIFF S1_b10_nooff1_cdef [single]
+    file missing: res.txt.index
+DIFF S1_b10_nooff1_c1 [single]
+    file missing: res.txt.index
+DIFF S1_q_fit1_cdef [single]
+    file missing: res.txt.index
+DIFF S1_q_fit1_c1 [single]
+    file missing: res.txt.index
+DIFF S2_b3_off0_c0.05 [single]
+    file missing: res.txt.index
+DIFF S2_b3_off0_c0.001 [single]
+    file missing: res.txt.index
+DIFF S2_b3_fit0_c1e-6 [single]
+    file missing: res.txt.index
+DIFF S2_b10_off0_c0.5 [single]
+    file missing: res.txt.index
+DIFF S2_b10_off0_c0.2 [single]
+    file missing: res.txt.index
+DIFF S2_b15_off0_c0.05 [single]
+    file missing: res.txt.index
+DIFF S2_b3_nocov0_c0.001 [single]
+    file missing: res.txt.index
+DIFF S2_b3_nooff0_c0.2 [single]
+    file missing: res.txt.index
+DIFF S2_b3_off1_c0.05 [single]
+    file missing: res.txt.index
+DIFF S2_b15_fit1_c0.5 [single]
+    file missing: res.txt.index
+DIFF S2_b3_catsp_c0.05 [single]
+    file missing: res.txt.index
+DIFF S2_b3_sp_c0.2 [single]
+    file missing: res.txt.index
+DIFF S2_q_fit0_c0.5 [single]
+    file missing: res.txt.index
+DIFF S3_pgen_b3_off0_cdef [format]
+    file missing: res.txt.index
+DIFF S3_pgen_b3_off0_c1 [format]
+    file missing: res.txt.index
+DIFF S3_pgen_b3_off0_c0.05 [format]
+    file missing: res.txt.index
+DIFF S3_bgen_b3_off0_c1 [format]
+    file missing: res.txt.index
+DIFF S3_bgen_b3_off0_c0.05 [format]
+    file missing: res.txt.index
+DIFF S3_pgen_b10_fit1_c1_chr2 [format]
+    file missing: res.txt.index
+DIFF S3_bgen_b15_fit1_c1_chr3 [format]
+    file missing: res.txt.index
+DIFF S3_pgen_b3_nooff1_cdef_chr1 [format]
+    file missing: res.txt.index
+DIFF S3_vcf_chr1_b3_fit1_cdef [format]
+    file missing: res.txt.index
+DIFF S3_vcf_chr1_b3_fit1_c1 [format]
+    file missing: res.txt.index
+DIFF S3_vcf_chr1_b3_fit1_c0.05 [format]
+    file missing: res.txt.index
+DIFF S3_vcf_chr2_b3_nooff1_c1 [format]
+    file missing: res.txt.index
+DIFF S3_vcf_b3_off0_c1_chr1only [format]
+    file missing: res.txt.index
+DIFF S3_vcf_GT_b3_off0_c1 [format]
+    file missing: res.txt.index
+DIFF S4_moredetails [option]
+    file missing: res.txt.index
+DIFF S4_moredetails_nooff [option]
+    file missing: res.txt.index
+DIFF S4_er0 [option]
+    file missing: res.txt.index
+DIFF S4_er2 [option]
+    file missing: res.txt.index
+DIFF S4_er12 [option]
+    file missing: res.txt.index
+DIFF S4_er12_b15 [option]
+    file missing: res.txt.index
+DIFF S4_minmac1 [option]
+    file missing: res.txt.index
+DIFF S4_minmaf [option]
+    file missing: res.txt.index
+DIFF S4_spacut1 [option]
+    file missing: res.txt.index
+DIFF S4_noadjcov [option]
+    file missing: res.txt.index
+DIFF S4_noadjcov_sp [option]
+    file missing: res.txt.index
+DIFF S4_impute_mean [option]
+    file missing: res.txt.index
+DIFF S4_impute_best [option]
+    file missing: res.txt.index
+DIFF S4_chunk1000 [option]
+    file missing: res.txt.index
+DIFF S4_fast_b3_sp_cdef [option]
+    file missing: res.txt.index
+DIFF S4_fast_b3_sp_c1 [option]
+    file missing: res.txt.index
+DIFF S4_fast_b3_catsp_cdef [option]
+    file missing: res.txt.index
+DIFF S4_fast_b3_catsp_c1 [option]
+    file missing: res.txt.index
+DIFF S4_off_firthfalse_cut1 [option]
+    file missing: res.txt.index
+DIFF S4_off_nofirth [option]
+    file missing: res.txt.index
+DIFF S4_cutoff_only_no_firth [option]
+    file missing: res.txt.index
+DIFF S4_ids_include [option]
+    file missing: res.txt.index
+DIFF T2_skato_b3_nocov0_cdef [set]
+    res.txt: bytes differ: byte 1178 (line 10, column 37, field 4 'Pvalue'); expected 8082 bytes, got 8083
+      expected: C2_causal2	lof	0.01	0.768779789322191	0.891413931322006	0.6427136438648	0.00705070368302564	0.05164771832148	28	1	27	1	2
+      got     : C2_causal2	lof	0.01	0.76877978932219	0.891413931322006	0.6427136438648	0.00705070368302566	0.0516477183214798	28	1	27	1	2
+DIFF T2_skato_b3_nocov0_c1 [set]
+    res.txt: bytes differ: byte 1178 (line 10, column 37, field 4 'Pvalue'); expected 8082 bytes, got 8083
+      expected: C2_causal2	lof	0.01	0.768779789322191	0.891413931322006	0.6427136438648	0.00705070368302564	0.05164771832148	28	1	27	1	2
+      got     : C2_causal2	lof	0.01	0.76877978932219	0.891413931322006	0.6427136438648	0.00705070368302566	0.0516477183214798	28	1	27	1	2
+DIFF E_cutoff_negative [edge]
+    file missing: res.txt.index
+DIFF E_cutoff_two [edge]
+    file missing: res.txt.index
+DIFF E_cutoff_tiny [edge]
+    file missing: res.txt.index
+DIFF E_model_sp_but_no_sparse_given [edge]
+    file missing: res.txt.index
+DIFF E_loco_model_loco_false [edge]
+    file missing: res.txt.index
+DIFF E_nocov_nooffset_single_noadj [edge]
+    file missing: res.txt.index
+calls in manifest: 207; identical: 104; different: 103; excluded from the manifest: 1

@@ -341,6 +341,9 @@ pub(crate) struct Bgen {
     /// whether the query of a chunk has LIMIT and OFFSET
     limited: bool,
     chunk: usize,
+    /// the markers handed over so far, and the ends of chunks not yet reported (`Source::chunk_ends`)
+    handed: usize,
+    ends: Vec<(usize, bool)>,
     at: usize,
 }
 
@@ -384,7 +387,7 @@ pub(crate) fn open_bgen(o: &Opts, model_ids: &[String]) -> Result<Bgen, String> 
     let dec = Arc::new(Decode { path: o.bgen.clone(), zstd: compression == 2, n0: samples.len(), pos_in_model, n: model_ids.len(), lut, imputed: o.imputed });
     Ok(Bgen {
         file, dec, index: o.bgen_index.clone(), chrom: o.chrom.clone(), loco: o.loco, markers_per_chunk: o.chunk, include,
-        rows: Vec::new(), chunks: 0, limited: true, chunk: 0, at: 0,
+        rows: Vec::new(), chunks: 0, limited: true, chunk: 0, at: 0, handed: 0, ends: Vec::new(),
     })
 }
 
@@ -625,6 +628,11 @@ impl Source for Bgen {
         Ok(())
     }
 
+    fn chunk_ends(&mut self) -> Option<Vec<(usize, bool)>> { Some(std::mem::take(&mut self.ends)) }
+
+    /// with one chunk SAIGE sets nMarkersEachChunk to the number of markers
+    fn each_chunk(&self, _given: usize) -> usize { self.markers_per_chunk }
+
     fn next(&mut self, max: usize) -> Result<Vec<Variant>, String> {
         let dec = self.dec.clone();
         self.next_raw(max)?.into_iter().map(|raw| dec.variant(raw)).collect()
@@ -646,7 +654,7 @@ impl Bgen {
                 let from = (self.chunk * self.markers_per_chunk).min(self.rows.len());
                 (from, (from + self.markers_per_chunk).min(self.rows.len()))
             } else { (0, self.rows.len()) };
-            if from + self.at >= to { self.chunk += 1; self.at = 0; continue; }
+            if from + self.at >= to { self.end_chunk(); continue; }
             // getOneMarker: from the second marker of a chunk on, SAIGE moves by the distance
             // between the end of the marker before (as the index has it) and this marker
             let g_index = self.rows[from + self.at].0;
@@ -660,12 +668,18 @@ impl Bgen {
                 }
             }
             match self.fetch()? {
-                Some(v) => { out.push(v); self.at += 1; }
+                Some(v) => { out.push(v); self.at += 1; self.handed += 1; }
                 // the end of the file ends the chunk
-                None => { self.chunk += 1; self.at = 0; }
+                None => self.end_chunk(),
             }
         }
         Ok(out)
+    }
+
+    fn end_chunk(&mut self) {
+        self.chunk += 1;
+        self.at = 0;
+        self.ends.push((self.handed, self.chunk == self.chunks));
     }
 }
 
@@ -704,7 +718,7 @@ mod tests {
         // the model holds the samples 4, 1 and 3 of the file, in this order
         let dec = Arc::new(Decode { path: "test".to_string(), zstd, n0: 4, pos_in_model: vec![1, -1, 2, 0], n: 3, lut, imputed: true });
         Bgen { file, dec, index: String::new(), chrom: String::new(), loco: false, markers_per_chunk: 1000, include: Include::All, rows: Vec::new(), chunks: 0, limited: true,
-               chunk: 0, at: 0 }
+               chunk: 0, at: 0, handed: 0, ends: Vec::new() }
     }
 
     #[test]

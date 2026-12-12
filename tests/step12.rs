@@ -33,6 +33,10 @@ fn scratch(name: &str) -> String {
 
 fn bytes_of(path: &str) -> Vec<u8> { std::fs::read(path).unwrap_or_else(|e| panic!("{path}: {e}")) }
 
+/// SAIGE's `<result file>.index` (the chunks of markers it finished): the same bytes as the one
+/// beside the result file of the key, or absent in both.
+fn same_index(key: &str, out: &str) -> bool { std::fs::read(format!("{key}.index")).ok() == std::fs::read(format!("{out}.index")).ok() }
+
 /// The rows of a list of known differences (validation/): file, line, column, SAIGE's text, saige_fast's text.
 fn known_differences(file: &str) -> Vec<Vec<String>> {
     let text = std::fs::read_to_string(format!("{}/validation/{file}", env!("CARGO_MANIFEST_DIR"))).unwrap();
@@ -168,9 +172,11 @@ fn step2_gives_the_file_of_saige() {
                 a.insert("varianceRatioFile".into(), format!("{models}/{model}.varianceRatio.txt"));
                 a.insert("nThreads".into(), threads.to_string());
                 let out = format!("{dir}/{name}.txt");
+                let _ = std::fs::remove_file(format!("{out}.index"));
                 a.insert("SAIGEOutputFile".into(), out.clone());
                 saige_fast::step2::run(a).unwrap();
                 if bytes_of(&out) != want { bad.push(format!("{name} with {round}, {threads} thread(s)")); }
+                if !same_index(&format!("{KEY}/s2/{name}.txt"), &out) { bad.push(format!("{name} with {round}, {threads} thread(s): the index file")); }
             }
         }
     }
@@ -196,11 +202,13 @@ fn step2_on_the_other_formats_gives_the_file_of_saige() {
             a.insert("varianceRatioFile".into(), format!("{KEY}/s1/{model}.varianceRatio.txt"));
             a.insert("nThreads".into(), threads.to_string());
             let out = format!("{dir}/{name}.txt");
+            let _ = std::fs::remove_file(format!("{out}.index"));
             a.insert("SAIGEOutputFile".into(), out.clone());
             match saige_fast::step2::run(a) {
                 Ok(()) => if bytes_of(&out) != want { bad.push(format!("{name}, {threads} thread(s)")); },
                 Err(e) => bad.push(format!("{name}, {threads} thread(s): {e}")),
             }
+            if !same_index(&format!("{KEY}/s2f/{name}.txt"), &out) { bad.push(format!("{name}, {threads} thread(s): the index file")); }
         }
     }
     let _ = std::fs::remove_dir_all(&dir);
@@ -238,10 +246,12 @@ fn step2_with_a_sparse_matrix_gives_the_file_of_saige() {
             a.insert("nThreads".into(), threads.to_string());
             let out = format!("{dir}/{name}.txt");
             let _ = std::fs::remove_file(&out);
+            let _ = std::fs::remove_file(format!("{out}.index"));
             a.insert("SAIGEOutputFile".into(), out.clone());
             let r = saige_fast::step2::run(a);
             if r.is_err() != stops { bad.push(format!("{name}, {threads} thread(s): {r:?}, SAIGE {}", if stops { "stops" } else { "does not stop" })); }
             if std::fs::read(&out).ok() != want { bad.push(format!("{name}, {threads} thread(s): the result file")); }
+            if !same_index(&format!("{KEY}/s2s/{name}.txt"), &out) { bad.push(format!("{name}, {threads} thread(s): the index file")); }
         }
     }
     let _ = std::fs::remove_dir_all(&dir);
@@ -350,6 +360,79 @@ fn step1_with_damaged_files_does_what_saige_does() {
     let r = saige_fast::step1::cli::run(a);
     if r.is_ok() || std::fs::read(format!("{prefix}.rda")).unwrap().len() != 0 || std::fs::read(format!("{prefix}.varianceRatio.txt")).unwrap() != b"old\n" {
         bad.push(format!("a ratio file that is there: {r:?}, {}", left(&prefix)));
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(bad.is_empty(), "different from SAIGE 1.5.3: {bad:?}");
+}
+
+/// The Firth fit by itself (validation/step2/make_firth_fits.R): SAIGE's `fast_logistf_fit()`
+/// with unit weights on draws of 3 to 1,000 people (tests/key/step12/firth/fits), both
+/// coefficients, every bit. That function does what step 2's `fast_logistf_fit_simple()` does,
+/// and returns the coefficients where `inv_sympd` fails instead of stopping.
+#[test]
+fn the_firth_fit_gives_the_bits_of_saige() {
+    let dir = format!("{KEY}/firth/fits");
+    let mut names: Vec<String> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().to_string()).filter(|f| f.ends_with(".bin")).collect();
+    names.sort();
+    assert!(names.len() >= 10, "the draws of make_firth_fits.R: {names:?}");
+    let mut bad = Vec::new();
+    for f in &names {
+        let b = bytes_of(&format!("{dir}/{f}"));
+        let v: Vec<f64> = b.chunks_exact(8).map(|c| f64::from_le_bytes(c.try_into().unwrap())).collect();
+        let n = v[0] as usize;
+        assert_eq!(v.len(), 1 + 3 * n + 2, "{f}");
+        let (g, y, off) = (&v[1..1 + n], &v[1 + n..1 + 2 * n], &v[1 + 2 * n..1 + 3 * n]);
+        let r = saige_fast::step2::firth::fit_raw(g, y, off);
+        let want = [v[1 + 3 * n], v[2 + 3 * n]];
+        if r.beta[0].to_bits() != want[0].to_bits() || r.beta[1].to_bits() != want[1].to_bits() {
+            bad.push(format!("{f}: {:?}, SAIGE {want:?}", r.beta));
+        }
+    }
+    assert!(bad.is_empty(), "different from SAIGE 1.5.3: {bad:?}");
+}
+
+/// Step 2 with the Firth estimate (validation/step2/cases_small_firth.txt): the fileset of
+/// make_small_firth.py and the bundled one, the models of SAIGE and copies without offset, the
+/// single-variant and the set tests, on one and on three threads. Every file SAIGE left beside
+/// the result file, the same bytes, and the exit status where SAIGE stops.
+#[test]
+fn the_firth_estimate_gives_the_files_of_saige() {
+    let dir = scratch("s2fi");
+    let fi = format!("{KEY}/firth");
+    let mut bad = Vec::new();
+    for c in cases("step2/cases_small_firth.txt") {
+        let (name, model) = (&c[0], &c[1]);
+        let prefix = format!("{name}.txt");
+        let listed = |d: &str| -> Vec<String> {
+            let mut v: Vec<String> = std::fs::read_dir(d).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().to_string()).filter(|f| f.starts_with(&prefix)).collect();
+            v.sort();
+            v
+        };
+        let want = listed(&format!("{KEY}/s2fi"));
+        let stops = std::fs::read_to_string(format!("{KEY}/s2fi/{name}.exit")).unwrap().trim() != "0";
+        let words: Vec<String> = c[2..].iter().flat_map(|w| match w.as_str() {
+            "@BIG" => vec![format!("--bedFile={KEY}/small.bed")],
+            "@FIRTH" => ["bed", "bim", "fam"].iter().map(|e| format!("--{e}File={fi}/firth.{e}")).collect(),
+            _ => vec![w.replace("$PG", &format!("{KEY}/fmt")).replace("$SETS", &format!("{KEY}/s2g/groups")).replace("$FI", &fi)],
+        }).collect();
+        let models = if std::path::Path::new(&format!("{fi}/{model}.rda")).exists() { fi.clone() } else { format!("{KEY}/s1") };
+        for threads in [1, 3] {
+            for f in listed(&dir) { std::fs::remove_file(format!("{dir}/{f}")).unwrap(); }
+            let mut a = options(&words);
+            a.entry("AlleleOrder".into()).or_insert("alt-first".into());
+            a.entry("LOCO".into()).or_insert("TRUE".into());
+            a.insert("GMMATmodelFile".into(), format!("{models}/{model}.rda"));
+            a.insert("varianceRatioFile".into(), format!("{models}/{model}.varianceRatio.txt"));
+            a.insert("nThreads".into(), threads.to_string());
+            a.insert("SAIGEOutputFile".into(), format!("{dir}/{prefix}"));
+            let r = saige_fast::step2::run(a);
+            if r.is_err() != stops { bad.push(format!("{name}, {threads} thread(s): {r:?}, SAIGE {}", if stops { "stops" } else { "does not stop" })); }
+            let got = listed(&dir);
+            if got != want { bad.push(format!("{name}, {threads} thread(s): files {got:?}, SAIGE {want:?}")); continue; }
+            for f in &want {
+                if bytes_of(&format!("{KEY}/s2fi/{f}")) != bytes_of(&format!("{dir}/{f}")) { bad.push(format!("{name}, {threads} thread(s): {f}")); }
+            }
+        }
     }
     let _ = std::fs::remove_dir_all(&dir);
     assert!(bad.is_empty(), "different from SAIGE 1.5.3: {bad:?}");

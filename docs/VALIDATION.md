@@ -182,8 +182,8 @@ repeated run.
 | Called from R (`fitNULLGLMM_fast`, `SPAGMMATtest_fast` against SAIGE's functions): model, variance ratios, the state of R's random generator afterwards, the result of step 2 (one case with the sparse ratios and the fast test); step 2 with a sparse matrix and the fast test (`validation/step2_sparse_from_r.R`) | 5 + 3 cases | **0** |
 | SAIGE's own step 2 on the models of saige_fast | 9 cases | **0** |
 
-One option of step 2 in SAIGE's own case list is not ported (`--is_Firth_beta`) and is
-refused; it is not counted above. Not compared at 50,000 people: the model of step 1,
+The case of SAIGE's own list with `--is_Firth_beta=TRUE` (`b_firth`) is compared in section 9
+and not counted above. Not compared at 50,000 people: the model of step 1,
 because SAIGE on one thread would need hours there; SAIGE with 8 threads gave variance
 ratios that differ from those of saige_fast from the eighth digit (1.28226735 and
 1.28226734), as its own results differ between numbers of threads.
@@ -302,9 +302,9 @@ before the marker; the held-out review below found that on a BGEN file with one 
 sample at the eleventh marker, and it was changed.) Not claimed: the files on which SAIGE
 itself does not stop in order but crashes, which in the review were damaged or unusual BGEN
 files; saige_fast stops with a message and a non-zero exit status there, and what it leaves
-is not what the crash leaves. For a PLINK 1 fileset the lines are written as the markers
-are tested, not per chunk; the cases of section 6 hold no run that stops at a marker in the
-middle of such a fileset, and nothing is claimed for the partial file there.
+is not what the crash leaves. Up to 0.6.1 the lines of a PLINK 1 fileset were written as
+the markers were tested; since 0.7.0 they are written per chunk too (the Firth fit can stop
+a run there, section 9).
 
 **The answer key on SAIGE's files** (`validation/step2/cases_formats.txt`, 76 cases):
 
@@ -528,10 +528,119 @@ Armadillo then computes the product as BLAS's `dgemv` of the column transposed, 
 saige_fast took `XV` times the column; the two sum in different orders, and in 19 of the 46
 such cells of that call their last bits differed. Released 0.6.0 has the difference; 0.6.1
 computes the product as Armadillo does, and the call without Firth gives SAIGE's files on 1
-and on 8 threads (the two calls with Firth wait for the port of Firth). No case had a set test with a model without covariates before: four were added
+and on 8 threads; so do the two calls with Firth since 0.7.0 ported it ("Held-out review of the Firth estimate" below). No case had a set test with a model without covariates before: four were added
 to `cases_sets.txt` (two of them, binary SKAT-O with the full and with a sparse matrix,
 differed before the fix) and one to the bundled key (`gs_b_nocov`, which differed before
 the fix).
+
+## 9. Step 2 with the Firth estimate (SAIGE 1.5.3)
+
+`saige_fast SPAtests --is_Firth_beta=TRUE`: SAIGE's approximate Firth estimate of `BETA` (and
+`SE`) for binary traits, in the single-variant tests, the rows of `.singleAssoc.txt` and the
+BURDEN tests of the set tests. The reference is SAIGE 1.5.3 in its image, held to one thread
+with OpenBLAS's Haswell kernels (`RCPP_PARALLEL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+OPENBLAS_CORETYPE=Haswell`), as in section 6. Compared: every file SAIGE writes beside
+`--SAIGEOutputFile`, byte for byte (the `.index` of the single-variant tests since the
+held-out review below), the line `Firth approx was applied to ...` of each chunk on standard
+output, and where SAIGE stops, the exit status and the lines written. What SAIGE does, and
+what is copied: [SAIGE_NOTES.md](SAIGE_NOTES.md), section 13.
+
+| What | How many | The same bytes | SAIGE stops, saige_fast too | Different |
+|---|---:|---:|---:|---:|
+| SAIGE's example data (`validation/step2/cases_firth.txt`): the default cut-off and every marker, with and without leaving a chromosome out, the bounds of the cut-off (0, below 0, above 1, 1e-300), the allele order, the saddlepoint cut-off, chunks; the exact test; the offsets of the chromosomes left out (`--isCovariateOffset=FALSE`, also with categorical ratios and without the transform); models without offset (SAIGE's `glm()` with one covariate, several, a factor; zeros without covariates); a quantitative trait; a sparse matrix, the fast test, no adjustment for the covariates; PLINK 2, BGEN (also as imputed data), VCF and SAV, dosages and missing genotypes; BURDEN and SKAT-O with and without the single-variant rows, on PLINK and BGEN; on 1 and on 4 threads | 49 cases: 42 of single-variant tests (176,460 tests, 65,628 Firth fits), 7 of set tests | 49 result files, 42 `.index` files of the single-variant tests, 14 other files of the set tests, the count line of every chunk | 0 | **0** |
+| Markers whose p-values underflow (SAIGE's log p-values, to 1e-7272): 11 markers made from the trait of a simulated cohort of 50,000 people (`make_strong_markers.R`), at the default cut-off, every marker, and 1e-300 without the exact test | 3 cases (33 tests, 26 fits) | 3, with their `.index` | 0 | **0** |
+| SAIGE's own case `b_firth` (`validation/step2/cases.txt`) | 1 case | 1 | 0 | **0** |
+| The bundled key (`validation/step2/cases_small_firth.txt`, in `cargo test`): the default cut-off and every marker; 21 markers made for the edges (`make_small_firth.py`: one to four carriers for the exact test, carriers among the cases or the controls only, 30 % missing, a monomorphic marker, markers that follow the trait, and markers in the span of the covariates, which take all 50 steps to `BETA` 750); the offset of the chromosome left out with the exact test; `glm()` and zeros for models without offset; PLINK 2 dosages; BURDEN and SKAT-O; the stop (a marker of heterozygotes only, without covariates) and the same marker with covariates; on 1 and on 3 threads | 11 cases | 10, and the `.index` of all 11 | 1 (after its first chunk: the `.index` has that chunk's line) | **0** |
+| The fit by itself against SAIGE's `fast_logistf_fit` called from R (`make_firth_fits.R`, in `cargo test`): 3 to 1,000 people, constant and tiny genotypes, separation, a single carrier, large offsets; both coefficients, every bit | 14 fits | 14 | – | **0** |
+| *Additional check on simulated data* ([BENCHMARKS.md](BENCHMARKS.md), section 8): cohorts of 400,000 and 800,000 people, 8,000 markers at the default cut-off and 1,000 markers all fitted, and at 400,000 a BURDEN run on the rare-variant cohort with the estimate; saige_fast on 1 and on 32 threads against SAIGE on one | 5 runs, 10 of saige_fast | 5 (all files) | 0 | **0** |
+
+**SAIGE's `.index` file of the single-variant tests.** Up to the held-out review below
+saige_fast did not write it (it did for the set tests), and the keys of sections 6 and 7 hold
+SAIGE's result files only. SAIGE 1.5.3 was run again on every list of single-variant cases,
+on AMD Zen 3 with one thread: every result file and exit status came out as in those keys,
+and its `.index` files were kept. saige_fast against them, on 1 and on 8 threads (the
+bundled key in `cargo test`, on 1 and 3):
+
+| List | Cases | `.index` the same | SAIGE stops within or before its first chunk: no `.index` in both | Different |
+|---|---:|---:|---:|---:|
+| `cases.txt` (section 6) | 32 | 31 | 1 | **0** |
+| `cases_formats.txt` (section 7: BGEN, VCF, SAV, PLINK 2) | 76 | 53 | 23 | **0** |
+| `cases_small_cut.txt` (section 7: files cut short) | 19 | 10 | 9 | **0** |
+| `cases_sparse.txt` (a sparse matrix, the fast test) | 107 | 94 | 13 | **0** |
+| `cases_firth.txt` (this section, with the set cases) | 52 | 52 | 0 | **0** |
+| The bundled key (`s2`, `s2f`, `s2s`, `s2fi`) | 59 | 55 | 4 | **0** |
+
+The files hold one chunk, or several: 22 for a fileset of 22 chromosomes without
+`--LOCO`, 2 for PLINK 2 filesets of two chromosomes, 6 with `--markers_per_chunk=1000`, and
+`nEachChunk = 100` where a BGEN file of 100 markers makes one chunk (SAIGE then sets the
+size of the chunk to the number of markers). The case of the bundled key where the Firth fit
+stops does so in the second chunk of a PLINK 1 fileset: both programs leave the result lines
+and the `.index` line of the first. Every result file stayed the same bytes.
+
+**The processor.** The key was first made on AMD Zen 4, a processor with AVX-512, with the
+Haswell kernels. Against SAIGE's runs on Zen 3 it differed in two places: the SKAT-O region
+file of `f17_skato` and `f17_skato_nosingle` (the last digit of two numbers of one gene;
+SAIGE's region file is the same with and without the estimate, so this is SKAT-O, not the
+fit) and 3 of the 14 fits by themselves (the last bits, in the fits with probabilities near 0
+and 1, tiny genotypes and separation). Every other file was the same bytes. The key in use
+is SAIGE's on Zen 3, as the reference asks for (section 6). saige_fast gives it on AMD Zen 3
+and on Intel (family 6, model 106): its fit does not depend on the processor.
+
+**Not reproduced, and refused with a message** (SAIGE_NOTES.md, section 13): a model of at
+most two people (Armadillo's QR decomposition takes another route there), and for a model
+without offset, covariates named in a way SAIGE's formula would read otherwise (not a
+syntactic R name, `y`, a name given twice) or collinear covariates (an `NA` coefficient of
+`glm()`). The stop of the fit is reproduced: the exit status, SAIGE's message, and the chunks
+written before it.
+
+How to repeat it (the scripts for SAIGE inside the image of `saige_1.5.3.def`; `s1/` holds the
+models of section 6, `m/` those without offset):
+
+```bash
+Rscript validation/step2/make_firth_models.R m/ s1/b_default s1/b_noloco s1/b_onecov s1/b_factor s1/b_nocov s1/b_covfit
+Rscript validation/step2/make_firth_fits.R fits/ 1000                     # the fits by themselves
+Rscript validation/step2/make_strong_markers.R <model of 50,000 people>.rda strong/strong
+CASES=validation/step2/cases_firth.txt S1B=m/ SETS=<group files> PG=<PLINK 2 files> \
+  bash validation/step2/run_cases.sh original <SAIGE extdata/input> s1/ s2fi/ 8   # then: fast
+python3 validation/step2/make_small_firth.py tests/key/step12 tests/key/step12/firth  # the bundled fileset
+```
+
+### Held-out review of the Firth estimate
+
+The reviewer (Claude Sonnet 5.5, which had not written the port) made a set of its own
+before it read the port's tests and sources (`validation/heldout/2026-12-12-firth/`): a
+simulated cohort of 1,503 people (four subpopulations, 30 % in families of eight, a few
+duplicates), 1,800 rare markers on three chromosomes with 0.4 % missing genotypes, 135 of
+them causal, so that many p-values are below 0.01, and markers made for the fit (complete
+and quasi-complete separation, carriers among the controls only, one carrier, a homozygote,
+monomorphic markers, 3 % to 25 % missing, markers carried by every case, with p near
+1e-72); three binary traits of 10 %, 3 % and 1.5 % cases and a quantitative one; the same
+people as PLINK 1, PLINK 2, BGEN and VCF; 17 null models (covariates as offset or fitted,
+with and without leaving a chromosome out, no covariates, categorical ratios, a sparse
+matrix, models without offset as an older step 1 saved them); group files for BURDEN and
+SKAT-O. 207 calls (197 against SAIGE, 10 options the port says it refuses), each in the
+manifest only if SAIGE gave the same exit status and bytes in two runs; the SHA-256 of the
+manifest was posted before the port was run. Compared: every file SAIGE writes beside the
+result file (`.index`, `.singleAssoc.txt`, `.markerList.txt`), byte for byte, and whether it
+exists.
+
+**First run: 104 of 207 identical**, the same on 1 thread and on 8, no exit status
+different, and every Firth `BETA` and `SE` the same, in the result files and in every
+`.singleAssoc.txt`. The 103 others:
+
+* 101 calls of single-variant tests: saige_fast did not write SAIGE's `<output>.index`
+  (the result file was the same bytes in all of them). The documents said so only under the
+  refused `--is_overwrite_output=FALSE`. Fixed: the file is written as SAIGE writes it, for
+  every format (SAIGE_NOTES.md, section 10.5), and the lists above compare it.
+* 2 calls of SKAT-O on the model without covariates (`T2_skato_b3_nocov0_cdef`, `_c1`): the
+  last digit of the p-values of one gene (`0.768779789322191` against `0.76877978932219`).
+  The same call without the estimate differs the same way and the model with covariates
+  does not: an error of the SKAT-O sums of 0.6.0 for a model without covariates, not of the
+  estimate; it is fixed in 0.6.1.
+
+**After the fixes (0.7.0, on 0.6.1, with fast_core 0.23.0): 207 of 207 identical** on 1
+thread and on 8. Not reached by the set: SAIGE's stop in the fit and a
+fit that does not converge (the bundled key holds the stop).
 
 ## The other platforms
 

@@ -53,6 +53,11 @@ https://github.com/saigegit/SAIGE, tag v1.5.3, as in the image pinned in
   `scoreTestFast_noadjCov`, `getadjGFast`, `getMarkerPval` and `assignVarianceRatio`
   (`src/SAIGE_test.cpp`).
 * `src/step2/spa.rs`: `src/SPA.cpp` and `src/SPA_binary.cpp`.
+* `src/step2/firth.rs`: `fast_logistf_fit_simple` (`src/SAIGE_test.cpp`); in
+  `src/step2/mod.rs` the Firth part of `getMarkerPval` (`src/SAIGE_test.cpp`) and of
+  `ReadModel()` (`R/readInGLMM.R`: the offset, the `glm()` of the trait on the covariates),
+  and the notes `SPAGMMATtest()` prints for SKAT-O. The test `the_firth_fit_gives_the_bits_of_saige`
+  compares the fit with `fast_logistf_fit` (`src/Main.cpp`).
 * `src/step2/er.rs`: `src/ER_binary_func.cpp`, `src/Binary_HyperGeo.cpp`,
   `src/Binary_ComputeExact.cpp`, which SAIGE took from the R package SKAT (Seunggeun Lee and
   the SKAT authors, GPL (>= 2)).
@@ -66,9 +71,12 @@ https://github.com/saigegit/SAIGE, tag v1.5.3, as in the image pinned in
 * `src/step2/vcf.rs`, `sav.rs`: `VcfClass` of `src/VCF.cpp` and the iterator of
   `src/variant_group_iterator.hpp`.
 * `r/saige_fast.R`: the argument lists of `fitNULLGLMM()` and `SPAGMMATtest()`.
-* `tests/key/step12/s1`, `s2`, `s2f`: what SAIGE 1.5.3 wrote for the cases of
-  `validation/step1/cases_small.txt`, `validation/step2/cases_small.txt` and
-  `validation/step2/cases_small_formats.txt`.
+* `tests/key/step12/s1`, `s2`, `s2f`, `s2fi`: what SAIGE 1.5.3 wrote for the cases of
+  `validation/step1/cases_small.txt`, `validation/step2/cases_small.txt`,
+  `validation/step2/cases_small_formats.txt` and `validation/step2/cases_small_firth.txt`;
+  `tests/key/step12/firth`: simulated filesets made by `validation/step2/make_small_firth.py`,
+  two models of SAIGE without offset (`make_firth_models.R`) and the fits of SAIGE's
+  `fast_logistf_fit` (`make_firth_fits.R`).
 * `validation/step1/cases.txt`, `validation/step2/cases.txt` and
   `validation/step2/cases_formats.txt` name files of SAIGE's example data (`extdata/input`),
   which are not copied here.
@@ -115,6 +123,11 @@ notices (`THIRD_PARTY.md` there):
   later; `fast_libm::v231::x87`); with them R 4.5.2's `dbeta`, `qchisq(log.p = TRUE)` and
   `as.numeric()` (`fast_rlib::nmath::r452`, `fast_rstats::text`) and data.table 1.18.6.1's
   `fwrite()` of a number (MPL-2.0; `fast_base::fwrite`).
+* For the Firth estimate of step 2 (fast_core 0.22.0, `dnrm2` on the x87 unit since 0.23.0): the LAPACK routines `dgeqrf`,
+  `dorgqr`, `dpotrf` and `dpotri` (modified BSD; the University of Tennessee and the LAPACK
+  authors) as OpenBLAS 0.3.34 builds them, with its `dsyrk`, `dgemv` and `dnrm2`, in
+  `fast_openblas::v0334::lapack`; R 4.5.2's `glm()` for the offset of a model without one
+  (`fast_r_openblas::glm`).
 * The R package Matrix 1.7-4 with SuiteSparse CHOLMOD (the Check module, LGPL-2.1 or later):
   the file `writeMM()` writes for a symmetric sparse matrix (`fast_rstats::matrixmarket`).
 
