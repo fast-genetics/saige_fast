@@ -81,7 +81,7 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Opti
     out.write_all(header(m.binary, o.imputed, o.more, cond.is_some()).as_bytes()).map_err(|e| e.to_string())?;
     out.flush().map_err(|e| e.to_string())?;
     src.begin()?;
-    let (mut read, mut written) = (0usize, 0usize);
+    let (mut read, mut written, mut n_corrected) = (0usize, 0usize, 0usize);
     let one = |job: Job, w: &mut Work| -> Result<Option<Line>, String> {
         let mut v = job()?;
         let line = ctx.marker_dosage(&mut v, w);
@@ -158,6 +158,7 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Opti
                 read += 1;
                 if let Some(l) = l? {
                     if let Some(c) = l.firth { applied += 1; conv += c as usize; }
+                    if let Some(id) = &l.corrected { super::corrected_note(id); n_corrected += 1; }
                     pending.push_str(&l.text);
                     written += 1;
                 }
@@ -184,6 +185,7 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Opti
         Ok(())
     })?;
     out.flush().map_err(|e| e.to_string())?;
+    super::corrected_count(n_corrected);
     eprintln!("saige_fast {}: {} samples, {} markers read, {} pass the filters and are written, {} thread{}, {:.1} s", env!("CARGO_PKG_VERSION"), m.n, read, written, o.threads, if o.threads == 1 { "" } else { "s" }, t0.elapsed().as_secs_f64());
     eprintln!("Wrote {}", o.out);
     Ok(())

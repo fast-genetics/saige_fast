@@ -32,8 +32,10 @@ pub struct Cond {
 }
 
 /// The conditional test of one marker: the columns `BETA_c`, `SE_c`, `Tstat_c`, `var_c`,
-/// `p.value_c` and `p.value.NA_c` (before the flip of the sign).
-pub struct CondOut { pub beta: f64, pub se: f64, pub tstat: f64, pub var: f64, pub pval: String, pub pval_na: String }
+/// `p.value_c` and `p.value.NA_c` (before the flip of the sign), whether the conditional
+/// saddlepoint approximation was made with the marker's own values where SAIGE reads values it
+/// never set (`corrected`), and whether it took the fast form (`fast_form`, for the validation).
+pub struct CondOut { pub beta: f64, pub se: f64, pub tstat: f64, pub var: f64, pub pval: String, pub pval_na: String, pub corrected: bool, pub fast_form: bool }
 
 /// What the saddlepoint approximation of the unconditional test leaves for the conditional one:
 /// `m1`, and where it took the fast form (most samples without the allele, no sparse matrix)
@@ -252,10 +254,18 @@ pub fn build(ctx: &Ctx, vars: Vec<Variant>, q: usize) -> Result<Cond, String> {
 
 /// The conditional test of a marker: `gt` its genotypes adjusted for the covariates, `sc` its
 /// unconditional test with the variance ratio `ratio`, `spa` what the saddlepoint approximation
-/// of that test left (`None` where it did not run). A conditional statistic above
-/// `SPAcutoff^2` of a binary trait whose unconditional test ran no saddlepoint approximation
-/// makes SAIGE read values that were never set: refused (`Err(None)`).
-pub(super) fn block(ctx: &Ctx, c: &Cond, sc: &Score, ratio: f64, gt: &[f64], spa: Option<&MainSpa>) -> Result<CondOut, Option<String>> {
+/// of that test left (`None` where it did not run), `own` what it would have left for this marker.
+///
+/// A conditional statistic above `SPAcutoff^2` of a binary trait whose unconditional test ran
+/// no saddlepoint approximation (the exact test, a statistic at most the cut-off, or NaN) makes
+/// SAIGE 1.5.3 read `m1`, `p_iIndexComVecSize`, `NAmu`, `NAsigma`, `tol1` and the carriers'
+/// vectors where they were never set for the marker (stack slots of `getMarkerPval`, left by
+/// earlier calls). The correction takes what the approximation of the unconditional test would
+/// have set for this marker (`own`): `m1 = mu' gtilde`, the share of non-carriers, and with the
+/// fast form the carriers' `gtilde` and `mu`, `NAmu = m1 - gNB' muNB` and `NAsigma = var2 -
+/// sum(muNB (1 - muNB) gNB^2)`; `tol1 = eps^0.25`. With `--exact` such a marker stops the run
+/// (`Err(None)`).
+pub(super) fn block(ctx: &Ctx, c: &Cond, sc: &Score, ratio: f64, gt: &[f64], spa: Option<&MainSpa>, own: &dyn Fn(&[f64]) -> MainSpa) -> Result<CondOut, Option<String>> {
     let (m, o) = (ctx.m, ctx.o);
     let (n, q) = (c.n, c.q);
     // sqrt(r) * gtilde' * P2Mat: dgemv('T') with alpha; then left to right, (G * V) * T and (G * V) * G'
@@ -287,11 +297,18 @@ pub(super) fn block(ctx: &Ctx, c: &Cond, sc: &Score, ratio: f64, gt: &[f64], spa
     let beta_c = s_c / var_c;
     let mut se_c = beta_c.abs() / stat_c.sqrt();
     let mut text = nospa_text.clone();
+    let (mut corrected, mut fast_form) = (false, false);
     if m.binary && stat_c > fast_libm::pow(o.spa_cutoff, 2.0) {
-        let Some(st) = spa else { return Err(None) };
+        let owned;
+        let st = match spa {
+            Some(st) => st,
+            None if o.exact => return Err(None),
+            None => { corrected = true; owned = own(gt); &owned }
+        };
         let m1 = st.m1;
         let q_c = s_c / (var_c / sc.var2).sqrt() + m1;
         let qinv_c = if (q_c - m1) > 0.0 { -1.0 * (q_c - m1).abs() + m1 } else if (q_c - m1) == 0.0 { m1 } else { (q_c - m1).abs() + m1 };
+        fast_form = st.fast.is_some();
         let (p, mut conv) = if let Some(f) = &st.fast {
             let cgf = spa::Cgf { mu: &f.mu_nb, g: &f.g_nb, na_mu: f.na_mu, na_sigma: f.na_sigma, fast: true };
             spa::spa(&cgf, gt, q_c, qinv_c, pval_nospa, ctx.tol1, islog)
@@ -313,5 +330,20 @@ pub(super) fn block(ctx: &Ctx, c: &Cond, sc: &Score, ratio: f64, gt: &[f64], spa
         if !islog && p == 0.0 { conv = false; }
         if conv { text = if !islog { fmt_e6(p / 2.0) } else { fmt_logp(p) }; }
     }
-    Ok(CondOut { beta: beta_c, se: se_c, tstat: s_c, var: var_c, pval: text, pval_na: nospa_text })
+    Ok(CondOut { beta: beta_c, se: se_c, tstat: s_c, var: var_c, pval: text, pval_na: nospa_text, corrected, fast_form })
+}
+
+/// For the validation of the correction (`--features cond_dump`, validation/step2/check_corrected_spa.R):
+/// what the conditional saddlepoint approximation of a corrected marker starts from, into the
+/// directory `$SAIGE_FAST_COND_DUMP`: the line `tstat_c var_c var2 carriers fast_form p.value_c`,
+/// then `mu gtilde carrier` of every sample.
+#[cfg(feature = "cond_dump")]
+pub(super) fn dump(id: &str, gt: &[f64], mu: &[f64], c: &CondOut, var2: f64, nonzero: &[usize]) {
+    use std::fmt::Write;
+    let Ok(dir) = std::env::var("SAIGE_FAST_COND_DUMP") else { return };
+    let mut carrier = vec![0u8; mu.len()];
+    for &i in nonzero { carrier[i] = 1; }
+    let mut s = format!("{:e} {:e} {:e} {} {} {}\n", c.tstat, c.var, var2, nonzero.len(), c.fast_form as u8, c.pval);
+    for ((m, g), k) in mu.iter().zip(gt).zip(&carrier) { let _ = writeln!(s, "{m:e} {g:e} {k}"); }
+    let _ = std::fs::write(format!("{dir}/{id}.txt"), s);
 }

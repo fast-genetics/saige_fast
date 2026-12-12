@@ -272,7 +272,8 @@ None of these is reported upstream; they are written down so that users know.
   when it is not the first marker to be tested (the code seeks only to markers after the
   first). With markers in the order of the file, the usual case, nothing goes wrong;
   saige_fast follows the file position as SAIGE does and stops where SAIGE would read past
-  the file.
+  the file. With `--condition` it does go wrong, in every run where the first marker is
+  tested: section 14.1.
 * **The exact test counts its configurations with factorials in `int`**, which overflow from
   13 carriers on. SAIGE's default (`--max_MAC_for_ER=4`) stays far below; saige_fast refuses
   values above 12.
@@ -614,8 +615,9 @@ was found on the way:
   region needed more than one chunk; with `--is_fastTest` it writes
   `<output>.singleAssoc.txt_temp`. These hold no results and are not written by saige_fast
   (`run_cases.sh` lists them per case in `<name>.leftover`).
-* **Refused:** `--condition` and survival traits, as for the single-variant tests; step 3
-  (the LD matrices) is not ported. The Firth estimate (section 13) is made for the
+* **Refused:** `--condition` (conditioning in the set tests is not ported yet; the
+  single-variant tests have it, section 14) and survival traits; step 3 (the LD matrices)
+  is not ported. The Firth estimate (section 13) is made for the
   single-variant rows and the BURDEN tests as SAIGE makes it.
 
 ## 13. Step 2 with the Firth estimate (`--is_Firth_beta=TRUE`): what SAIGE does, and is copied
@@ -688,3 +690,149 @@ made, and how (`SAIGEClass::getMarkerPval` and `fast_logistf_fit_simple`, SAIGE_
   rows of `.singleAssoc.txt` get it.
 * **Refused:** a model of at most two people (Armadillo takes another route for the QR
   decomposition there).
+
+## 14. Step 2 conditioned on markers (`--condition`): what SAIGE does, and is copied
+
+`--condition=<id>,<id>,...` makes every single-variant test conditional on up to 25 markers of
+the same genotype file. Each row gets the columns `BETA_c`, `SE_c`, `Tstat_c`, `var_c`,
+`p.value_c` and, for a binary trait, `p.value.NA_c`, after `Is.SPA` (after `p.value` for a
+quantitative trait); the other columns are those of the unconditional test. Where SAIGE does
+it: `extract_genoIndex_condition()` (R/Geno.R), `assign_conditionMarkers_factors()`
+(src/Main.cpp) and the block `if(t_isCondition)` of `SAIGEClass::getMarkerPval()`
+(src/SAIGE_test.cpp). Everything below is reproduced, except where 14.2 says otherwise.
+
+### 14.1 The conditioning, step by step
+
+* **The markers, per format.** The names are split at commas (an empty name counts, and is
+  not found).
+  * PLINK 1: R's table of the marker file (its IDs, restricted to `--chrom` and to
+    `--idstoIncludeFile`; with `--rangestoIncludeFile` the table is empty). The names are
+    merged with the table; when the rows found are not as many as the names, the run stops
+    with `<k> conditioning markers are not found in the geno file. Please Check.`, where `k`
+    is the number of names minus the rows found: an ID that is twice in the marker file
+    gives `-1`, and together with an absent name it balances, passes, and that marker is
+    read twice. The markers are read in the order of the list.
+  * PLINK 2: the IDs of R's table are `CHROM:POS:REF:ALT`, built from the variant table (not
+    its ID column); with `--idstoIncludeFile` or `--rangestoIncludeFile` the table is empty
+    and every name is not found.
+  * VCF and SAV: there is no table. The list becomes the iterator of the file (records
+    matched as `CHROM:POS:REF:ALT`; a list of one name gets a second, `CHROM:(POS+2):N:N`, that
+    no file has), and the markers are read by one pass of it. A name out of the order of the
+    file, or absent, ends that pass: it and the names after it are not read, their rows of
+    the matrices below stay zero, and the result is that of conditioning on the markers read
+    before, without a message (the reversed list `1:79:A:C,1:13:A:C` of SAIGE's example
+    conditions on `1:79:A:C` alone). Reproduced. With `--idstoIncludeFile` SAIGE then stops,
+    `No markers are left in VCF`, leaving the header line of the result file; with
+    `--rangestoIncludeFile` it stops on `object 'markerInfo' not found`.
+  * BGEN: SAIGE 1.5.3 cannot. R's table of markers is `NULL` for this format, and the merge
+    stops: `Error in merge.data.table(conditionDat, markerInfo, ...): The following columns
+    listed in 'by.y' are missing from y: [ID]`. saige_fast stops with that message, before
+    any marker is read and without a result file. Copying the failure was chosen over a
+    refusal of its own: the outcome is the same (exit status 1, no file), and the message
+    says why.
+* **The conditioning markers' own tests** (`assign_conditionMarkers_factors()`). Each marker
+  is read as a tested marker is, without any filter; it gets the variance ratio of its minor
+  allele count before the imputation, the imputation of missing genotypes and the flip to
+  the minor allele, and the score test with the covariates (with the sparse matrix where one
+  is given). Then, with `r` its variance ratio and `gtilde` its adjusted genotypes, the row
+  of `P1Mat` is `sqrt(r) gtilde` and the column of `P2Mat` `sqrt(r) mu2 tau0 gtilde` (with a
+  sparse matrix: `sqrt(r)` times the solution of the conjugate gradients). `VarMat = P1Mat *
+  P2Mat` (`dgemm`; `dgemv('T')` for one marker), its pseudo-inverse by Armadillo's `pinv()`
+  (`dgesdd`; singular values below `max(rows, columns) * s0 * eps` dropped), and the scores in
+  `TstatVec`. For a monomorphic marker SAIGE prints `ERROR: Conditioning marker is
+  monomorphic` and goes on; for a binary trait the exact test of such a marker (no carrier)
+  then stops the run with Armadillo's `mean(): object has no elements`. Both reproduced.
+* **Each tested marker.** `G = sqrt(r) gtilde' P2Mat` (`dgemv('T')` with `alpha = sqrt(r)`:
+  Armadillo folds the scalar into the call), `Tstat_c = Tstat - G VarInv TstatVec` and
+  `var_c = var - G VarInv G'` (the products from left to right), `p.value.NA_c` the
+  chi-squared p-value of `stat_c = Tstat_c^2 / var_c` (1 where `var_c` is at most `DBL_MIN`
+  or the statistic is not finite; its logarithm where it underflows), `BETA_c = Tstat_c /
+  var_c`, `SE_c = |BETA_c| / sqrt(stat_c)`; the signs flip with the allele as in the other
+  columns. Quantitative trait: `p.value_c` is that p-value. Binary trait with `stat_c >
+  SPAcutoff^2`: the saddlepoint approximation at `q_c = Tstat_c / sqrt(var_c / var2) + m1`
+  and its mirror around `m1`, in the form the unconditional test took (the fast one, with
+  the carriers, `NAmu` and `NAsigma`, where most samples have no copy of the allele and there
+  is no sparse matrix); `p.value_c` is half the sum of the two tails (the sum itself where the
+  chi-squared p-value underflowed and SAIGE carries logarithms), and `SE_c` comes from Boost's
+  normal quantile of that half. Where the approximation does not converge, `p.value_c` is
+  `p.value.NA_c`.
+* **The Firth estimate** changes `BETA` and `SE` only, as without conditioning; the
+  conditional columns do not use it.
+* **`--is_fastTest=TRUE`** is switched off: with a sparse matrix or `--is_noadjCov=TRUE`
+  SAIGE prints `is_fastTest is not working for conditional analysis.`; with the full matrix
+  the message of the full matrix comes first. Reproduced.
+* **`--weights_for_condition`** is read as R's `as.numeric()` reads it (a text that is not a
+  number stops: `weights_for_condition is not numeric`), its length must be the number of
+  markers (SAIGE's message, after the lookup), and it changes nothing in the single-variant
+  tests: it weights the set tests only. Where it is absent or all zero SAIGE evaluates the
+  Beta density of `--weights.beta` at each conditioning marker's frequency, which can stop on
+  a value Boost refuses; copied.
+* **The first marker of a PLINK 1 fileset** (see section 9). SAIGE's reader seeks to a
+  marker only when its index is above 0 (from the start for the first marker of a list,
+  else from where the file stands, by the markers between: a product in unsigned 64 bits,
+  which goes back when the difference is negative); the marker stored first is read wherever
+  the file stands. Without conditioning that is the start of the genotypes. After the
+  conditioning markers it is just after the last of them, so the row of the first marker
+  holds the genotypes of the marker stored after the last conditioning marker, under the
+  first marker's name, and passes the filters or not according to them; where the last
+  conditioning marker is the last of the file nothing is read, and SAIGE's buffer keeps it.
+  In SAIGE's example data the first marker (`rs1`) has no row without conditioning, and with
+  `--condition=rs2` it has one with the genotypes of `rs3`; in the biobank runs of
+  BENCHMARKS.md the first marker's row likewise holds the genotypes of the marker after the
+  last conditioning marker. The rule follows from the file and the options alone:
+  reproduced, not refused (saige_fast follows the file position as SAIGE does, and stops
+  where SAIGE would read outside the file).
+* **Refused:** more than 25 markers (`pinv()` then takes the divide-and-conquer route of
+  `dgesdd`, not ported); `--condition` together with `--groupFile` (the set tests with
+  conditioning are not ported yet); a PLINK 1 fileset whose marker IDs are all numbers (R
+  reads them as numbers, and the merge with the names is then not the one of text);
+  `--weights.beta` of fewer than two values (SAIGE reads past the vector).
+
+### 14.2 A conditional saddlepoint approximation from values never set (corrected in the default mode)
+
+`getMarkerPval()` declares `q`, `qinv`, `m1`, `NAmu`, `NAsigma`, `tol1` and
+`p_iIndexComVecSize` without a value (src/SAIGE_test.cpp, line 532), and the carriers'
+vectors `gNA`, `gNB`, `muNA`, `muNB` with `arma::fill::none`. Only the branch of the
+unconditional test that runs the saddlepoint approximation sets them (lines 562 to 660). The
+conditional block uses them whenever the trait is binary and `stat_c > SPAcutoff^2`. When the
+unconditional test ran no approximation, because its standardised statistic was at most
+`--SPAcutoff` (or NaN), or because the exact test of the rarest variants took the marker (a
+minor allele count of at most `--max_MAC_for_ER` with a statistic above the cut-off), these
+variables hold what the stack held: under a debugger, of 43 conditional approximations of a
+run on SAIGE's example data, 30 read the marker's own `m1` and 13 read leftovers of the
+frames of earlier calls (`SPA`, `qnorm`), not even the previous marker's values. The
+`p.value_c` and `SE_c` of such a row follow no rule, and they are not repeatable: two keys of
+`cases_cond.txt`, made by SAIGE on the same processor with the same commands, differed in 3
+of the 50 result files that have such rows, in such rows only (`rs5932` of `c13_big`:
+`p.value_c` 4.492918E-02 in one run, 2.098121E-01 in the other).
+
+It is not rare. The exact-test route gives such a row for nearly every binary marker with at
+most four copies of the allele and a statistic above the cut-off, since the conditional
+statistic is then usually above it as well: in SAIGE's example data 2 of the 70 markers
+(`rs44`, `rs56`) in most binary cases, and 250 rows in 55 of the 131 cases of
+`cases_cond.txt`.
+
+**The correction (default mode).** Such a row gets the approximation from what the
+approximation of the unconditional test would have set for this marker, by the same
+statements (lines 562 to 660), in SAIGE's order: `m1 = dot(mu, gtilde)`;
+`p_iIndexComVecSize` the number of samples without a copy of the allele over `n`; where that
+is at least 0.5 and there is no sparse matrix (the fast form), `gNB` and `muNB` the adjusted
+genotypes and the means of the carriers, `NAmu = m1 - dot(gNB, muNB)` and `NAsigma = var2 -
+sum(muNB (1 - muNB) gNB^2)`, else the full form over all samples; `tol1 = DBL_EPSILON^0.25`.
+Each such row is announced on standard error, in the order of the result file:
+`Note: marker <id>: the conditional saddlepoint approximation is made with this marker's own
+values, where SAIGE 1.5.3 reads values it never set for the marker (--exact stops here
+instead)`, and at the end `Note: <k> markers got the corrected conditional saddlepoint
+approximation (...)`. Every other row is SAIGE's, byte for byte.
+
+**`--exact`** (the name `createSparseGRM` uses for its exact mode) stops at the first such
+marker: `Error: marker <id>: the conditional test statistic is above SPAcutoff^2 while ...`,
+exit status 1, with the chunks of markers finished before it written, as at any other stop.
+
+Which rows these are is found from SAIGE's own files (`validation/step2/corrected_rows.py`),
+and the tests require exactly those rows to be corrected (VALIDATION.md, section 10). The
+corrected values were checked against an independent computation in R
+(`validation/step2/check_corrected_spa.R`, which recomputes it from `mu` and `gtilde` alone
+with `uniroot()`): the 209 corrected rows of `cases_cond.txt` agree to a relative 1.6e-4 at
+most, the tolerance of SAIGE's Newton steps, which saige_fast keeps. These rows are not
+SAIGE's: they are what its code computes when the variables are set.

@@ -179,7 +179,7 @@ repeated run.
 | Simulated cohort of 5,000 people, 100,000 markers, both traits: model, variance ratios, and the 100,000 tests of step 2 | 2 runs | **0** |
 | Simulated cohorts of 50,000, 400,000 and 800,000 people: the 100,000 tests of step 2 with SAIGE's model (SAIGE's models there come from its threads and are not comparable themselves) | 6 runs, 600,000 tests | **0** |
 | The same cohorts, step 2 with the sparse matrix of `createSparseGRM`: a model fitted on it, the full-matrix model with the rows `sparse`, and the fast test, both traits; saige_fast on one thread and on 8 (50,000) or 32 threads (400,000 and 800,000) against SAIGE on one ([BENCHMARKS.md](BENCHMARKS.md), section 8) | 18 result files, 36 runs of saige_fast, 1.8 million tests | **0** |
-| Called from R (`fitNULLGLMM_fast`, `SPAGMMATtest_fast` against SAIGE's functions): model, variance ratios, the state of R's random generator afterwards, the result of step 2 (one case with the sparse ratios and the fast test); step 2 with a sparse matrix and the fast test (`validation/step2_sparse_from_r.R`) | 5 + 3 cases | **0** |
+| Called from R (`fitNULLGLMM_fast`, `SPAGMMATtest_fast` against SAIGE's functions): model, variance ratios, the state of R's random generator afterwards, the result of step 2 (one case with the sparse ratios and the fast test, one conditioned on two markers); step 2 with a sparse matrix and the fast test (`validation/step2_sparse_from_r.R`) | 6 + 3 cases | **0** |
 | SAIGE's own step 2 on the models of saige_fast | 9 cases | **0** |
 
 The case of SAIGE's own list with `--is_Firth_beta=TRUE` (`b_firth`) is compared in section 9
@@ -641,6 +641,84 @@ different, and every Firth `BETA` and `SE` the same, in the result files and in 
 **After the fixes (0.7.0, on 0.6.1, with fast_core 0.23.0): 207 of 207 identical** on 1
 thread and on 8. Not reached by the set: SAIGE's stop in the fit and a
 fit that does not converge (the bundled key holds the stop).
+
+## 10. Step 2 conditioned on markers (SAIGE 1.5.3)
+
+The single-variant tests with `--condition`, against SAIGE 1.5.3 in its image on AMD Zen 3,
+held to one thread with OpenBLAS's Haswell kernels, as in section 9. Compared: the result
+file byte for byte, SAIGE's `.index`, the exit status, at a stop the lines written, and the
+count lines of the Firth estimate. What SAIGE does, and what is copied: SAIGE_NOTES.md,
+section 14.
+
+**The corrected rows are not SAIGE's.** For a binary trait SAIGE computes some conditional
+saddlepoint approximations from values it never set (SAIGE_NOTES.md, 14.2), and saige_fast
+corrects those rows in its default mode. They are compared differently, and only they:
+`validation/step2/corrected_rows.py` lists them from SAIGE's own result files (the rule:
+a binary trait, `Tstat_c^2 / var_c > SPAcutoff^2`, and an unconditional test that ran no
+saddlepoint approximation); every other line of saige_fast's file must be SAIGE's, the lines
+`Note:` of saige_fast must name exactly the listed markers in their order, and with
+`--exact` the run must stop at the first of them, leaving SAIGE's lines up to there (whole
+chunks). The lists are `validation/step2/corrected_rows_cond.tsv` and
+`corrected_rows_small_cond.tsv`; the tests require them exactly. In the rows themselves
+saige_fast's `p.value_c` and `SE_c` are its own, checked against an independent computation
+below, and every one of them differs from SAIGE's.
+
+| What | Cases | The same bytes | The same bytes except the corrected rows | SAIGE stops, saige_fast too | `--exact`: stops at the first corrected row | Refused | Different |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| SAIGE's example data (`validation/step2/cases_cond.txt`): 1 to 25 markers, binary and quantitative, on PLINK 1, PLINK 2, VCF and SAV, BGEN (SAIGE stops), the lookup and its stops, VCF lists that lose markers, the tested marker as its own condition, markers the filters would drop, markers of the exact test, rank-deficient matrices, `--weights_for_condition`, with and without leaving a chromosome out, the sparse matrix, the fast test and the test without covariates, categorical ratios, other cut-offs of the saddlepoint approximation and p-values that underflow (the cohort of 50,000), chunks, imputed data, the Firth estimate; on 1 and on 8 threads | 131 | 56 | 47 (209 corrected rows) | 22 | 5 | 1 (26 markers) | **0** |
+| The bundled key (`validation/step2/cases_small_cond.txt`, `tests/key/step12/s2c`, in `cargo test`): PLINK 1, 2, VCF, SAV, BGEN, monomorphic markers, the Firth estimate, the sparse matrix and the fast test; each in both modes, on 1 and on 3 threads | 14 | 8 | 4 (8 corrected rows) | 2 | 4 | 0 | **0** |
+| *Simulated cohorts* (BENCHMARKS.md, section 8): 400,000 and 800,000 people, the first 4,000 markers, 1 and 5 conditioning markers, binary and quantitative; saige_fast on 1 and on 32 threads against SAIGE on one | 8 runs, 16 of saige_fast | 8 (all files) | 0 | 0 | – | 0 | **0** |
+| *Simulated cohorts with a sequencing spectrum* (BENCHMARKS.md, section 8): 400,000 and 800,000 people, the first 4,000 markers, 1 and 5 conditioning markers, binary; saige_fast on 1 and on 32 threads against SAIGE on one | 4 runs, 8 of saige_fast | 0 | 4 (19 corrected rows; 17 of them SAIGE's bytes, where saige_fast's approximation does not converge and both print the chi-squared p-value) | 0 | – | 0 | **0** |
+
+All 131 cases gave the same on 1 thread and on 8. SAIGE's `.index` was the same in every
+case that has one. The stops are SAIGE's: the lookup (a name not found, an ID twice in the
+marker file, `--chrom`, the lists of markers and of ranges, `No markers are left in VCF`), BGEN
+(`merge.data.table`), the weights, a monomorphic conditioning marker of a binary trait
+(`mean(): object has no elements`). The cases of the first marker of a PLINK 1 fileset
+(SAIGE_NOTES.md, 14.1) and of VCF lists that lose markers give SAIGE's bytes.
+
+**SAIGE is not repeatable in those rows.** The key of `cases_cond.txt` was made twice by
+SAIGE, on the same processor with the same commands. 3 of the 50 result files that hold
+corrected rows differed between the two, in such rows only (`c13_big`, `c18_chunks`,
+`c20_firth_half`, one or two rows each); every other file and row was the same. The key in
+use is the second.
+
+**The corrected values against an independent computation.** saige_fast built with
+`--features cond_dump` writes, for each corrected row, what its approximation starts from
+(`Tstat_c`, `var_c`, `var2`, and `mu`, `gtilde` and the carriers of every sample).
+`validation/step2/check_corrected_spa.R` computes the approximation again in R from `mu` and
+`gtilde` alone: `m1`, `q` and its mirror, the cumulant generating function of the form SAIGE
+uses for the marker (the fast form with the carriers, `NAmu` and `NAsigma`, or the full one),
+the saddle points by `uniroot()` to 1e-12, and the Lugannani-Rice tails. All 209 corrected
+rows of `cases_cond.txt` converged in saige_fast, and against R in the same form their
+`p.value_c` agree to a relative 1.6e-4 at most: of the 189 rows of the fast form 146 within
+1e-6, 154 within 1e-5, 187 within 1e-4 and 2 at 1.5e-4; the 20 rows of the full form within
+4e-5. These differences are of the size of the tolerance at which SAIGE's Newton steps stop
+(`DBL_EPSILON^0.25` on the saddle point), which saige_fast keeps, so the computation is the
+one meant. The fast form is SAIGE's own approximation: for markers with one or two carriers
+it differs from the full form by up to a factor of 11 in these rows (as it does in the rows
+SAIGE computes itself); the correction uses the form SAIGE's code chooses for the marker.
+
+How to repeat it (the scripts for SAIGE inside the image of `saige_1.5.3.def`; `s1/` holds
+the models of section 6, `s1s/` those of `models_sparse.txt`):
+
+```bash
+bash validation/step2/make_cond_inputs.sh <SAIGE extdata/input> ci/
+CI=ci/ CASES=validation/step2/cases_cond.txt PG=<PLINK 2 files> \
+  bash validation/step2/run_cases.sh original <SAIGE extdata/input> s1/ s2c/ 8 '^c(0[1-9]|1[0-35789]|2[0-9])_|^c16_spa'
+python3 validation/step2/corrected_rows.py validation/step2/cases_cond.txt s2c/ > validation/step2/corrected_rows_cond.tsv
+CI=ci/ CORR=validation/step2/corrected_rows_cond.tsv CASES=validation/step2/cases_cond.txt PG=<PLINK 2 files> \
+  bash validation/step2/run_cases.sh fast <SAIGE extdata/input> s1/ s2c/ 8 '^c(0[1-9]|1[0-35789]|2[0-9])_|^c16_spa'
+# c14_: S1B=s1/ with s1s/ in place of s1/; c16_strong: FILESET=strong/strong with the models of 50,000 people
+cargo build --release --features cond_dump
+SAIGE_FAST_COND_DUMP=dump/<case> saige_fast SPAtests ...      # each case with corrected rows
+Rscript validation/step2/check_corrected_spa.R dump/*
+# the bundled key: m/ = tests/key/step12/s1 with sb_default.rda copied to svb.rda
+K=tests/key/step12; CASES=validation/step2/cases_small_cond.txt FILESET=$K/small PG=$K/fmt \
+  G=$K/sparse_relatednessCutoff_0.125_1000_randomMarkersUsed.sparseGRM.mtx \
+  bash validation/step2/run_cases.sh original <SAIGE extdata/input> m/ $K/s2c 4
+python3 validation/step2/corrected_rows.py validation/step2/cases_small_cond.txt $K/s2c > validation/step2/corrected_rows_small_cond.tsv
+```
 
 ## The other platforms
 

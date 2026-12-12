@@ -61,6 +61,10 @@ pub const HELP: &str = "  saige_fast SPAtests <genotype file> --GMMATmodelFile=<
                                             (PLINK 2, VCF, SAV; a VCF list out of the order of the file loses
                                             markers, as in SAIGE); a BGEN file stops, as SAIGE does
       --weights_for_condition=<w,w,...>     checked as SAIGE checks it (it weights the set tests only)
+      A binary marker whose conditional statistic is above SPAcutoff^2 while its unconditional test ran no
+      saddlepoint approximation (the exact test, or a statistic at most SPAcutoff) gets the conditional
+      approximation from its own values, with a line Note: (SAIGE 1.5.3 reads values never set for it):
+      --exact                               stop at such a marker instead (the chunks finished before are written)
       Not ported, and refused when asked for: BCF and VCF files that are not bgzip-compressed, --vcfFilters,
       conditioning in the set tests, sample subsets, the X chromosome rewrite for males, restarting an
       interrupted run, survival traits.";
@@ -302,6 +306,8 @@ pub struct Opts {
     pub weights_cond: Option<Vec<f64>>,
     /// `--weights.beta`, which SAIGE also reads for the conditioning markers
     pub weights_beta: Vec<f64>,
+    /// `--exact`: with conditioning, stop where SAIGE reads values it never set (see `cond::block`)
+    pub exact: bool,
 }
 
 fn logical(v: &str, name: &str) -> Result<bool, String> {
@@ -383,6 +389,7 @@ pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
         condition: if condition_text.is_empty() { Vec::new() } else { cond::tokens(&condition_text) },
         weights_cond,
         weights_beta: group_raw.weights_beta().to_vec(),
+        exact: flag(take("exact"), "exact", false)?,
     };
     let mut o = o;
     // checkArgsListNumeric: checkArgNumeric(dosage_zerod_MAC_cutoff, ..., dosage_zerod_cutoff, 100)
@@ -463,7 +470,31 @@ pub(crate) fn marker_order(bim: &[BimLine], o: &Opts) -> Result<Vec<(String, Vec
 
 /// What the tests of one marker write, and whether the Firth estimate was made for it (and
 /// ended by its rule).
-pub struct Line { pub text: String, pub firth: Option<bool> }
+pub struct Line { pub text: String, pub firth: Option<bool>, pub corrected: Option<String> }
+
+/// The line `Note:` of a marker whose conditional saddlepoint approximation is corrected
+/// (`cond::block`), on standard error in the order of the markers, and the count at the end.
+pub(crate) fn corrected_note(id: &str) {
+    CORRECTED.with(|c| c.borrow_mut().push(id.to_string()));
+    eprintln!("Note: marker {id}: the conditional saddlepoint approximation is made with this marker's own values, where SAIGE 1.5.3 reads values it never set for the marker (--exact stops here instead)");
+}
+
+thread_local! {
+    /// The markers of `corrected_note`, in order: the lines are written on the thread that called `run`.
+    static CORRECTED: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// `run`, and the markers whose conditional saddlepoint approximation was corrected (those of
+/// the lines `Note:`), also where the run stops: for the tests.
+pub fn run_corrected(a: HashMap<String, String>) -> (Result<(), String>, Vec<String>) {
+    CORRECTED.with(|c| c.borrow_mut().clear());
+    let r = run(a);
+    (r, CORRECTED.with(|c| std::mem::take(&mut *c.borrow_mut())))
+}
+
+pub(crate) fn corrected_count(k: usize) {
+    if k > 0 { eprintln!("Note: {k} marker{} got the corrected conditional saddlepoint approximation (docs/SAIGE_NOTES.md, section 14)", if k == 1 { "" } else { "s" }); }
+}
 
 /// SAIGE's line on standard output at the end of a chunk of markers with `--is_Firth_beta=TRUE`
 /// and a binary trait (`writeOutfile_single`).
@@ -563,7 +594,7 @@ struct Score { beta: f64, se: f64, pval_str: String, pval: f64, islog: bool, tst
 pub(crate) struct Pv { sc: Score, text: String, nospa: String, converged: bool, firth: Option<bool>, cond: Option<cond::CondOut> }
 
 /// The refusal of the conditional saddlepoint approximation that reads what was never set.
-const COND_SPA_UNSET: &str = "the conditional test statistic is above SPAcutoff^2 while the unconditional test of this binary trait ran no saddlepoint approximation (its statistic at most --SPAcutoff, or the exact test): SAIGE 1.5.3 then computes the conditional saddlepoint approximation from values that were never set for this marker (left in memory by earlier ones), so there is nothing to reproduce. Refused: leave the marker out (--idstoIncludeFile), or raise --SPAcutoff";
+const COND_SPA_UNSET: &str = "the conditional test statistic is above SPAcutoff^2 while the unconditional test of this binary trait ran no saddlepoint approximation (its statistic at most --SPAcutoff, or the exact test): SAIGE 1.5.3 then computes the conditional saddlepoint approximation from values that were never set for this marker (left in memory by earlier ones), so there is nothing to reproduce. Stopped because of --exact; without it the approximation is made with this marker's own values";
 
 /// `std::stod` of a p-value as SAIGE printed it, 0 where it throws (a value below the smallest
 /// normal double is out of range for it).
@@ -956,7 +987,20 @@ impl Ctx<'_> {
         if let Some(c) = self.cond {
             let (mut prod, mut gt) = (std::mem::take(&mut work.prod), std::mem::take(&mut work.adj));
             if !have_adj { self.adj_g(g1, nonzero, &mut prod, &mut gt); }
-            let r = cond::block(self, c, &sc, ratio, &gt, main_spa.as_ref());
+            // where the saddlepoint approximation did not run: what it would have set for this marker
+            let own = |gt: &[f64]| -> cond::MainSpa {
+                let m1 = dot(&m.mu, gt);
+                let fast = if n_zero as f64 / n as f64 >= 0.5 && !sparse {
+                    let g_nb: Vec<f64> = nonzero.iter().map(|&i| gt[i]).collect();
+                    let mu_nb: Vec<f64> = nonzero.iter().map(|&i| m.mu[i]).collect();
+                    let na_mu = m1 - dot(&g_nb, &mu_nb);
+                    let terms: Vec<f64> = (0..g_nb.len()).map(|r| (mu_nb[r] * (1.0 - mu_nb[r])) * fast_libm::pow(g_nb[r], 2.0)).collect();
+                    let na_sigma = sc.var2 - accu(&terms);
+                    Some(cond::FastParts { g_nb, mu_nb, na_mu, na_sigma })
+                } else { None };
+                cond::MainSpa { m1, fast }
+            };
+            let r = cond::block(self, c, &sc, ratio, &gt, main_spa.as_ref(), &own);
             (work.prod, work.adj) = (prod, gt);
             cond_out = Some(r.map_err(|e| e.unwrap_or_else(|| COND_SPA_UNSET.to_string()))?);
         }
@@ -981,7 +1025,10 @@ impl Ctx<'_> {
             let ratio = self.var_ratio(mac, sparse_cur, false)?;
             pv = self.marker_pval(g1, nonzero, zero, false, false, sparse_cur, ratio, work)?;
         }
+        #[cfg(feature = "cond_dump")]
+        if let Some(c) = &pv.cond { if c.corrected { cond::dump(meta.id, &work.adj, &m.mu, c, pv.sc.var2, nonzero); } }
         let Pv { sc, text: pval_text, nospa: pval_nospa, converged, firth, cond: cond_out } = pv;
+        let corrected = cond_out.as_ref().filter(|c| c.corrected).map(|_| meta.id.to_string());
         let sgn = if flip { -1.0 } else { 1.0 };
         let mut t = String::with_capacity(160);
         let mut put = |s: &str| { if !t.is_empty() { t.push('\t'); } t.push_str(s); };
@@ -1012,7 +1059,7 @@ impl Ctx<'_> {
             put(&n.to_string());
         }
         t.push('\n');
-        Ok(Some(Line { text: t, firth }))
+        Ok(Some(Line { text: t, firth, corrected }))
     }
 }
 
@@ -1140,7 +1187,7 @@ pub fn run(a: HashMap<String, String>) -> Result<(), String> {
         out.flush().map_err(|e| e.to_string())?;
         return Err(format!("No markers on chrom {} are found\n", o.chrom));
     }
-    let (mut tested, mut written) = (0usize, 0usize);
+    let (mut tested, mut written, mut n_corrected) = (0usize, 0usize, 0usize);
     const BATCH: usize = 2048;
     type Lines = Vec<Result<Option<Line>, String>>;
     /// A part of a batch for a thread: the bytes of the markers of the batch, the markers, which of them.
@@ -1205,6 +1252,7 @@ pub fn run(a: HashMap<String, String>) -> Result<(), String> {
                         tested += 1;
                         if let Some(l) = l? {
                             if let Some(c) = l.firth { applied += 1; conv += c as usize; }
+                            if let Some(id) = &l.corrected { corrected_note(id); n_corrected += 1; }
                             pending.push_str(&l.text);
                             written += 1;
                         }
@@ -1218,6 +1266,7 @@ pub fn run(a: HashMap<String, String>) -> Result<(), String> {
         Ok(())
     })?;
     out.flush().map_err(|e| e.to_string())?;
+    corrected_count(n_corrected);
     eprintln!("saige_fast {}: {} samples, {} markers read, {} pass the filters and are written, {} thread{}, {:.1} s", env!("CARGO_PKG_VERSION"), m.n, tested, written, o.threads, if o.threads == 1 { "" } else { "s" }, t0.elapsed().as_secs_f64());
     eprintln!("Wrote {}", o.out);
     Ok(())

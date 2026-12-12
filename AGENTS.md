@@ -5,9 +5,10 @@ relationship matrix of `createSparseGRM.R` (SAIGE 1.5.1), the null model and the
 ratios of `step1_fitNULLGLMM.R` with the full or a sparse relationship matrix, and the single-variant
 tests and the set tests of SAIGE-GENE+ (BURDEN and SKAT-O) of `step2_SPAtests.R` for a PLINK 1
 or PLINK 2 fileset, a BGEN, VCF or SAV file (both SAIGE 1.5.3), for binary and quantitative
-traits, with SAIGE's approximate Firth estimate of the effect. It also writes the sparse
-matrix in the formats of other programs. Not here: survival traits, conditioning, the LD
-matrices of SAIGE-GENE+. Part 1 is how to use it, part 2 how to work on this repository.
+traits, with SAIGE's approximate Firth estimate of the effect and with the single-variant
+tests conditioned on markers. It also writes the sparse matrix in the formats of other
+programs. Not here: survival traits, conditioning in the set tests, the LD matrices of
+SAIGE-GENE+. Part 1 is how to use it, part 2 how to work on this repository.
 
 # Part 1: using the tool
 
@@ -24,11 +25,13 @@ null model, and the single-variant and set tests (SAIGE 1.5.3).
 | `step2_SPAtests.R` and `SAIGE::SPAGMMATtest()`: the single-variant tests, with the saddlepoint approximation and the exact test of the rarest variants, on the genotype files SAIGE reads: PLINK 1 (`--bedFile`), PLINK 2 (`--pgenPrefix`), BGEN (`--bgenFile`), VCF (`--vcfFile`) and SAV (`--savFile`); with the full relationship matrix (through the variance ratios) or with a sparse one (`--sparseGRMFile`), and the fast test (`--is_fastTest`) | `SPAtests`, `SPAGMMATtest_fast()` in R |
 | The set tests of SAIGE-GENE+ in `step2_SPAtests.R` (`--groupFile`): BURDEN (`--r.corr=1`) and SKAT-O (`--r.corr=0`), with a sparse matrix and `--is_fastTest` | `SPAtests --groupFile=...` |
 | The approximate Firth estimate of the effect of step 2 for binary traits (`--is_Firth_beta=TRUE`, `--pCutoffforFirth`), in the single-variant tests and the set tests | `SPAtests --is_Firth_beta=TRUE` |
+| The single-variant tests conditioned on up to 25 markers (`--condition`, `--weights_for_condition`): the columns `BETA_c` to `p.value.NA_c`, on PLINK 1, PLINK 2, VCF and SAV, binary and quantitative traits, with the full or a sparse matrix, with the Firth estimate | `SPAtests --condition=...`, `condition =` in R |
 
 | Not here | Why |
 |---|---|
 | Survival traits, the sex-specific options, the low-memory leave-one-chromosome-out of step 1, the sparse variance ratios together with a fit on the sparse matrix | not ported yet; refused with a message |
-| Conditioning, `--vcfFilters`, BCF files and VCF files that are not compressed with bgzip | not ported yet; refused with a message |
+| Conditioning in the set tests (`--condition` with `--groupFile`), more than 25 conditioning markers, `--vcfFilters`, BCF files and VCF files that are not compressed with bgzip | not ported yet; refused with a message |
+| Conditioning on the markers of a BGEN file | SAIGE 1.5.3 fails there (its table of markers is empty for this format); saige_fast stops with SAIGE's message |
 | SAIGE-QTL, RareEffect, the LD matrices of SAIGE-GENE+ (step 3) | not ported |
 
 To have a part added, look first whether it is listed here, then propose it in an issue of
@@ -306,8 +309,36 @@ against 0.09 s at 400,000 people, 0.15 s for both at 800,000; the 80-bit sums of
 which the set tests call from `Tester::test` on their workers. What SAIGE does, and what is copied:
 `docs/SAIGE_NOTES.md`, section 13.
 
+With `--condition=<id>,<id>,...` (at most 25 markers) every tested marker gets the columns
+`BETA_c`, `SE_c`, `Tstat_c`, `var_c`, `p.value_c` and, for a binary trait, `p.value.NA_c`,
+conditioned on those markers, as SAIGE computes them; the other columns stay those of the
+unconditional test. The IDs are those of the `.bim` for PLINK 1, and `CHROM:POS:REF:ALT` for
+PLINK 2, VCF and SAV. What to know (`docs/SAIGE_NOTES.md`, section 14):
+
+* **VCF and SAV:** give the markers in the order of the file. SAIGE reads them with one pass
+  of the file's iterator; a marker out of that order, and every marker after it, is lost
+  without a message, and the result is that of conditioning on fewer markers. Reproduced.
+  With `--idstoIncludeFile` SAIGE stops (`No markers are left in VCF`), as saige_fast does.
+* **PLINK 1:** the marker stored first in the fileset is read by SAIGE wherever its reader
+  stands, which after the conditioning markers is the marker after the last of them: its row
+  then holds that marker's genotypes under the first marker's name. Reproduced.
+* **BGEN:** SAIGE stops; saige_fast stops with its message, without a result file.
+* **The correction.** For a binary trait, where the conditional statistic is above
+  `SPAcutoff^2` while the marker's own test ran no saddlepoint approximation (the exact test
+  of the rarest variants, or a statistic at most the cut-off), SAIGE computes the conditional
+  approximation from values it never set for that marker; its `p.value_c` there has no rule
+  and changed between two runs of SAIGE on the same input. saige_fast computes it from the
+  marker's own values and writes one line `Note: marker <id>: ...` on standard error per
+  such row; every other row is SAIGE's. `--exact` stops at the first such marker instead,
+  with the chunks finished before written. Such rows are frequent where the exact test runs:
+  2 of 70 markers in most binary cases of SAIGE's example data.
+* `--weights_for_condition` is checked as SAIGE checks it and weights the set tests only.
+  `--is_fastTest=TRUE` is switched off with conditioning, with SAIGE's message.
+
 Refused with a message: BCF files, VCF files that are not compressed with bgzip, `--vcfFilters`,
-`--condition`, `--subSampleFile`, the X chromosome rewrite for males,
+`--condition` together with `--groupFile`, more than 25 conditioning markers, `--condition` on a
+PLINK 1 fileset whose marker IDs are all numbers or with `--weights.beta` of fewer than two
+values, `--subSampleFile`, the X chromosome rewrite for males,
 `--is_overwrite_output=FALSE` (no restart from SAIGE's `.index` file; the result file is
 always written anew), `--max_MAC_for_ER` above 12, with `--is_Firth_beta=TRUE` a model of at most
 two people and a model without offset whose covariates are named in a way SAIGE's formula
@@ -382,7 +413,9 @@ session's random generator and leaves it in the state SAIGE leaves it in.
 
 * 0: done. 1: stopped, with `Error: <message>` on standard error. Where SAIGE stops (fewer
   markers pass the filters than are to be drawn), the message is SAIGE's.
-* `Note:` on standard error: the pair SAIGE does not compare was related and was added.
+* `Note:` on standard error: the pair SAIGE does not compare was related and was added
+  (`createSparseGRM`); a conditional saddlepoint approximation was corrected (`SPAtests
+  --condition`, one line per marker and a count at the end).
 * As with SAIGE, the file of sample IDs is written before the markers are read, so it exists
   after a stop.
 
@@ -455,6 +488,8 @@ Steps 1 and 2:
 | `src/step1/arma.rs`, `cli.rs` | Armadillo's operations on floats; the options of step 1 |
 | `src/step2/mod.rs` | the model, the order of the markers, the score tests, the result file, the options; the PLINK 1 fileset |
 | `src/step2/spa.rs`, `er.rs`, `num.rs` | the saddlepoint approximation; the exact test; printing, sums and tails |
+| `src/step2/cond.rs` | the conditioning (`--condition`): the lookup of the markers per format, their own tests and `pinv()` of their matrix, the conditional block of every tested marker, and the correction of 14.2 (`--exact`); the position of SAIGE's PLINK 1 reader is followed in `mod.rs` (`plink_seek`, `plink_read`) |
+| `validation/step2/cases_cond.txt`, `cases_small_cond.txt`, `make_cond_inputs.sh`, `corrected_rows.py`, `corrected_rows_cond.tsv`, `corrected_rows_small_cond.tsv`, `check_corrected_spa.R` | the conditioning cases (SAIGE's example files; the bundled key, `tests/key/step12/s2c`), their inputs, the rows the default mode corrects (found from SAIGE's files; the tests require exactly these), and the corrected values against an independent computation (`--features cond_dump`) |
 | `src/step2/firth.rs` | the Firth estimate (`fast_logistf_fit_simple`), every Armadillo expression as it reaches OpenBLAS and LAPACK (`fast_openblas::v0334::lapack`); where it is made and the offset are in `mod.rs` |
 | `validation/step2/cases_firth.txt`, `cases_small_firth.txt`, `make_small_firth.py`, `make_firth_models.R`, `make_firth_fits.R`, `make_strong_markers.R` | the Firth cases (SAIGE's example files; the bundled key, `tests/key/step12/s2fi`), the fileset of hard markers and the one that stops (`tests/key/step12/firth`), models without offset, the fit by itself against SAIGE's `fast_logistf_fit()` (`firth/fits`), markers whose p-values underflow |
 | `src/step2/source.rs` | the other genotype formats: the trait `Source` (a reader hands over one marker after the other, as SAIGE's `Unified_getOneMarker` does), which reader is opened, the loop over the markers and its threads |
@@ -512,9 +547,12 @@ Steps 1 and 2:
   the result file must stay the same bytes, and where SAIGE stops the exit status and the
   state of the result file must stay the same. The readers link no library of the formats;
   keep it so.
-* **Steps 1 and 2 have one mode:** SAIGE 1.5.3 on one thread. A speed-up there must keep
-  every sum in SAIGE's order (the tests replay SAIGE's files byte for byte); a change of the
-  arithmetic would be a second, named mode with its own validation, not a change of this one.
+* **Steps 1 and 2 have one mode:** SAIGE 1.5.3 on one thread, with a single exception: with
+  `--condition`, the conditional saddlepoint approximation of a binary marker whose own test
+  ran none is made from the marker's own values in the default mode (`--exact` stops there
+  instead; `docs/SAIGE_NOTES.md`, 14.2). A speed-up must keep every sum in SAIGE's order (the
+  tests replay SAIGE's files byte for byte); a change of the arithmetic would be a second,
+  named mode with its own validation, not a change of this one.
 * **The threads of step 1** split the markers for the dot products and the samples for the
   sums, never a sum; `the_vector_forms_give_the_bits_of_the_plain_path` in `tests/step12.rs`
   holds the vector forms and the threads to the plain path.

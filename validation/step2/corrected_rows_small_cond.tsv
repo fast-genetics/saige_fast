@@ -1,0 +1,9 @@
+case	line	MarkerID
+sc_b3r	72	rs1_73
+sc_b3r	112	rs1_114
+sc_pgen	10	rs1_9
+sc_pgen	71	rs1_72
+sc_sav	10	rs1_9
+sc_sav	71	rs1_72
+sc_sparse	10	rs1_9
+sc_sparse	71	rs1_72

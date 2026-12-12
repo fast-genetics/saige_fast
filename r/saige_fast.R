@@ -194,6 +194,7 @@ SPAGMMATtest_fast <- function(bgenFile = "", bgenFileIndex = "", sampleFile = ""
                               groupFile = "", dosage_zerod_cutoff = 0.2, dosage_zerod_MAC_cutoff = 10, is_output_moreDetails = FALSE,
                               is_rewrite_XnonPAR_forMales = FALSE, is_Firth_beta = FALSE, is_overwrite_output = TRUE, is_fastTest = FALSE, pval_cutoff_for_fastTest = 0.05,
                               max_MAC_use_ER = 4, subSampleFile = "", is_noadjCov = FALSE, nThreads = 1,
+                              weights_for_condition = NULL, exact = FALSE,
                               program = getOption("saige_fast.program", "saige_fast")) {
     program <- .saige_fast_program(program)
     ex <- function(f) if (nzchar(f)) path.expand(f) else f
@@ -207,7 +208,9 @@ SPAGMMATtest_fast <- function(bgenFile = "", bgenFileIndex = "", sampleFile = ""
         sparseGRMSampleIDFile = ex(sparseGRMSampleIDFile), relatednessCutoff = relatednessCutoff, groupFile = groupFile, dosage_zerod_cutoff = dosage_zerod_cutoff,
         dosage_zerod_MAC_cutoff = dosage_zerod_MAC_cutoff, is_output_moreDetails = is_output_moreDetails,
         is_rewrite_XnonPAR_forMales = is_rewrite_XnonPAR_forMales, is_Firth_beta = is_Firth_beta, is_overwrite_output = is_overwrite_output,
-        is_fastTest = is_fastTest, pval_cutoff_for_fastTest = pval_cutoff_for_fastTest, max_MAC_for_ER = max_MAC_use_ER, subSampleFile = subSampleFile, is_noadjCov = is_noadjCov, nThreads = as.integer(nThreads))
+        is_fastTest = is_fastTest, pval_cutoff_for_fastTest = pval_cutoff_for_fastTest, max_MAC_for_ER = max_MAC_use_ER, subSampleFile = subSampleFile, is_noadjCov = is_noadjCov, nThreads = as.integer(nThreads),
+        weights_for_condition = if (is.null(weights_for_condition)) "" else paste(as.character(weights_for_condition), collapse = ","),
+        exact = exact)
     values <- values[!vapply(values, function(v) is.character(v) && length(v) == 1L && !nzchar(v), logical(1))]
     .saige_fast_run(program, .saige_fast_args("SPAtests", values))
     invisible(NULL)

@@ -136,9 +136,18 @@ c16_spa_cut5	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --SPAcutoff=5 --
 c16_strong_null	full_binary	@BIG --LOCO=FALSE --minMAF=0 --minMAC=0.5 --condition=st_null
 c16_strong_case	full_binary	@BIG --LOCO=FALSE --minMAF=0 --minMAC=0.5 --condition=st_case200,st_rare3 --is_output_moreDetails=TRUE
 # c17: a conditional statistic above SPAcutoff^2 while the unconditional test ran no saddlepoint
-# approximation: SAIGE uses values never set for the marker (saige_fast refuses); without those markers, the same bytes
+# approximation (the exact test, or a statistic at most the cut-off): SAIGE uses values never set for
+# the marker. saige_fast corrects these rows (corrected_rows_cond.tsv lists them; most binary cases
+# above have some), and with --exact stops at the first, the chunks finished before written. Without
+# those markers, the same bytes in both modes.
 c17_cut05_rs38	b_default	@SMALL --LOCO=FALSE --chrom=1 --minMAF=0 --minMAC=0.5 --SPAcutoff=0.5 --condition=rs38
-c17_cut05_rs38_excl	b_default	@SMALL --LOCO=FALSE --chrom=1 --minMAF=0 --minMAC=0.5 --SPAcutoff=0.5 --condition=rs38 --idstoIncludeFile=$CI/no_c17.txt
+c17_cut05_rs38_exact	b_default	@SMALL --LOCO=FALSE --chrom=1 --minMAF=0 --minMAC=0.5 --SPAcutoff=0.5 --condition=rs38 --exact=TRUE
+c17_cut05_rs38_excl_exact	b_default	@SMALL --LOCO=FALSE --chrom=1 --minMAF=0 --minMAC=0.5 --SPAcutoff=0.5 --condition=rs38 --idstoIncludeFile=$CI/no_c17.txt --exact=TRUE
+c17_er_exact	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs13 --exact=TRUE
+c17_vcf_exact	b_default	@V100 --chrom=1 --minMAF=0 --minMAC=0.5 --markers_per_chunk=1000 --condition=1:13:A:C,1:79:A:C --exact=TRUE
+c17_big_noer	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --max_MAC_for_ER=0 --condition=rs3,rs4
+c17_big_noer_exact	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --max_MAC_for_ER=0 --condition=rs3,rs4 --exact=TRUE
+c17_chunks_exact	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --max_MAC_for_ER=0 --markers_per_chunk=1000 --idstoIncludeFile=$CI/big_no_109_641.txt --condition=rs1,rs4 --exact=TRUE
 # c18: the columns of the line, the chunks of markers
 c18_imputed	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --is_imputed_data=TRUE --condition=rs13,rs79
 c18_imputed_q	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --is_imputed_data=TRUE --is_output_moreDetails=TRUE --condition=rs13,rs79
