@@ -881,15 +881,18 @@ impl Source for PgenSource {
 }
 
 /// The fileset for the set tests (`SAIGE.Region()`): one marker at a time, by its place in the variant table.
-pub(crate) struct RegionPgen { shared: Arc<Shared>, pgen: Pgen, block: Vec<u8> }
+pub(crate) struct RegionPgen { shared: Arc<Shared>, pgen: Pgen }
 
 impl RegionPgen {
-    /// `PgenClass::getOneMarker(gIndex_prev, gIndex, ...)`
-    pub(crate) fn read(&mut self, gi: u64) -> Result<Option<Variant>, String> {
+    /// `PgenClass::getOneMarker(gIndex_prev, gIndex, ...)`: the records are read here, in
+    /// SAIGE's order (a record may refer to the one read before it); the job decodes them, on
+    /// any thread.
+    pub(crate) fn region_fetch(&mut self, gi: u64) -> Result<super::source::Job, String> {
         if gi >= self.pgen.m as u64 { return Err(format!("variant_num out of range ({}; must be 1..{})", gi + 1, self.pgen.m)); }
-        self.block.clear();
-        let plan = self.pgen.plan(gi as u32, &mut self.block).map_err(|code| format!("PgrGet1D() error {code}"))?;
-        self.shared.variant(gi as usize, &plan, &self.block).map(Some)
+        let mut block = Vec::new();
+        let plan = self.pgen.plan(gi as u32, &mut block).map_err(|code| format!("PgrGet1D() error {code}"))?;
+        let shared = self.shared.clone();
+        Ok(Box::new(move || shared.variant(gi as usize, &plan, &block)))
     }
 }
 
@@ -923,7 +926,7 @@ pub(crate) fn open_region(o: &Opts, model_ids: &[String]) -> Result<(RegionPgen,
     let pgen = Pgen::open(&pgen_file, in_psam.len())?;
     if pos_sample.iter().any(|&i| i as usize >= pgen.n) { return Err(format!("{psam_file} repeats samples: SAIGE reads past the genotypes of {} samples", pgen.n)); }
     let shared = Arc::new(Shared { rows, n: pgen.n, pos_sample });
-    Ok((RegionPgen { shared, pgen, block: Vec::new() }, super::region::MarkerInfo { rows: info, numeric_chrom: numeric }))
+    Ok((RegionPgen { shared, pgen }, super::region::MarkerInfo { rows: info, numeric_chrom: numeric }))
 }
 
 /// `checkGenoInput()` and `setGenoInput()` for a PGEN fileset.

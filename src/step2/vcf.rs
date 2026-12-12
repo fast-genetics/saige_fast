@@ -1293,13 +1293,15 @@ impl VcfSource {
         Ok(end)
     }
 
-    /// `Unified_getOneMarker()`: the record the iterator stands on, and a step forward; `None` at the end.
-    pub(crate) fn region_read(&mut self) -> Result<Option<Variant>, String> {
+    /// `Unified_getOneMarker()`: the record the iterator stands on, and a step forward, here; the
+    /// job makes the marker of the record, on any thread. `None` at the end.
+    pub(crate) fn region_fetch(&mut self) -> Result<Option<super::source::Job>, String> {
         let Some(it) = self.it.as_mut() else { return Ok(None) };
         if !it.live { return Ok(None); }
         let mut rec = hand_over(&mut self.rec);
         it.increment(self.rdr.as_mut(), &mut self.rec)?;
-        self.sh.one_marker(&mut rec).map(Some)
+        let sh = self.sh.clone();
+        Ok(Some(Box::new(move || sh.one_marker(&mut rec))))
     }
 }
 

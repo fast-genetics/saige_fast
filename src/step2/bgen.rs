@@ -411,8 +411,10 @@ impl Bgen {
         Ok(super::region::MarkerInfo { rows, numeric_chrom: false })
     }
 
-    /// `getOneMarker(gIndex_prev, gIndex, ...)`: the marker at a place of the file.
-    pub(crate) fn region_read(&mut self, g_index: u64, g_index_prev: u64) -> Result<Option<Variant>, String> {
+    /// `getOneMarker(gIndex_prev, gIndex, ...)`: the marker at a place of the file. The move in
+    /// the file and the texts and block taken from it happen here, in SAIGE's order; the block
+    /// is decompressed and decoded by the job, on any thread. `None` at the end of the file.
+    pub(crate) fn region_fetch(&mut self, g_index: u64, g_index_prev: u64) -> Result<Option<super::source::Job>, String> {
         if g_index > 0 {
             if g_index_prev > 0 {
                 let step = g_index.wrapping_sub(g_index_prev);
@@ -421,7 +423,10 @@ impl Bgen {
                 let _ = self.file.seek(SeekFrom::Start(g_index));
             }
         }
-        match self.fetch()? { Some(raw) => self.dec.variant(raw).map(Some), None => Ok(None) }
+        match self.fetch()? {
+            Some(raw) => { let dec = self.dec.clone(); Ok(Some(Box::new(move || dec.variant(raw)))) }
+            None => Ok(None),
+        }
     }
 }
 
