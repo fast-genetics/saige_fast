@@ -56,7 +56,7 @@ pub struct GroupOpts {
 
 /// `strsplit(x, split)` of R for a split of single characters taken in runs (`[ \t]+`) or
 /// one at a time: a piece before the first separator is kept when empty, one after the last is not.
-fn rsplit(s: &str, seps: &[char], runs: bool) -> Vec<String> {
+pub(crate) fn rsplit(s: &str, seps: &[char], runs: bool) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let mut cur = String::new();
     let mut chars = s.chars().peekable();
@@ -94,6 +94,9 @@ impl GroupRaw {
             single: flag("is_single_in_groupTest")?, no_weight: flag("is_no_weight_in_groupTest")?, marker_list: flag("is_output_markerList_in_groupTest")?,
         })
     }
+
+    /// `--weights.beta` as converted (`setAssocTest_GlobalVarsInCPP()` takes it for every run).
+    pub(crate) fn weights_beta(&self) -> &[f64] { &self.weights_beta }
 
     /// What `SPAGMMATtest()` checks for a group file before it reads the model.
     pub fn check(self, file: String) -> Result<GroupOpts, String> {
@@ -577,7 +580,7 @@ fn region_list(lines: &[String], per: usize, annos: &[String], info: Option<&Mar
 // ---------------------------------------------------------------- mainRegionInCPP
 
 /// `imputeGenoAndFlip()`: whether the values were flipped to the other allele.
-fn impute_flip(o: &Opts, g: &mut [f64], alt_freq: &mut f64, alt_counts: &mut f64, missing: &[usize], mut mac: f64) -> bool {
+pub(crate) fn impute_flip(o: &Opts, g: &mut [f64], alt_freq: &mut f64, alt_counts: &mut f64, missing: &[usize], mut mac: f64) -> bool {
     let two_n = (2 * g.len()) as f64;
     let mut flip = false;
     if *alt_freq > 0.5 {
@@ -615,7 +618,7 @@ fn put_g(x: f64) -> String { if x.is_nan() { if x.is_sign_negative() { "-nan".to
 /// whole fours of the last of an odd number of columns), added to the element in turn. The
 /// rows are read where they lie, several elements are summed side by side, and the columns
 /// are shared among the threads; no sum changes its order.
-fn product(a_rows: &[Vec<f64>], b_cols: &[Vec<f64>], n: usize, threads: usize) -> Vec<f64> {
+pub(crate) fn product(a_rows: &[Vec<f64>], b_cols: &[Vec<f64>], n: usize, threads: usize) -> Vec<f64> {
     let (r, c) = (a_rows.len(), b_cols.len());
     let mut out = vec![0.0f64; r * c];
     if r == 0 || c == 0 { return out; }
@@ -947,7 +950,7 @@ struct Grp { sum_case: f64, sum_ctrl: f64, mean_case: f64, mean_ctrl: f64, n_cas
 enum Vals<'r> { All(&'r [f64]), Codes(&'r [u8], &'r PlinkSamples, [f64; 4]) }
 
 /// The samples whose value is not 0, and their values.
-fn carriers(g: &[f64]) -> (Vec<usize>, Vec<f64>) {
+pub(crate) fn carriers(g: &[f64]) -> (Vec<usize>, Vec<f64>) {
     let nonzero: Vec<usize> = (0..g.len()).filter(|&i| g[i] != 0.0).collect();
     let g1 = nonzero.iter().map(|&i| g[i]).collect();
     (nonzero, g1)
@@ -1798,7 +1801,7 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Opti
     let mut single_out = if single {
         let f = std::fs::File::create(&single_path).map_err(|_| format!("Output file {single_path} can't be opened\n"))?;
         let mut w = std::io::BufWriter::with_capacity(1 << 16, f);
-        w.write_all(header(m.binary, o.imputed, o.more).as_bytes()).map_err(|e| e.to_string())?;
+        w.write_all(header(m.binary, o.imputed, o.more, false).as_bytes()).map_err(|e| e.to_string())?;
         Some(w)
     } else { None };
     let (lines, per, n_regions) = check_group_file(&g.file)?;
@@ -1807,7 +1810,7 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Opti
     let none: [usize; 0] = [];
     // for every sample of the model: 1 a case, 0 a control, 2 neither (a quantitative trait: 0)
     let group: Vec<u8> = (0..m.n).map(|i| if !m.binary { 0 } else if m.y[i] == 1.0 { 1 } else if m.y[i] == 0.0 { 0 } else { 2 }).collect();
-    let ctx = Ctx { m, o, ratios, cate_max, pos_in_fam: &none, group: &group, tol1: fast_libm::pow(f64::EPSILON, 0.25), sigma, fast };
+    let ctx = Ctx { m, o, ratios, cate_max, pos_in_fam: &none, group: &group, tol1: fast_libm::pow(f64::EPSILON, 0.25), sigma, fast, cond: None };
     let t = Tester { ctx, g, max_maf, max_maf_limit, burden, single };
     let mut st = State { flag_cur: sigma.is_some(), n_case_last: 0.0, n_ctrl_last: 0.0 };
     // made at the first region with markers (where Boost's constructor may stop the run), kept for the run

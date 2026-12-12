@@ -27,6 +27,12 @@ pub trait Source: Send {
     fn at_end(&self) -> bool { false }
     /// nEachChunk of SAIGE's index file, after `begin`.
     fn each_chunk(&self, given: usize) -> usize { given }
+    /// `extract_genoIndex_condition()`: the conditioning markers looked up in R's table of
+    /// markers (the run stops where one is not found); how many there are.
+    fn cond_lookup(&mut self, _o: &Opts) -> Result<usize, String> { Err("--condition is not ported for this genotype format".to_string()) }
+    /// The reads of `assign_conditionMarkers_factors()`: the `q` conditioning markers in their
+    /// order, fewer where the reader ends before.
+    fn cond_read(&mut self, _o: &Opts, _q: usize) -> Result<Vec<Variant>, String> { Err("--condition is not ported for this genotype format".to_string()) }
 }
 
 /// A marker still to be decoded.
@@ -53,14 +59,26 @@ pub fn open(o: &Opts, m: &Model) -> Result<Box<dyn Source>, String> {
 }
 
 /// The tests over a source of dosages, written as SAIGE writes its result file.
-pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Option<&super::sigma::Sigma>, fast: bool, t0: std::time::Instant) -> Result<(), String> {
+/// `fast_off`: the fast test was asked for and is switched off by the conditioning.
+#[allow(clippy::too_many_arguments)]
+pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Option<&super::sigma::Sigma>, fast: bool, fast_off: bool, t0: std::time::Instant) -> Result<(), String> {
     let mut src = open(o, m)?;
     let none: [usize; 0] = [];
     let group: Vec<u8> = Vec::new();
-    let ctx = Ctx { m, o, ratios, cate_max, pos_in_fam: &none, group: &group, tol1: fast_libm::pow(f64::EPSILON, 0.25), sigma, fast };
+    // the conditioning markers, before the result file is opened
+    let cond = if o.condition.is_empty() { None } else {
+        super::cond::announce(fast_off);
+        if !o.bgen.is_empty() { return Err(super::cond::BGEN_FAILS.to_string()); }
+        let q = src.cond_lookup(o)?;
+        super::cond::check_weights(o, q)?;
+        let vars = src.cond_read(o, q)?;
+        let ctx0 = Ctx { m, o, ratios, cate_max: cate_max.clone(), pos_in_fam: &none, group: &group, tol1: fast_libm::pow(f64::EPSILON, 0.25), sigma, fast, cond: None };
+        Some(super::cond::build(&ctx0, vars, q)?)
+    };
+    let ctx = Ctx { m, o, ratios, cate_max, pos_in_fam: &none, group: &group, tol1: fast_libm::pow(f64::EPSILON, 0.25), sigma, fast, cond: cond.as_ref() };
     let file = std::fs::File::create(&o.out).map_err(|_| format!("Output file {} can't be opened\n", o.out))?;
     let mut out = std::io::BufWriter::with_capacity(1 << 20, file);
-    out.write_all(header(m.binary, o.imputed, o.more).as_bytes()).map_err(|e| e.to_string())?;
+    out.write_all(header(m.binary, o.imputed, o.more, cond.is_some()).as_bytes()).map_err(|e| e.to_string())?;
     out.flush().map_err(|e| e.to_string())?;
     src.begin()?;
     let (mut read, mut written) = (0usize, 0usize);

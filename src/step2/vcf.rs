@@ -1195,6 +1195,25 @@ impl Source for VcfSource {
 
     fn at_end(&self) -> bool { self.it.as_ref().is_none_or(|it| !it.live) }
 
+    /// `set_iterator_inVcf("condition\tID\tID...")`: the iterator of the list takes the place of
+    /// any other (that of `--idstoIncludeFile`); one ID gets a second one that no file has.
+    fn cond_lookup(&mut self, o: &Opts) -> Result<usize, String> {
+        self.region_list(&super::cond::vcf_list(&o.condition))?;
+        Ok(o.condition.len())
+    }
+
+    /// The markers the iterator hands over, at most `q`: a marker out of the order of the file
+    /// is passed over, and the iterator ends early. `SAIGE.Marker()` then sets the iterator of
+    /// `--chrom`, unless a list of markers was given: the iterator is then left where it stands.
+    fn cond_read(&mut self, o: &Opts, q: usize) -> Result<Vec<Variant>, String> {
+        let mut out = Vec::with_capacity(q);
+        for _ in 0..q {
+            match self.region_fetch()? { Some(job) => out.push(job()?), None => break }
+        }
+        if o.ids_file.is_empty() { self.it = None; }
+        Ok(out)
+    }
+
     /// The markers as work for the threads of the tests: a job holds the entries of a record
     /// that are not zero and makes the dosages of all samples from them, so that only the
     /// markers being tested are held in full. Where the reader can leave the values of the

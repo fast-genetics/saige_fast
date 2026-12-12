@@ -808,6 +808,8 @@ struct PgenSource {
     block: Arc<Vec<u8>>,
     chrom: String,
     stats: bool,
+    /// the conditioning markers (`cond_lookup`)
+    cond_gis: Vec<u64>,
 }
 
 impl PgenSource {
@@ -885,6 +887,35 @@ impl Source for PgenSource {
     }
 
     fn chunk_ends(&mut self) -> Option<Vec<(usize, bool)>> { Some(std::mem::take(&mut self.ends)) }
+
+    /// R's table of a PLINK 2 fileset: ID `CHROM:POS:REF:ALT`, the markers of `--chrom`; empty
+    /// with `--idstoIncludeFile` or `--rangestoIncludeFile` (R selects nothing for this format).
+    fn cond_lookup(&mut self, o: &Opts) -> Result<usize, String> {
+        let rows = &self.shared.rows;
+        let numeric = rows.iter().all(|r| !r.chr.is_empty() && r.chr.len() <= 9 && r.chr.bytes().all(|c| c.is_ascii_digit()));
+        let mut table: Vec<(String, u64)> = Vec::new();
+        if o.ids_file.is_empty() && o.ranges_file.is_empty() {
+            for (i, r) in rows.iter().enumerate() {
+                let chr = if numeric { r.chr.parse::<u64>().unwrap().to_string() } else { r.chr.clone() };
+                if !o.chrom.is_empty() && chr != o.chrom { continue; }
+                table.push((format!("{chr}:{}:{}:{}", r.pos, r.a_ref, r.a_alt), i as u64));
+            }
+        }
+        self.cond_gis = super::cond::lookup(&o.condition, table.iter().map(|(id, gi)| (id.as_str(), *gi)))?;
+        Ok(self.cond_gis.len())
+    }
+
+    /// `PgenClass::getOneMarker()` of each conditioning marker, in the order of the list.
+    fn cond_read(&mut self, _o: &Opts, _q: usize) -> Result<Vec<Variant>, String> {
+        let mut out = Vec::with_capacity(self.cond_gis.len());
+        for &gi in &self.cond_gis {
+            if gi >= self.pgen.m as u64 { return Err(format!("variant_num out of range ({}; must be 1..{})", gi + 1, self.pgen.m)); }
+            let mut bytes = Vec::new();
+            let plan = self.pgen.plan(gi as u32, &mut bytes).map_err(|code| format!("PgrGet1D() error {code}"))?;
+            out.push(self.shared.variant(gi as usize, &plan, &bytes)?);
+        }
+        Ok(out)
+    }
 }
 
 /// The fileset for the set tests (`SAIGE.Region()`): one marker at a time, by its place in the variant table.
@@ -978,6 +1009,6 @@ pub fn open(o: &Opts, model_ids: &[String]) -> Result<Box<dyn Source>, String> {
     let shared = Arc::new(Shared { rows, n: pgen.n, pos_sample });
     Ok(Box::new(PgenSource {
         shared, chunks, chunk: 0, within: 0, handed: 0, ends: Vec::new(), pgen, block: Arc::new(Vec::new()), chrom: o.chrom.clone(),
-        stats: std::env::var_os("SAIGE_FAST_PGEN_STATS").is_some(),
+        stats: std::env::var_os("SAIGE_FAST_PGEN_STATS").is_some(), cond_gis: Vec::new(),
     }))
 }

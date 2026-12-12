@@ -11,6 +11,7 @@
 # S1B: a second directory of step 1 results, for the models that are not in the first.
 # SETS: the directory of make_set_inputs.sh, for the cases with $SETS.
 # FI: the directory of make_small_firth.py, for the cases with @FIRTH (its fileset) and $FI.
+# CI: the directory of make_cond_inputs.sh, for the conditioning cases with $CI.
 set -u
 FILESET=${FILESET:-}
 # PG: the directory of the PGEN filesets (validation/step2/make_pgen_inputs.sh), for the cases with $PG
@@ -26,6 +27,7 @@ THREADS=${THREADS:-1}
 S1B=${S1B:-}
 SETS=${SETS:-}
 FI=${FI:-}
+CI=${CI:-}
 HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$OUT"
 W=${TMPDIR:-/tmp}/step2_$MODE; mkdir -p "$W"
@@ -47,6 +49,7 @@ one() {
   opts=${opts//@V100/--vcfFile=$IN/genotype_100markers.vcf.gz --vcfFileIndex=$IN/genotype_100markers.vcf.gz.csi --vcfField=GT}
   opts=${opts//@FIRTH/--bedFile=$FI/firth.bed --bimFile=$FI/firth.bim --famFile=$FI/firth.fam}
   opts=${opts//\$FI/$FI}
+  opts=${opts//\$CI/$CI}
   opts=${opts//\$IN/$IN}
   opts=${opts//\$SETS/$SETS}
   opts=${opts//\$PG/$PG}
@@ -107,5 +110,5 @@ one() {
     echo "$name: $r, $(( $(date +%s) - t0 )) s"
   fi
 }
-export -f one; export MODE IN S1 OUT W FILESET PG PM G SP THREADS S1B SETS FI
+export -f one; export MODE IN S1 OUT W FILESET PG PM G SP THREADS S1B SETS FI CI
 grep -v "^#" "${CASES:-$HERE/cases.txt}" | grep -v "^$" | { [ -n "$ONLY" ] && grep -E "$ONLY" || cat; } | tr '\t' ' ' | xargs -P "$JOBS" -I{} bash -c 'one {}'

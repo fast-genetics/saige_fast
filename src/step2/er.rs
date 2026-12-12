@@ -57,6 +57,8 @@ fn fact(n: i32) -> i32 { if n <= 1 { 1 } else { n.wrapping_mul(fact(n - 1)) } }
 pub fn exact_pvalue(g: &[f64], res: &[f64], mu: &[f64], ncase: usize, idx: &[usize], idx_comp: &[usize]) -> Result<f64, String> {
     let n = res.len();
     let k = idx.len();
+    // Armadillo's mean() of the probabilities of the carriers (a monomorphic conditioning marker)
+    if k == 0 { return Err("mean(): object has no elements".to_string()); }
     if k > MAX_CARRIERS { return Err(format!("the exact test of a variant with {k} carriers is not ported (at most {MAX_CARRIERS}): lower --max_MAC_for_ER")); }
     let p1: Vec<f64> = idx.iter().map(|&i| mu[i]).collect();
     let p2: Vec<f64> = idx_comp.iter().map(|&i| mu[i]).collect();

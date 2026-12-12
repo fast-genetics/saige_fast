@@ -5,6 +5,7 @@
 //! marker against the null model of step 1, with the saddlepoint approximation for a binary
 //! trait and the exact test for its rarest variants, written as SAIGE writes its result file.
 pub mod bgen;
+pub mod cond;
 pub mod er;
 pub mod firth;
 pub mod num;
@@ -54,9 +55,15 @@ pub const HELP: &str = "  saige_fast SPAtests <genotype file> --GMMATmodelFile=<
       [--weights.beta (1,25)] [--is_no_weight_in_groupTest (FALSE)] [--is_single_in_groupTest (FALSE)]
       [--is_output_markerList_in_groupTest (FALSE)] [--markers_per_chunk_in_groupTest (100)] [--groups_per_chunk (100)]
       [--minGroupMAC_in_BurdenTest (5)] [--r.corr (0)]
+      The single-variant tests conditioned on markers (the columns BETA_c ... p.value_c, and p.value.NA_c of a
+      binary trait), not with --groupFile yet:
+      --condition=<ID,ID,...>               at most 25 markers: the IDs of the marker file (PLINK 1), CHROM:POS:REF:ALT
+                                            (PLINK 2, VCF, SAV; a VCF list out of the order of the file loses
+                                            markers, as in SAIGE); a BGEN file stops, as SAIGE does
+      --weights_for_condition=<w,w,...>     checked as SAIGE checks it (it weights the set tests only)
       Not ported, and refused when asked for: BCF and VCF files that are not bgzip-compressed, --vcfFilters,
-      conditioning, sample subsets, the X chromosome rewrite for males, restarting an interrupted run,
-      survival traits.";
+      conditioning in the set tests, sample subsets, the X chromosome rewrite for males, restarting an
+      interrupted run, survival traits.";
 
 /// The null model as step 2 uses it (`ReadModel()` and `setSAIGEobjInCPP()`).
 pub struct Model {
@@ -289,6 +296,12 @@ pub struct Opts {
     /// `--is_Firth_beta`, `--pCutoffforFirth`
     pub firth: bool,
     pub firth_cutoff: f64,
+    /// `--condition`, split at the commas; empty without conditioning
+    pub condition: Vec<String>,
+    /// `--weights_for_condition`
+    pub weights_cond: Option<Vec<f64>>,
+    /// `--weights.beta`, which SAIGE also reads for the conditioning markers
+    pub weights_beta: Vec<f64>,
 }
 
 fn logical(v: &str, name: &str) -> Result<bool, String> {
@@ -302,7 +315,10 @@ pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
     let (sav, sav_index) = (take("savFile").unwrap_or_default(), take("savFileIndex").unwrap_or_default());
     let pgen = take("pgenPrefix").unwrap_or_default();
     let group_file = take("groupFile").unwrap_or_default();
-    for k in ["condition", "subSampleFile", "sampleFile_male", "X_PARregion"] {
+    let condition_text = take("condition").unwrap_or_default();
+    // the script converts the weights whether or not there is anything to condition on
+    let weights_cond = match take("weights_for_condition") { Some(v) => Some(cond::parse_weights(&v)?), None => None };
+    for k in ["subSampleFile", "sampleFile_male", "X_PARregion"] {
         if let Some(v) = take(k) { if !v.is_empty() { return Err(format!("--{k} is not ported yet: step 2 makes the single-variant tests and the set tests, without conditioning or a subset of the samples")); } }
     }
     if let Some(v) = take("is_rewrite_XnonPAR_forMales") { if logical(&v, "is_rewrite_XnonPAR_forMales")? { return Err("--is_rewrite_XnonPAR_forMales=TRUE is not ported yet".to_string()); } }
@@ -364,6 +380,9 @@ pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
         group: None,
         firth,
         firth_cutoff: num(firth_cutoff_text, "pCutoffforFirth", 0.01)?,
+        condition: if condition_text.is_empty() { Vec::new() } else { cond::tokens(&condition_text) },
+        weights_cond,
+        weights_beta: group_raw.weights_beta().to_vec(),
     };
     let mut o = o;
     // checkArgsListNumeric: checkArgNumeric(dosage_zerod_MAC_cutoff, ..., dosage_zerod_cutoff, 100)
@@ -385,6 +404,10 @@ pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
     if group_raw.groups_per_chunk < 1.0 { return Err("groups_per_chunk should be a numeric value greater than or equal to 1\n".to_string()); }
     range(o.max_mac_er, "max_MAC_use_ER", 0.0, None)?;
     if let Some(k) = a.keys().next() { return Err(format!("unknown option: --{k}")); }
+    if !condition_text.is_empty() {
+        if !group_file.is_empty() { return Err("--condition with --groupFile (conditioning in the set tests) is not ported yet: the single-variant tests are conditioned".to_string()); }
+        if o.condition.len() > cond::MAX_MARKERS { return Err(format!("--condition with {} markers is not ported: at most {} (Armadillo's pinv() takes another route above)", o.condition.len(), cond::MAX_MARKERS)); }
+    }
     if !group_file.is_empty() { o.group = Some(group_raw.check(group_file)?); }
     Ok(o)
 }
@@ -528,6 +551,8 @@ pub struct Ctx<'a> {
     pub(crate) sigma: Option<&'a sigma::Sigma>,
     /// the fast test, after SAIGE's conditions for it
     pub(crate) fast: bool,
+    /// the conditioning markers (`--condition`), once their own tests are done
+    pub(crate) cond: Option<&'a cond::Cond>,
 }
 
 struct Score { beta: f64, se: f64, pval_str: String, pval: f64, islog: bool, tstat: f64, var1: f64, var2: f64 }
@@ -535,7 +560,10 @@ struct Score { beta: f64, se: f64, pval_str: String, pval: f64, islog: bool, tst
 /// What `getMarkerPval` hands back: the score test, the p-value as text, the one without the
 /// saddlepoint approximation, whether the approximation (or the exact test) gave the p-value,
 /// and whether the Firth estimate replaced BETA and SE (with whether it ended by its rule).
-pub(crate) struct Pv { sc: Score, text: String, nospa: String, converged: bool, firth: Option<bool> }
+pub(crate) struct Pv { sc: Score, text: String, nospa: String, converged: bool, firth: Option<bool>, cond: Option<cond::CondOut> }
+
+/// The refusal of the conditional saddlepoint approximation that reads what was never set.
+const COND_SPA_UNSET: &str = "the conditional test statistic is above SPAcutoff^2 while the unconditional test of this binary trait ran no saddlepoint approximation (its statistic at most --SPAcutoff, or the exact test): SAIGE 1.5.3 then computes the conditional saddlepoint approximation from values that were never set for this marker (left in memory by earlier ones), so there is nothing to reproduce. Refused: leave the marker out (--idstoIncludeFile), or raise --SPAcutoff";
 
 /// `std::stod` of a p-value as SAIGE printed it, 0 where it throws (a value below the smallest
 /// normal double is out of range for it).
@@ -847,6 +875,8 @@ impl Ctx<'_> {
         let mut firth_q: Option<f64> = None;
         // whether work.adj holds the adjusted genotypes of this marker (is_gtilde)
         let mut have_adj = work.has_adj;
+        // what the saddlepoint approximation leaves for the conditional test (where it runs)
+        let mut main_spa: Option<cond::MainSpa> = None;
         if !is_er {
             let mut spa_p = f64::NAN;
             if !std_stat.is_nan() && std_stat > o.spa_cutoff && m.binary {
@@ -864,9 +894,12 @@ impl Ctx<'_> {
                     let terms: Vec<f64> = (0..g_nb.len()).map(|r| (mu_nb[r] * (1.0 - mu_nb[r])) * fast_libm::pow(g_nb[r], 2.0)).collect();
                     let na_sigma = sc.var2 - accu(&terms);
                     let c = spa::Cgf { mu: &mu_nb, g: &g_nb, na_mu, na_sigma, fast: true };
-                    spa::spa(&c, &gt, q, qinv, sc.pval, self.tol1, sc.islog)
+                    let r = spa::spa(&c, &gt, q, qinv, sc.pval, self.tol1, sc.islog);
+                    if self.cond.is_some() { main_spa = Some(cond::MainSpa { m1, fast: Some(cond::FastParts { g_nb, mu_nb, na_mu, na_sigma }) }); }
+                    r
                 } else {
                     let c = spa::Cgf { mu: &m.mu, g: &gt, na_mu: 0.0, na_sigma: 0.0, fast: false };
+                    if self.cond.is_some() { main_spa = Some(cond::MainSpa { m1, fast: None }); }
                     spa::spa(&c, &gt, q, qinv, sc.pval, self.tol1, sc.islog)
                 };
                 (work.prod, work.adj) = (prod, gt);
@@ -912,12 +945,22 @@ impl Ctx<'_> {
             if !have_adj { self.adj_g(g1, nonzero, &mut prod, &mut gt); }
             let f = firth::fit(&gt, &m.y, &m.offset);
             (work.prod, work.adj) = (prod, gt);
+            have_adj = true;
             let f = f?;
             sc.beta = f.beta;
             sc.se = f.beta.abs() / q.abs();
             firth = Some(f.converged);
         }
-        Ok(Pv { sc, text: pval_text, nospa: pval_nospa, converged, firth })
+        // the conditional test, after the Firth estimate
+        let mut cond_out = None;
+        if let Some(c) = self.cond {
+            let (mut prod, mut gt) = (std::mem::take(&mut work.prod), std::mem::take(&mut work.adj));
+            if !have_adj { self.adj_g(g1, nonzero, &mut prod, &mut gt); }
+            let r = cond::block(self, c, &sc, ratio, &gt, main_spa.as_ref());
+            (work.prod, work.adj) = (prod, gt);
+            cond_out = Some(r.map_err(|e| e.unwrap_or_else(|| COND_SPA_UNSET.to_string()))?);
+        }
+        Ok(Pv { sc, text: pval_text, nospa: pval_nospa, converged, firth, cond: cond_out })
     }
 
     /// The tests of one marker and its line (`getMarkerPval` and what `mainMarkerInCPP` writes):
@@ -931,14 +974,14 @@ impl Ctx<'_> {
         let sparse_cur = has_sigma && !self.fast;
         let er_allowed = mac <= o.max_mac_er && m.binary;
         let ratio = self.var_ratio(mac, sparse_cur, o.noadj)?;
-        let mut pv = self.marker_pval(g1, nonzero, zero, er_allowed, o.noadj, sparse_cur, ratio, work)?;
+        let mut pv = self.marker_pval(g1, nonzero, zero, er_allowed, o.noadj, sparse_cur, ratio, work).map_err(|e| if self.cond.is_some() && e == COND_SPA_UNSET { format!("marker {}: {e}", meta.id) } else { e })?;
         if self.fast && !er_allowed && stod(&pv.text) < o.pval_cutoff {
             // the test again, with the covariates and, for the rarer markers, with the matrix
             let sparse_cur = has_sigma && !(mac > o.cate_min.last().copied().unwrap_or(f64::NAN));
             let ratio = self.var_ratio(mac, sparse_cur, false)?;
             pv = self.marker_pval(g1, nonzero, zero, false, false, sparse_cur, ratio, work)?;
         }
-        let Pv { sc, text: pval_text, nospa: pval_nospa, converged, firth } = pv;
+        let Pv { sc, text: pval_text, nospa: pval_nospa, converged, firth, cond: cond_out } = pv;
         let sgn = if flip { -1.0 } else { 1.0 };
         let mut t = String::with_capacity(160);
         let mut put = |s: &str| { if !t.is_empty() { t.push('\t'); } t.push_str(s); };
@@ -946,9 +989,15 @@ impl Ctx<'_> {
         put(&fmt_g(alt_counts)); put(&fmt_g(alt_freq));
         put(&fmt_g(if o.imputed { info } else { missing_rate }));
         put(&fmt_g(sc.beta * sgn)); put(&fmt_g(sc.se)); put(&fmt_g(sc.tstat * sgn)); put(&fmt_g(sc.var1)); put(&pval_text);
-        if let Some(gr) = groups {
+        if groups.is_some() {
             put(&pval_nospa);
             put(if converged { "true" } else { "false" });
+        }
+        if let Some(c) = &cond_out {
+            put(&fmt_g(c.beta * sgn)); put(&fmt_g(c.se)); put(&fmt_g(c.tstat * sgn)); put(&fmt_g(c.var)); put(&c.pval);
+            if groups.is_some() { put(&c.pval_na); }
+        }
+        if let Some(gr) = groups {
             let (n_case, n_ctrl) = (m.case_idx.len(), m.ctrl_idx.len());
             let (mut af_case, mut af_ctrl) = (gr.case_mean / 2.0, gr.ctrl_mean / 2.0);
             if flip { af_case = 1.0 - af_case; af_ctrl = 1.0 - af_ctrl; }
@@ -967,12 +1016,16 @@ impl Ctx<'_> {
     }
 }
 
-pub(crate) fn header(binary: bool, imputed: bool, more: bool) -> String {
+pub(crate) fn header(binary: bool, imputed: bool, more: bool, cond: bool) -> String {
     let mut h = String::from("CHR\tPOS\tMarkerID\tAllele1\tAllele2\tAC_Allele2\tAF_Allele2\t");
     h.push_str(if imputed { "imputationInfo\t" } else { "MissingRate\t" });
     h.push_str("BETA\tSE\tTstat\tvar\tp.value\t");
+    if binary { h.push_str("p.value.NA\tIs.SPA\t"); }
+    if cond {
+        h.push_str("BETA_c\tSE_c\tTstat_c\tvar_c\tp.value_c\t");
+        if binary { h.push_str("p.value.NA_c\t"); }
+    }
     if binary {
-        h.push_str("p.value.NA\tIs.SPA\t");
         h.push_str("AF_case\tAF_ctrl\tN_case\tN_ctrl");
         if more { h.push_str("\tN_case_hom\tN_case_het\tN_ctrl_hom\tN_ctrl_het"); }
         h.push('\n');
@@ -980,6 +1033,35 @@ pub(crate) fn header(binary: bool, imputed: bool, more: bool) -> String {
         h.push_str("N\n");
     }
     h
+}
+
+/// `PlinkClass::getOneMarker(gIndex_prev, gIndex)` up to the read: a marker after the first of
+/// the fileset is sought from the start when it is the first of its list (`gIndex_prev` 0), and
+/// otherwise from where the file stands by the markers between (`fseek(SEEK_CUR)` of the
+/// product in 64 bits, which goes back when negative); the first marker is read where the file stands.
+fn plink_seek(at: &mut u64, g_index: u64, prev: u64, bpm: usize) {
+    if g_index > 0 {
+        if prev == 0 {
+            *at = 3 + bpm as u64 * g_index;
+        } else {
+            let step = (bpm as u64).wrapping_mul(g_index.wrapping_sub(prev).wrapping_sub(1));
+            if step > 0 { *at = at.wrapping_add(step); }
+        }
+    }
+}
+
+/// `fread()` of one marker where the file stands. At the end of the file nothing is read and
+/// the place stays: SAIGE's buffer keeps the marker read last, which is the last of the
+/// fileset (only a read of it leaves the file at its end, every place sought is that of a marker).
+fn plink_read(bed: &mut std::fs::File, at: &mut u64, size: u64, buf: &mut [u8]) -> Result<(), String> {
+    let bpm = buf.len() as u64;
+    let end = *at >= size;
+    let from = if end { size - bpm } else { *at };
+    if from < 3 || from + bpm > size { return Err("SAIGE would read it outside the genotype file (the markers are in an order SAIGE does not handle)".to_string()); }
+    bed.seek(SeekFrom::Start(from)).map_err(|e| e.to_string())?;
+    bed.read_exact(buf).map_err(|e| e.to_string())?;
+    if !end { *at += bpm; }
+    Ok(())
 }
 
 /// Step 2: reads the model, tests the markers and writes SAIGE's result file.
@@ -1015,7 +1097,10 @@ pub fn run(a: HashMap<String, String>) -> Result<(), String> {
         }
         return region::run(&o, &m, &ratios, cate_max, sigma.as_ref(), fast, t0);
     }
-    if o.bed.is_empty() { return source::run(&o, &m, &ratios, cate_max, sigma.as_ref(), fast, t0); }
+    // SPAGMMATtest(): conditioning switches the fast test off
+    let fast_off = !o.condition.is_empty() && fast;
+    if fast_off { fast = false; }
+    if o.bed.is_empty() { return source::run(&o, &m, &ratios, cate_max, sigma.as_ref(), fast, fast_off, t0); }
     let bim = read_bim(&o.bim)?;
     // the samples of the model in the fileset
     let fam_text = std::fs::read_to_string(&o.fam).map_err(|e| format!("cannot read {}: {e}", o.fam))?;
@@ -1029,17 +1114,32 @@ pub fn run(a: HashMap<String, String>) -> Result<(), String> {
     let size = bed.metadata().map_err(|e| e.to_string())?.len();
     if size != 3 + (bpm as u64) * (bim.len() as u64) { return Err(format!("{}: its size does not fit {} samples and {} markers", o.bed, fam_ids.len(), bim.len())); }
     let group: Vec<u8> = (0..m.n).map(|i| if !m.binary { 0 } else if m.y[i] == 1.0 { 1 } else if m.y[i] == 0.0 { 0 } else { 2 }).collect();
-    let ctx = Ctx { m: &m, o: &o, ratios: &ratios, cate_max, pos_in_fam: &pos_in_fam, group: &group, tol1: fast_libm::pow(f64::EPSILON, 0.25), sigma: sigma.as_ref(), fast };
+    // SAIGE's place in the file: it starts after the three leading bytes and moves as PLINK.cpp
+    // seeks, through the conditioning markers first and then the markers tested
+    let mut at: u64 = 3;
+    let cond = if o.condition.is_empty() { None } else {
+        cond::announce(fast_off);
+        let gis = cond::lookup_plink(&bim, &o)?;
+        cond::check_weights(&o, gis.len())?;
+        let mut raw = vec![0u8; bpm];
+        let mut vars = Vec::with_capacity(gis.len());
+        for (i, &gi) in gis.iter().enumerate() {
+            plink_seek(&mut at, gi, if i == 0 { 0 } else { gis[i - 1] }, bpm);
+            plink_read(&mut bed, &mut at, size, &mut raw).map_err(|e| format!("conditioning marker {}: {e}", bim[gi as usize].id))?;
+            vars.push(cond::plink_variant(&raw, &pos_in_fam, o.alt_first));
+        }
+        let ctx0 = Ctx { m: &m, o: &o, ratios: &ratios, cate_max: cate_max.clone(), pos_in_fam: &pos_in_fam, group: &group, tol1: fast_libm::pow(f64::EPSILON, 0.25), sigma: sigma.as_ref(), fast, cond: None };
+        Some(cond::build(&ctx0, vars, gis.len())?)
+    };
+    let ctx = Ctx { m: &m, o: &o, ratios: &ratios, cate_max, pos_in_fam: &pos_in_fam, group: &group, tol1: fast_libm::pow(f64::EPSILON, 0.25), sigma: sigma.as_ref(), fast, cond: cond.as_ref() };
     let file = std::fs::File::create(&o.out).map_err(|_| format!("Output file {} can't be opened\n", o.out))?;
     let mut out = std::io::BufWriter::with_capacity(1 << 20, file);
-    out.write_all(header(m.binary, o.imputed, o.more).as_bytes()).map_err(|e| e.to_string())?;
+    out.write_all(header(m.binary, o.imputed, o.more, cond.is_some()).as_bytes()).map_err(|e| e.to_string())?;
     if groups.is_empty() {
         // SAIGE has opened its output and written the header by now
         out.flush().map_err(|e| e.to_string())?;
         return Err(format!("No markers on chrom {} are found\n", o.chrom));
     }
-    // SAIGE's place in the file: it starts after the three leading bytes and moves as PLINK.cpp seeks
-    let mut at: u64 = 3;
     let (mut tested, mut written) = (0usize, 0usize);
     const BATCH: usize = 2048;
     type Lines = Vec<Result<Option<Line>, String>>;
@@ -1086,20 +1186,8 @@ pub fn run(a: HashMap<String, String>) -> Result<(), String> {
                     raws.resize(batch.len() * bpm, 0);
                     for (k, &gi) in batch.iter().enumerate() {
                         let i = bstart + k;
-                        let g_index = gi as u64;
-                        let prev = if i == 0 { 0 } else { chunk[i - 1] as u64 };
-                        if g_index > 0 {
-                            if prev == 0 {
-                                at = 3 + bpm as u64 * g_index;
-                            } else {
-                                let step = (bpm as u64).wrapping_mul(g_index.wrapping_sub(prev).wrapping_sub(1));
-                                if step > 0 { at = at.wrapping_add(step); }
-                            }
-                        }
-                        if at < 3 || at + bpm as u64 > size { return Err(format!("marker {} cannot be read where SAIGE would read it (the markers of the fileset are not in an order SAIGE handles)", bim[gi].id)); }
-                        bed.seek(SeekFrom::Start(at)).map_err(|e| e.to_string())?;
-                        bed.read_exact(&mut raws[k * bpm..(k + 1) * bpm]).map_err(|e| e.to_string())?;
-                        at += bpm as u64;
+                        plink_seek(&mut at, gi as u64, if i == 0 { 0 } else { chunk[i - 1] as u64 }, bpm);
+                        plink_read(&mut bed, &mut at, size, &mut raws[k * bpm..(k + 1) * bpm]).map_err(|e| format!("marker {}: {e}", bim[gi].id))?;
                     }
                     let lines: Lines = if o.threads > 1 && batch.len() >= 2 * o.threads {
                         let per = batch.len().div_ceil(o.threads);

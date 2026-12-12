@@ -1,0 +1,26 @@
+# The conditioning cases of the bundled answer key (tests/key/step12/s2c): a name, the step 1 case
+# whose model is used (tests/key/step12/s1; svb is the model of sb_default with the variance ratios
+# for the sparse matrix, as in cases_small_sparse.txt), then the options. @BIG is the fileset of the
+# key (rs<chr>_<k> at position 1000 k), $PG its other formats, @SPGRM its sparse matrix, @NOVR no
+# variance ratio file.
+# one marker, binary, with the four genotype counts; the first marker of the fileset is read after it (SAIGE_NOTES 14)
+sc_b1	sb_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs1_51 --is_output_moreDetails=TRUE
+# three markers against the order of the file (SAIGE seeks back), binary
+sc_b3r	sb_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs1_31,rs1_13,rs1_2
+# quantitative, two markers; five without the chromosome left out
+sc_q2	sq_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs1_3,rs1_46
+sc_q5_noloco	sq_raw_noloco	@BIG --LOCO=FALSE --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs1_3,rs1_31,rs1_46,rs1_51,rs1_100
+# a monomorphic conditioning marker: binary, the exact test of no carrier stops; quantitative, a message and on
+sc_mono_b	sb_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs1_57
+sc_mono_q	sq_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs1_57,rs1_3
+# the Firth estimate, then the conditional test
+sc_firth	sb_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=1 --condition=rs1_51
+# the other formats: PLINK 2, VCF with dosages and a list out of the order of the file (a marker lost), SAV, BGEN (SAIGE stops in R)
+sc_pgen	sb_default	--pgenPrefix=$PG/g --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --condition=1:51000:G:A,1:31000:G:A
+sc_vcf_rev	sq_default	--vcfFile=$PG/d.vcf.gz --vcfFileIndex=$PG/d.vcf.gz.csi --vcfField=DS --chrom=2 --minMAF=0 --minMAC=0.5 --is_imputed_data=TRUE --condition=2:46000:G:A,2:3000:G:A
+sc_sav	sb_default	--savFile=$PG/g.sav --savFileIndex=$PG/g.sav.s1r --vcfField=GT --chrom=1 --minMAF=0 --minMAC=0.5 --condition=1:31000:G:A,1:51000:G:A
+sc_bgen	sb_default	--bgenFile=$PG/g.bgen --bgenFileIndex=$PG/g.bgen.bgi --sampleFile=$PG/g.ids --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --condition=1:51000:G:A
+# the sparse matrix: variance ratios for it, the fast test (switched off), a model fitted on it
+sc_sparse	svb	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs1_31,rs1_51 @SPGRM
+sc_sparse_fast	svb	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE --condition=rs1_51 @SPGRM
+sc_sparse_novr	ssb_novr	@BIG --chrom=1 --LOCO=FALSE --minMAF=0 --minMAC=0.5 --condition=rs1_51 @NOVR @SPGRM
