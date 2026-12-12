@@ -293,8 +293,8 @@ The Firth estimate was reviewed the same way, on 207 calls (the single-variant a
 tests, every kind of null model, the four formats, separated and monomorphic markers): in
 the first run every Firth `BETA` and `SE` was SAIGE's, and 104 calls were identical. 101
 others lacked SAIGE's `.index` file of the single-variant tests, which saige_fast now writes,
-and two SKAT-O calls on a model without covariates differ in the last digit of one gene, an
-error of 0.6.0 that is fixed in 0.6.1. After the fix 205 of 207 are identical
+and two SKAT-O calls on a model without covariates differed in the last digit of one gene, an
+error of 0.6.0 that 0.6.1 fixed. With 0.7.0 all 207 are identical, on 1 and on 8 threads
 ([docs/VALIDATION.md](docs/VALIDATION.md#held-out-review-of-the-firth-estimate)).
 
 </details>
@@ -338,6 +338,8 @@ where its threads are named:
 | Step 2 with a sparse matrix, 800,000 people, 100,000 tests | 33 min to 1 h 56 (one thread) | 46 s to 5.6 min (32 threads) | 1.3 to 1.5 (one thread) |
 | Set tests, 400,000 and 800,000 people, 484 genes, BURDEN | 3 to 8 min (one thread) | 15 to 38 s (one thread), 9 to 15 s (32 threads) | 7 to 15 (one thread) |
 | Set tests, 400,000 and 800,000 people, 484 genes, SKAT-O | 16 to 31 min (one thread) | 12 to 19 min (one thread), 1 to 2.4 min (32 threads) | 1.4 to 1.9 (one thread) |
+| Step 2 with the Firth estimate, 400,000 and 800,000 people, 8,000 tests | 111 and 189 s (one thread) | 69 and 132 s (one thread), 7.7 and 15 s (32 threads) | 1.6 and 1.4 (one thread) |
+| Set tests with the Firth estimate, 400,000 people, 484 genes, BURDEN | 260 s (one thread) | 24 s (one thread), 12 s (32 threads) | 10.8 (one thread) |
 
 \* The two programs ran in separate containers that landed on different processor
 generations (at 400,000 saige_fast on the newer, at 800,000 SAIGE), which moves the ratio by
@@ -453,12 +455,12 @@ A sentence to copy if you have used saige_fast:
 
 **The null model and the single-variant tests** (one mode):
 
-> Association tests were performed with SAIGE ([Zhou et al., 2018](https://doi.org/10.1038/s41588-018-0184-y)) using saige_fast v0.6.1, a reimplementation of SAIGE 1.5.3 that reproduces exactly the results SAIGE gives on one thread.
+> Association tests were performed with SAIGE ([Zhou et al., 2018](https://doi.org/10.1038/s41588-018-0184-y)) using saige_fast v0.7.0, a reimplementation of SAIGE 1.5.3 that reproduces exactly the results SAIGE gives on one thread.
 
 **The sparse relationship matrix, with `--exact`:**
 
-> The sparse genetic relationship matrix was computed as in SAIGE ([Zhou et al., 2020](https://doi.org/10.1038/s41588-020-0621-6)) using saige_fast v0.6.1, a reimplementation of `createSparseGRM` of SAIGE 1.5.1 that, run with `--exact` as here, reproduces its output exactly.
+> The sparse genetic relationship matrix was computed as in SAIGE ([Zhou et al., 2020](https://doi.org/10.1038/s41588-020-0621-6)) using saige_fast v0.7.0, a reimplementation of `createSparseGRM` of SAIGE 1.5.1 that, run with `--exact` as here, reproduces its output exactly.
 
 **The sparse relationship matrix, without `--exact` (the default mode):**
 
-> The sparse genetic relationship matrix was computed as in SAIGE ([Zhou et al., 2020](https://doi.org/10.1038/s41588-020-0621-6)) using saige_fast v0.6.1, a reimplementation of `createSparseGRM` of SAIGE 1.5.1 that, in the default mode used here, gives SAIGE's matrix apart from one documented correction: it also compares the one pair of samples that SAIGE skips.
+> The sparse genetic relationship matrix was computed as in SAIGE ([Zhou et al., 2020](https://doi.org/10.1038/s41588-020-0621-6)) using saige_fast v0.7.0, a reimplementation of `createSparseGRM` of SAIGE 1.5.1 that, in the default mode used here, gives SAIGE's matrix apart from one documented correction: it also compares the one pair of samples that SAIGE skips.

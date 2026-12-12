@@ -1,9 +1,1 @@
-DIFF T2_skato_b3_nocov0_cdef [set]
-    res.txt: bytes differ: byte 1178 (line 10, column 37, field 4 'Pvalue'); expected 8082 bytes, got 8083
-      expected: C2_causal2	lof	0.01	0.768779789322191	0.891413931322006	0.6427136438648	0.00705070368302564	0.05164771832148	28	1	27	1	2
-      got     : C2_causal2	lof	0.01	0.76877978932219	0.891413931322006	0.6427136438648	0.00705070368302566	0.0516477183214798	28	1	27	1	2
-DIFF T2_skato_b3_nocov0_c1 [set]
-    res.txt: bytes differ: byte 1178 (line 10, column 37, field 4 'Pvalue'); expected 8082 bytes, got 8083
-      expected: C2_causal2	lof	0.01	0.768779789322191	0.891413931322006	0.6427136438648	0.00705070368302564	0.05164771832148	28	1	27	1	2
-      got     : C2_causal2	lof	0.01	0.76877978932219	0.891413931322006	0.6427136438648	0.00705070368302566	0.0516477183214798	28	1	27	1	2
-calls in manifest: 207; identical: 205; different: 2; excluded from the manifest: 1
+calls in manifest: 207; identical: 207; different: 0; excluded from the manifest: 1

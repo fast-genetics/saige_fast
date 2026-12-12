@@ -302,7 +302,7 @@ before the marker; the held-out review below found that on a BGEN file with one 
 sample at the eleventh marker, and it was changed.) Not claimed: the files on which SAIGE
 itself does not stop in order but crashes, which in the review were damaged or unusual BGEN
 files; saige_fast stops with a message and a non-zero exit status there, and what it leaves
-is not what the crash leaves. Up to 0.6.0 the lines of a PLINK 1 fileset were written as
+is not what the crash leaves. Up to 0.6.1 the lines of a PLINK 1 fileset were written as
 the markers were tested; since 0.7.0 they are written per chunk too (the Firth fit can stop
 a run there, section 9).
 
@@ -528,7 +528,7 @@ Armadillo then computes the product as BLAS's `dgemv` of the column transposed, 
 saige_fast took `XV` times the column; the two sum in different orders, and in 19 of the 46
 such cells of that call their last bits differed. Released 0.6.0 has the difference; 0.6.1
 computes the product as Armadillo does, and the call without Firth gives SAIGE's files on 1
-and on 8 threads (the two calls with Firth wait for the port of Firth). No case had a set test with a model without covariates before: four were added
+and on 8 threads; so do the two calls with Firth since 0.7.0 ported it ("Held-out review of the Firth estimate" below). No case had a set test with a model without covariates before: four were added
 to `cases_sets.txt` (two of them, binary SKAT-O with the full and with a sparse matrix,
 differed before the fix) and one to the bundled key (`gs_b_nocov`, which differed before
 the fix).
@@ -638,8 +638,8 @@ different, and every Firth `BETA` and `SE` the same, in the result files and in 
   does not: an error of the SKAT-O sums of 0.6.0 for a model without covariates, not of the
   estimate; it is fixed in 0.6.1.
 
-**After the fix, with fast_core 0.23.0: 205 of 207 identical** on 1 thread and on 8; the
-two left are the SKAT-O calls above. Not reached by the set: SAIGE's stop in the fit and a
+**After the fixes (0.7.0, on 0.6.1, with fast_core 0.23.0): 207 of 207 identical** on 1
+thread and on 8. Not reached by the set: SAIGE's stop in the fit and a
 fit that does not converge (the bundled key holds the stop).
 
 ## The other platforms

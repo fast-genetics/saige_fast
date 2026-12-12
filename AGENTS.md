@@ -271,7 +271,7 @@ What to know about each (SAIGE's behaviour, reproduced; the long list is
   PLINK 1 and PLINK 2 filesets, those of the queries of the bgenix index for BGEN (with one
   chunk, `nEachChunk` is the number of markers), and `--markers_per_chunk` records for VCF
   and SAV. A run that stops has the lines of the chunks finished before the stop; a stop
-  before the first chunk leaves no index file (and one that is there as it was). Up to 0.6.0
+  before the first chunk leaves no index file (and one that is there as it was). Up to 0.6.1
   saige_fast wrote this file for the set tests only.
 
 Stops as in SAIGE, before anything is read, for every genotype format: an option value
@@ -302,7 +302,8 @@ not positive definite (adjusted genotypes that are one value for everybody), SAI
 finished before. On one thread a fit costs saige_fast about what it costs SAIGE (0.07 s
 against 0.09 s at 400,000 people, 0.15 s for both at 800,000; the 80-bit sums of OpenBLAS's
 `dnrm2` run on the processor's x87 unit, fast_core 0.23.0), and the fits run on the threads
-(`docs/BENCHMARKS.md`, section 8). What SAIGE does, and what is copied:
+(`docs/BENCHMARKS.md`, section 8): the fit is made in `marker_pval` of `src/step2/mod.rs`,
+which the set tests call from `Tester::test` on their workers. What SAIGE does, and what is copied:
 `docs/SAIGE_NOTES.md`, section 13.
 
 Refused with a message: BCF files, VCF files that are not compressed with bgzip, `--vcfFilters`,

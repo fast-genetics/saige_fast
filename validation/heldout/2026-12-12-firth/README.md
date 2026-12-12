@@ -79,13 +79,14 @@ the sparse matrix and the models, `python3 scripts/make_calls.py calls.tsv`, `jo
 * Not reached by this set: the Firth stop of SAIGE ("Mat::operator(): index out of bounds") and a Firth fit that does not
   converge, so the port's behaviour there is not tested here.
 
-## Rerun after the fixes (saige_fast 0.7.0 static binary, SHA-256 82932bef...27e0a)
+## Rerun after the fixes (saige_fast 0.7.0 static binary, SHA-256 7a9be4c3...01736)
 
-* saige_fast now writes SAIGE's `.index` for the single-variant tests, and is built on fast_core 0.23.0 (`dnrm2` of the
-  fit on the processor's x87 unit, the same bits). Same manifest, same scripts (`run_port.py`, 8 calls at a time).
-* **205 of 207 identical, on 1 thread and on 8** (`results/rerun_t1.txt`, `results/rerun_t8.txt`). The two left are
-  `T2_skato_b3_nocov0_cdef` and `T2_skato_b3_nocov0_c1`, as in the first run: SKAT-O of a model without covariates, an
-  error of saige_fast 0.6.0 that is not the Firth estimate (fixed in 0.6.1).
+* saige_fast 0.7.0 is built on 0.6.1, which fixed the SKAT-O sums of a model without covariates, writes SAIGE's `.index`
+  for the single-variant tests, and uses fast_core 0.23.0 (`dnrm2` of the fit on the processor's x87 unit, the same bits).
+  Same manifest, same scripts (`run_port.py`, 8 calls at a time).
+* **207 of 207 identical, on 1 thread and on 8** (`results/rerun_t1.txt`, `results/rerun_t8.txt`), among them
+  `T2_skato_b3_nocov0_cdef` and `T2_skato_b3_nocov0_c1`. A build on 0.6.0 with the `.index` fix gave 205 of 207: those two
+  calls differed as in the first run.
 * Processor: AMD family 25 model 1.
 * `results/first_t1.txt` and `results/first_t8.txt`: `compare.py` on the files of the first run, as the reviewer found them.
 

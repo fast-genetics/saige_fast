@@ -659,13 +659,15 @@ thread in containers of 2 cores, saige_fast on 32 threads in containers of 32 co
 |---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | 400,000 | 8,000 markers, default cut-off | 109 s | 111 s | 0.88 GB | 68 s | 69 s | 0.41 GB | 110 s | 7.7 s | 2.22 GB | same bytes |
 | 400,000 | 1,000 markers, all fitted | 98 s | 99 s | 0.88 GB | 79 s | 81 s | 0.39 GB | 248 s | 11.3 s | 2.60 GB | same bytes |
-| 400,000 | BURDEN, 484 genes | 256 s | 260 s | 0.87 GB | 120 s | 123 s | 0.39 GB | 142 s | 144 s | 0.39 GB | same bytes |
+| 400,000 | BURDEN, 484 genes | 256 s | 260 s | 0.87 GB | 24 s | 24 s | 0.39 GB | 46 s | 11.7 s | 1.14 GB | same bytes |
 | 800,000 | 8,000 markers, default cut-off | 185 s | 189 s | 1.42 GB | 129 s | 132 s | 0.81 GB | 281 s | 15.0 s | 4.24 GB | same bytes |
 | 800,000 | 1,000 markers, all fitted | 170 s | 173 s | 1.42 GB | 161 s | 164 s | 0.76 GB | 470 s | 18.9 s | 5.03 GB | same bytes |
 
 All runs on AMD Zen 3 (family 25, model 1); saige_fast 0.7.0 with fast_core 0.23.0. Every file
 is SAIGE's (the result file and the `.index`), and so is the count line of the single-variant
-runs.
+runs. BURDEN runs on the threads of 0.6.1: the estimate of a marker or of a cell is made where
+its p-value is, on a worker thread; a build of 0.7.0 on 0.6.0 took 123 s on one thread and
+144 s on 32.
 
 **A fit costs about what it costs SAIGE.** From the two kinds of run above, one fit takes
 saige_fast about 0.07 s on one thread at 400,000 people against about 0.09 s for SAIGE, and

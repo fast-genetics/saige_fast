@@ -406,7 +406,7 @@ of a record are expanded in the workers. A batch of VCF or SAV records holds at 
   only when the marker is in the first chunk. For BGEN, PLINK 2, VCF and SAV files
   saige_fast writes per chunk too, so a run that stops leaves the file SAIGE leaves when
   SAIGE stops in order; where SAIGE crashes (10.1), what it leaves is not reproduced. Up to
-  0.6.0 saige_fast wrote the lines of a PLINK 1 fileset as the markers were tested; since
+  0.6.1 saige_fast wrote the lines of a PLINK 1 fileset as the markers were tested; since
   0.7.0 (where the Firth fit can stop a run, section 13) it writes them per chunk as well.
 * **After each chunk SAIGE writes a line to `<output>.index`** (`writeOutputFileIndex`, for
   the restart of `--is_overwrite_output=FALSE`): before the first chunk the head of three
@@ -421,7 +421,7 @@ of a record are expanded in the workers. A batch of VCF or SAV records holds at 
   where `check_Vcf_end()` is true (no extra empty chunk when the number of records is a
   multiple). A chunk in which the run stops gets no line; a stop before the first chunk
   leaves no index file, and an index file that is there from an earlier run stays as it
-  was. saige_fast writes the file the same way; up to 0.6.0 it wrote it for the set tests
+  was. saige_fast writes the file the same way; up to 0.6.1 it wrote it for the set tests
   only. `--markers_per_chunk` is numeric in SAIGE: a value that is not a whole number gives
   chunks that leave markers out, and saige_fast refuses it.
 
