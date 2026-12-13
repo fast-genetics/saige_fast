@@ -20,12 +20,12 @@ one program with no dependencies:
 |---|---|---|
 | `createSparseGRM.R`: the related pairs of a cohort as a sparse relationship matrix | `saige_fast createSparseGRM` | the same file; 4 to 51× less CPU time, 13× less wall time on 16 threads; also written for other programs |
 | `step1_fitNULLGLMM.R`: the null mixed model and the variance ratios, with the full or a sparse relationship matrix, binary and quantitative traits | `saige_fast fitNULLGLMM` | the same two files; about 5× less CPU time with the full matrix, 6× with a sparse one |
-| `step2_SPAtests.R`: the single-variant tests and the set tests of SAIGE-GENE+ (BURDEN, SKAT-O), for a PLINK 1 or PLINK 2 fileset, a BGEN, VCF or SAV file, with the full or a sparse relationship matrix, the fast test and the Firth estimate of the effect | `saige_fast SPAtests` | the same file; 1.2 to 2.3× less CPU time on one thread, and on many threads: 2 minutes at 800,000 people where SAIGE needs 25; with a sparse matrix, at 800,000 people, 46 s to 5.6 minutes on 32 threads where SAIGE needs 33 minutes to 2 hours; the set tests: the same files, 1.4 to 15× less CPU time on one thread, and on 32 threads 9 s to 2.4 minutes at 400,000 and 800,000 people where SAIGE needs 3 to 31 minutes |
+| `step2_SPAtests.R`: the single-variant tests and the set tests of SAIGE-GENE+ (BURDEN, SKAT-O), for a PLINK 1 or PLINK 2 fileset, a BGEN, VCF or SAV file, with the full or a sparse relationship matrix, the fast test and the Firth estimate of the effect | `saige_fast SPAtests` | the same file, also conditioned on markers (`--condition`); 1.2 to 2.3× less CPU time on one thread, and on many threads: 2 minutes at 800,000 people where SAIGE needs 25; with a sparse matrix, at 800,000 people, 46 s to 5.6 minutes on 32 threads where SAIGE needs 33 minutes to 2 hours; the set tests: the same files, 1.4 to 15× less CPU time on one thread, and on 32 threads 9 s to 2.4 minutes at 400,000 and 800,000 people where SAIGE needs 3 to 31 minutes |
 
 The methods are unchanged and every operation is done in SAIGE's order, so the files are the
 same, and each program reads the other's files: a matrix or a model of saige_fast can go
-into SAIGE, and the other way round. Not here: survival traits, conditioning, the LD
-matrices of SAIGE-GENE+ ([limitations](#limitations); the full list in
+into SAIGE, and the other way round. Not here: survival traits, conditioning in the set
+tests, the LD matrices of SAIGE-GENE+ ([limitations](#limitations); the full list in
 [AGENTS.md](AGENTS.md#what-of-the-original-is-here-and-what-is-not)). For a few thousand
 people SAIGE itself is fine, if it is held to one thread
 ([when SAIGE is fine](docs/BENCHMARKS.md#3-when-saige-itself-is-fine)).
@@ -158,9 +158,10 @@ or `--savFile=chr1.sav --savFileIndex=chr1.sav.s1r --vcfField=DS`. In R: `fitNUL
 SAIGE's on one thread whatever `--nThreads` is; SAIGE's own null model changes from about the
 seventh digit with its threads.
 
-For `createSparseGRM`, by default saige_fast runs with the correction listed under
-[Errors of SAIGE that are fixed here](#errors-that-are-fixed). `--exact` gives SAIGE's
-results exactly, errors included, for reproducing an existing analysis.
+For `createSparseGRM`, and for `SPAtests` with `--condition`, by default saige_fast runs
+with the corrections listed under [Errors of SAIGE that are fixed here](#errors-that-are-fixed).
+`--exact` gives SAIGE's results exactly, errors included, for reproducing an existing
+analysis; for the conditioning it stops where SAIGE's result has no rule.
 
 ## Is it really the same?
 
@@ -177,8 +178,9 @@ results exactly, errors included, for reproducing an existing analysis.
 | **Step 2 with a sparse matrix and the fast test**: SAIGE's example data and the formats made from it (95 result files, and 12 cases where both stop), on 1, 3 and 8 threads; step 1 with the sparse variance ratios (11); both steps chained against SAIGE's two steps (85, and 7 stops in both); damaged and missing files of the matrix (27 runs of step 1, 17 of step 2) | 254 runs | **0** |
 | **The set tests of SAIGE-GENE+** (BURDEN and SKAT-O): SAIGE's example data over the options of the groups, both traits, a sparse matrix, the fast test, the five formats, wrong inputs, a model without covariates (211 cases: 172 region files and 347 other files the same, 39 stops in both), on 1 and 8 threads; the bundled key (7) | 218 cases | **0** |
 | **Step 2 with the Firth estimate** (`--is_Firth_beta`): SAIGE's example data over its options, the set tests and the five formats (49 cases, 176,460 tests, 65,628 fits), p-values that underflow (3), SAIGE's own case (1), the bundled key (11, the stop of the fit in both), the fit by itself (14), on 1 and 4 threads | 78 cases | **0** |
+| **Step 2 conditioned on markers** (`--condition`): SAIGE's example data over the options and the formats, 1 to 25 markers, both traits, a sparse matrix, the Firth estimate, the stops (131 cases: 56 result files the same bytes, 47 the same except the 209 corrected rows, 22 stops in both, 5 cases of `--exact` that stop at the first such row, 1 refusal of 26 markers), on 1 and 8 threads; the bundled key (14, both modes); 400,000 and 800,000 simulated people (12 runs, 19 corrected rows) | 157 cases | **0** outside the corrected rows |
 | **Step 2 on BGEN, PLINK 2, VCF and SAV files**: SAIGE's example files and PLINK 2 filesets made from them (47 result files, and 10 cases where SAIGE stops and saige_fast stops too, with the same exit status and the same state of the result file), the bundled key (11) | 68 cases | **0** |
-| Steps 1 and 2 called from R against SAIGE's functions: model, variance ratios, results, the state of the random generator | 4 cases | **0** |
+| Steps 1 and 2 called from R against SAIGE's functions: model, variance ratios, results (also conditioned on markers), the state of the random generator | 6 cases | **0** |
 | SAIGE's own step 2 on the models of saige_fast | 9 cases | **0** |
 
 The comparison is of the exact mode on Linux x86-64, the reference platform; the files are
@@ -204,6 +206,33 @@ operations.
 
 `--exact` turns this off.
 
+**Step 2 with `--condition`: a conditional p-value from values never set.** For a binary
+trait SAIGE runs the saddlepoint approximation of the conditional test when the conditional
+statistic is above `SPAcutoff^2`, with the values (`m1`, `NAmu`, `NAsigma`, the carriers'
+vectors) that the approximation of the marker's own test set. When the marker's own test ran
+no approximation (the exact test of the rarest variants took it, or its statistic was at
+most `--SPAcutoff`) those variables were never set: SAIGE reads what earlier calls left in
+memory. That memory is mostly stale but stable: in the held-out review only 50 of 2,138 such
+rows (about 2 %) differed between two runs of SAIGE. It is not the approximation the code
+means, though: in rows where conditioning changed nothing, saige_fast's `p.value_c` is within
+an order of magnitude of the unconditional p-value in 89 % of rows, SAIGE's in 45 %.
+
+How common: such a row is a marker that the exact test took (at most 4 copies of the allele,
+by default) or whose statistic was at most the cut-off, and whose conditional statistic is
+above it. Every binary call with conditioning in the held-out review had some: 2,138 of
+100,498 rows (2.1 %), 0.24 % to 9.5 % per call. In SAIGE's example data it is 2 of 70
+markers in most binary cases. In the simulated biobank runs it is 19 of 10,284 rows (0.18 %)
+on the cohort with a sequencing spectrum, and none of 16,000 on common markers.
+
+By default saige_fast computes
+these rows from the marker's own values, as the code means to, and writes one line
+`Note: marker <id>: ...` per row on standard error. Every other row is SAIGE's bytes, which
+the tests check. The corrected values agree with an independent computation of the
+conditional saddlepoint approximation in R to a relative 1.6e-4 or better, the tolerance of
+SAIGE's Newton steps ([docs/VALIDATION.md](docs/VALIDATION.md), section 10); they are not
+SAIGE's values. `--exact` stops at the first such marker instead, with the chunks finished
+before written ([docs/SAIGE_NOTES.md](docs/SAIGE_NOTES.md), 14.2).
+
 Not errors of the result, but worth knowing about SAIGE itself (long form in
 [docs/SAIGE_NOTES.md](docs/SAIGE_NOTES.md)): `--nThreads` does not hold its number of
 threads, and the threads make it slower for small cohorts (2,000 people: 7.5 s with one
@@ -220,7 +249,7 @@ to run; a second call of `createSparseGRM()` in one R session crashes R.
 | `createSparseGRM` | SAIGE's `createSparseGRM.R`: `--plinkFile` (or `--bedFile`, `--bimFile`, `--famFile`), `--outputPrefix`, `--nThreads`, `--numRandomMarkerforSparseKin` (2000), `--relatednessCutoff` (0.125), `--minMAFforGRM` (0.01), `--maxMissingRateforGRM` (0.15), `--isDiagofKinSetAsOne` (FALSE), `--memoryChunk` (accepted, not used). Of its own: `--exact`, `--seed`, `--export=gcta,grab` |
 | `exportSparseGRM` | a matrix of SAIGE or saige_fast for another program: `--sparseGRMFile`, `--sparseGRMSampleIDFile`, `--format=gcta` (`.grm.sp`, `.grm.id`) or `grab` (`.SparseGRM.txt`), `--famFile` (family IDs for GCTA), `--outputPrefix` |
 | `fitNULLGLMM` | SAIGE's `step1_fitNULLGLMM.R` with the full relationship matrix or a sparse one (`--useSparseGRMtoFitNULL=TRUE --sparseGRMFile --sparseGRMSampleIDFile`), and the variance ratios with a sparse matrix (`--useSparseGRMforVarRatio=TRUE`): `--plinkFile`, `--phenoFile`, `--phenoCol`, `--traitType=binary\|quantitative`, `--covarColList`, `--qCovarColList`, `--sampleIDColinphenoFile`, `--invNormalize`, `--isCovariateOffset`, `--isCovariateTransform`, `--LOCO`, `--isCateVarianceRatio`, `--outputPrefix`, `--nThreads` and the tuning options of the fit, with SAIGE's defaults |
-| `SPAtests` | SAIGE's `step2_SPAtests.R`. The genotype file: `--bedFile`, `--bimFile`, `--famFile` (PLINK 1), `--pgenPrefix` (PLINK 2), `--bgenFile`, `--bgenFileIndex`, `--sampleFile` (BGEN), `--vcfFile`, `--vcfFileIndex`, `--vcfField` (VCF), `--savFile`, `--savFileIndex`, `--vcfField` (SAV). Then `--AlleleOrder`, `--chrom`, `--LOCO`, `--GMMATmodelFile`, `--varianceRatioFile`, `--SAIGEOutputFile`, `--minMAF`, `--minMAC`, `--maxMissing`, `--SPAcutoff`, `--max_MAC_for_ER`, `--is_noadjCov`, `--is_output_moreDetails`, `--is_imputed_data`, `--minInfo`, `--impute_method`, `--dosage_zerod_cutoff`, `--dosage_zerod_MAC_cutoff`, `--markers_per_chunk`, `--idstoIncludeFile`, `--rangestoIncludeFile`, `--nThreads`, and for binary traits SAIGE's approximate Firth estimate of the effect, `--is_Firth_beta`, `--pCutoffforFirth`. With a sparse matrix: `--sparseGRMFile`, `--sparseGRMSampleIDFile`, `--relatednessCutoff`, `--is_fastTest`. The set tests: `--groupFile`, `--annotation_in_groupTest`, `--maxMAF_in_groupTest`, `--maxMAC_in_groupTest`, `--MACCutoff_to_CollapseUltraRare`, `--weights.beta`, `--is_no_weight_in_groupTest`, `--is_single_in_groupTest`, `--is_output_markerList_in_groupTest`, `--markers_per_chunk_in_groupTest`, `--groups_per_chunk`, `--minGroupMAC_in_BurdenTest`, `--r.corr` |
+| `SPAtests` | SAIGE's `step2_SPAtests.R`. The genotype file: `--bedFile`, `--bimFile`, `--famFile` (PLINK 1), `--pgenPrefix` (PLINK 2), `--bgenFile`, `--bgenFileIndex`, `--sampleFile` (BGEN), `--vcfFile`, `--vcfFileIndex`, `--vcfField` (VCF), `--savFile`, `--savFileIndex`, `--vcfField` (SAV). Then `--AlleleOrder`, `--chrom`, `--LOCO`, `--GMMATmodelFile`, `--varianceRatioFile`, `--SAIGEOutputFile`, `--minMAF`, `--minMAC`, `--maxMissing`, `--SPAcutoff`, `--max_MAC_for_ER`, `--is_noadjCov`, `--is_output_moreDetails`, `--is_imputed_data`, `--minInfo`, `--impute_method`, `--dosage_zerod_cutoff`, `--dosage_zerod_MAC_cutoff`, `--markers_per_chunk`, `--idstoIncludeFile`, `--rangestoIncludeFile`, `--nThreads`, and for binary traits SAIGE's approximate Firth estimate of the effect, `--is_Firth_beta`, `--pCutoffforFirth`. Conditioning: `--condition`, `--weights_for_condition`, and of its own `--exact`. With a sparse matrix: `--sparseGRMFile`, `--sparseGRMSampleIDFile`, `--relatednessCutoff`, `--is_fastTest`. The set tests: `--groupFile`, `--annotation_in_groupTest`, `--maxMAF_in_groupTest`, `--maxMAC_in_groupTest`, `--MACCutoff_to_CollapseUltraRare`, `--weights.beta`, `--is_no_weight_in_groupTest`, `--is_single_in_groupTest`, `--is_output_markerList_in_groupTest`, `--markers_per_chunk_in_groupTest`, `--groups_per_chunk`, `--minGroupMAC_in_BurdenTest`, `--r.corr` |
 | `selftest` | three bundled cases against stored results of SAIGE |
 
 In R (`r/saige_fast.R`): `createSparseGRM_fast()`, `read_sparse_grm()`, `export_sparse_grm()`,
@@ -297,6 +326,14 @@ and two SKAT-O calls on a model without covariates differed in the last digit of
 error of 0.6.0 that 0.6.1 fixed. With 0.7.0 all 207 are identical, on 1 and on 8 threads
 ([docs/VALIDATION.md](docs/VALIDATION.md#held-out-review-of-the-firth-estimate)).
 
+Conditioning was reviewed the same way, on 154 calls (1 to 25 markers of every kind, every
+null model, the Firth estimate, the sparse matrix, the formats, `--exact`, the refusals): all
+154 were identical in the first run, on 1 and on 8 threads. The exit status, the `.index` and
+every row were SAIGE's bytes, except the rows saige_fast names as corrected. The reviewer
+predicted those rows on its own from SAIGE's code, and the prediction gave exactly the 2,138
+rows in 96 calls that saige_fast named
+([docs/VALIDATION.md](docs/VALIDATION.md#held-out-review-of-conditioning)).
+
 </details>
 
 <details>
@@ -340,6 +377,7 @@ where its threads are named:
 | Set tests, 400,000 and 800,000 people, 484 genes, SKAT-O | 16 to 31 min (one thread) | 12 to 19 min (one thread), 1 to 2.4 min (32 threads) | 1.4 to 1.9 (one thread) |
 | Step 2 with the Firth estimate, 400,000 and 800,000 people, 8,000 tests | 111 and 189 s (one thread) | 69 and 132 s (one thread), 7.7 and 15 s (32 threads) | 1.6 and 1.4 (one thread) |
 | Set tests with the Firth estimate, 400,000 people, 484 genes, BURDEN | 260 s (one thread) | 24 s (one thread), 12 s (32 threads) | 10.8 (one thread) |
+| Step 2 conditioned on 1 or 5 markers, 400,000 and 800,000 people, 4,000 tests | 58 to 151 s (one thread) | 39 to 102 s (one thread), 6 to 14 s (32 threads) | 1.4 to 1.7 (one thread) |
 
 \* The two programs ran in separate containers that landed on different processor
 generations (at 400,000 saige_fast on the newer, at 800,000 SAIGE), which moves the ratio by
@@ -391,8 +429,9 @@ sparse matrix. Details:
   (`--usePCGwithSparseGRM`), the low-memory leave-one-chromosome-out, the sex-specific
   options. Of step 2 only the single-variant tests (on PLINK 1, PLINK 2, BGEN, VCF and SAV
   files, also with a sparse matrix and `--is_fastTest`) and the set tests of SAIGE-GENE+
-  (BURDEN and SKAT-O), both with the Firth estimate of the effect (`--is_Firth_beta`); not
-  conditioning, the LD matrices of SAIGE-GENE+,
+  (BURDEN and SKAT-O), both with the Firth estimate of the effect (`--is_Firth_beta`), the
+  single-variant tests also conditioned on up to 25 markers (not on BGEN files, where SAIGE
+  itself fails); not conditioning in the set tests, the LD matrices of SAIGE-GENE+,
   `--vcfFilters`, BCF files and VCF files that are not compressed with bgzip, a restart. What is not ported stops with a message.
 * The other genotype formats are read as SAIGE 1.5.3 reads them, with its restrictions: BGEN
   of layout 2 with two alleles, diploid, unphased, 8 bits per probability; a `.pvar` that is
@@ -455,12 +494,16 @@ A sentence to copy if you have used saige_fast:
 
 **The null model and the single-variant tests** (one mode):
 
-> Association tests were performed with SAIGE ([Zhou et al., 2018](https://doi.org/10.1038/s41588-018-0184-y)) using saige_fast v0.7.0, a reimplementation of SAIGE 1.5.3 that reproduces exactly the results SAIGE gives on one thread.
+> Association tests were performed with SAIGE ([Zhou et al., 2018](https://doi.org/10.1038/s41588-018-0184-y)) using saige_fast v0.8.0, a reimplementation of SAIGE 1.5.3 that reproduces exactly the results SAIGE gives on one thread.
+
+**Conditioned on markers (`--condition`), in the default mode:**
+
+> Conditional association tests were performed with SAIGE ([Zhou et al., 2018](https://doi.org/10.1038/s41588-018-0184-y)) using saige_fast v0.8.0, a reimplementation of SAIGE 1.5.3 that reproduces its results on one thread apart from one documented correction: where a marker's own test used no saddlepoint approximation, its conditional saddlepoint approximation is computed from the marker's own values.
 
 **The sparse relationship matrix, with `--exact`:**
 
-> The sparse genetic relationship matrix was computed as in SAIGE ([Zhou et al., 2020](https://doi.org/10.1038/s41588-020-0621-6)) using saige_fast v0.7.0, a reimplementation of `createSparseGRM` of SAIGE 1.5.1 that, run with `--exact` as here, reproduces its output exactly.
+> The sparse genetic relationship matrix was computed as in SAIGE ([Zhou et al., 2020](https://doi.org/10.1038/s41588-020-0621-6)) using saige_fast v0.8.0, a reimplementation of `createSparseGRM` of SAIGE 1.5.1 that, run with `--exact` as here, reproduces its output exactly.
 
 **The sparse relationship matrix, without `--exact` (the default mode):**
 
-> The sparse genetic relationship matrix was computed as in SAIGE ([Zhou et al., 2020](https://doi.org/10.1038/s41588-020-0621-6)) using saige_fast v0.7.0, a reimplementation of `createSparseGRM` of SAIGE 1.5.1 that, in the default mode used here, gives SAIGE's matrix apart from one documented correction: it also compares the one pair of samples that SAIGE skips.
+> The sparse genetic relationship matrix was computed as in SAIGE ([Zhou et al., 2020](https://doi.org/10.1038/s41588-020-0621-6)) using saige_fast v0.8.0, a reimplementation of `createSparseGRM` of SAIGE 1.5.1 that, in the default mode used here, gives SAIGE's matrix apart from one documented correction: it also compares the one pair of samples that SAIGE skips.

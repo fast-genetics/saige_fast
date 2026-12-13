@@ -1,6 +1,6 @@
 [package]
 name = "saige_fast"
-version = "0.7.0"
+version = "0.8.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 description = "Three steps of SAIGE with SAIGE's files: the sparse relationship matrix, the null model and the single-variant tests, faster"
@@ -19,6 +19,11 @@ fast_boost = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.23.
 fast_cholmod = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.23.0" }
 flate2 = "1"
 ruzstd = "0.8"
+
+[features]
+# validation only: the inputs of the corrected conditional saddlepoint approximations, into
+# $SAIGE_FAST_COND_DUMP (validation/step2/check_corrected_spa.R)
+cond_dump = []
 
 [profile.release]
 opt-level = 3

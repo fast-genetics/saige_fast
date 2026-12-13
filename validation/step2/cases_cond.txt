@@ -1,0 +1,164 @@
+# The step 2 cases of the single-variant tests conditioned on markers (--condition) on SAIGE's
+# example files: a name, the step 1 case whose model is used (validation/step1/cases.txt), then
+# the options. @SMALL is the PLINK fileset of 100 markers (rs1 ... rs100, all on chromosome 1,
+# rs<k> at position k), @V100 the same markers as a VCF (IDs 1:<k>:A:C), $PG/g100 as a PLINK 2
+# fileset. $CI is the directory of make_cond_inputs.sh. The cases c14_ take their models from
+# validation/step2/models_sparse.txt (S1 = their directory), c16_strong from the simulated
+# cohort of 50,000 (S1 = its step 1 models, FILESET = make_strong_markers.R's fileset).
+#
+# c01: one marker of a PLINK fileset (q = 1: pinv of a 1 x 1 matrix), binary and quantitative
+c01_b_rs13	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs13
+c01_q_rs13	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs13
+c01_b_rs30_more	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs30 --is_output_moreDetails=TRUE
+c01_q_noloco	q_noloco	@SMALL --LOCO=FALSE --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs79
+# the marker stored first in the fileset is read where the conditioning pass left the file (SAIGE_NOTES 14)
+c01_b_rs1	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs1
+c01_b_rs2	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs2
+c01_q_rs14	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs14
+c01_b_rs99	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs99
+c01_b_rs100	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs100
+c01_q_rs100	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs100
+c01_q_rs98_rs1	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs98,rs1
+c01_q_rs5_rs13	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs5,rs13
+c01_q_rs13_rs5	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs13,rs5
+# c02: 2, 3 and 5 markers in the order of the file and reversed (the rows of P1Mat and P2Mat, pinv by the SVD)
+c02_b_2	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs13,rs79
+c02_b_2r	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs79,rs13
+c02_b_3	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs13,rs30,rs79
+c02_b_5	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs4,rs15,rs30,rs50,rs79
+c02_b_5r	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs79,rs50,rs30,rs15,rs4
+c02_q_2	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs13,rs79
+c02_q_3	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs30,rs13,rs79
+c02_q_5r	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs79,rs50,rs30,rs15,rs4
+# c03: SAIGE's own commands (extdata/cmd.sh): VCF, quantitative; BGEN with and without the set tests (SAIGE stops in R)
+c03_vcf_q	q_default	@V100 --chrom=1 --minMAF=0 --minMAC=20 --is_output_moreDetails=TRUE --condition=1:13:A:C,1:79:A:C
+c03_bgen_q	q_default	@B100 --chrom=1 --minMAF=0 --minMAC=0.5 --condition=1:13:A:C
+c03_bgen_b2	b_default	@B100 --chrom=1 --minMAF=0 --minMAC=0.5 --condition=1:13:A:C,1:79:A:C
+c03_bgen_group	q_default	@B100 --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$IN/group_new_chrposa1a2.txt --annotation_in_groupTest=lof,missense:lof,missense:lof:synonymous --maxMAF_in_groupTest=0.0001,0.001,0.01 --condition=1:30:A:C,1:79:A:C
+# c04: the other formats: PLINK 2 (CHROM:POS:REF:ALT), VCF with GT and DS, SAV
+c04_pgen_b	b_default	--pgenPrefix=$PG/g100 --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --condition=1:13:A:C,1:79:A:C
+c04_pgen_q	q_default	--pgenPrefix=$PG/g100 --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --condition=1:30:A:C
+c04_pgen_rev	b_default	--pgenPrefix=$PG/g100 --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --condition=1:79:A:C,1:13:A:C
+c04_pgen_ids	b_default	--pgenPrefix=$PG/g100 --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --idstoIncludeFile=$IN/includeID.list_1 --condition=1:30:A:C
+c04_pgen_bimid	b_default	--pgenPrefix=$PG/g100 --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs30
+c04_vcf_b	b_default	@V100 --chrom=1 --minMAF=0 --minMAC=0.5 --condition=1:13:A:C,1:79:A:C
+c04_vcf_one_b	b_default	@V100 --chrom=1 --minMAF=0 --minMAC=0.5 --condition=1:30:A:C --is_output_moreDetails=TRUE
+c04_vcf_one_q	q_default	@V100 --chrom=1 --minMAF=0 --minMAC=0.5 --condition=1:79:A:C
+c04_vcfds_q	q_default	--vcfFile=$IN/dosage_10markers.vcf.gz --vcfFileIndex=$IN/dosage_10markers.vcf.gz.csi --vcfField=DS --chrom=1 --minMAF=0 --minMAC=0.5 --condition=1:10:A:C,1:15:A:C
+c04_vcfds_far	b_default	--vcfFile=$IN/dosage_10markers.vcf.gz --vcfFileIndex=$IN/dosage_10markers.vcf.gz.csi --vcfField=DS --chrom=1 --minMAF=0 --minMAC=0.5 --condition=1:40000000:A:C
+c04_sav_q	q_default	--savFile=$IN/dosage_10markers.sav --savFileIndex=$IN/dosage_10markers.sav.s1r --vcfField=DS --chrom=1 --minMAF=0 --minMAC=0.5 --condition=1:10:A:C,1:15:A:C
+c04_sav_one_b	b_default	--savFile=$IN/dosage_10markers.sav --savFileIndex=$IN/dosage_10markers.sav.s1r --vcfField=DS --chrom=1 --minMAF=0 --minMAC=0.5 --is_imputed_data=TRUE --condition=1:12:A:C
+# c05: VCF lists that lose markers: out of the order of the file, absent, on another chromosome
+c05_rev	q_default	@V100 --chrom=1 --minMAF=0 --minMAC=0.5 --condition=1:79:A:C,1:13:A:C
+c05_rev_b	b_default	@V100 --chrom=1 --minMAF=0 --minMAC=0.5 --condition=1:79:A:C,1:30:A:C,1:13:A:C
+c05_absent	q_default	@V100 --chrom=1 --minMAF=0 --minMAC=0.5 --condition=1:13:A:C,1:5000:A:C
+c05_absent_mid	q_default	@V100 --chrom=1 --minMAF=0 --minMAC=0.5 --condition=1:13:A:C,1:80:A:C,1:79:A:C
+c05_allabsent	b_default	@V100 --chrom=1 --minMAF=0 --minMAC=0.5 --condition=1:5000:A:C,1:5001:A:C
+c05_oneabsent	q_default	@V100 --chrom=1 --minMAF=0 --minMAC=0.5 --condition=1:5000:A:C
+c05_bimid	q_default	@V100 --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs13
+c05_otherchr	b_default	--vcfFile=$IN/genotype_100markers_2chr.vcf.gz --vcfFileIndex=$IN/genotype_100markers_2chr.vcf.gz.csi --vcfField=GT --chrom=2 --minMAF=0 --minMAC=0.5 --condition=1:13:A:C
+# c06: PLINK: the markers that are not found stop the run (also through --chrom and the lists of markers), and what passes
+c06_absent	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs99999
+c06_absent2	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs13,rs99999
+c06_chrom	b_default	@SMALL --chrom=2 --minMAF=0 --minMAC=0.5 --condition=rs13
+c06_ids	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --idstoIncludeFile=$IN/includeID.list_1 --condition=rs79
+c06_ids_in	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --idstoIncludeFile=$CI/ids_small.txt --condition=rs30
+c06_ranges	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --rangestoIncludeFile=$IN/includerange_oneline.txt --condition=rs13
+c06_twice	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs13,rs13
+c06_dupbim	b_default	--bedFile=$CI/dupid.bed --bimFile=$CI/dupid.bim --famFile=$CI/dupid.fam --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs13
+c06_dupbim_absent	b_default	--bedFile=$CI/dupid.bed --bimFile=$CI/dupid.bim --famFile=$CI/dupid.fam --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs13,rs99999
+c06_comma	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=,
+c06_lead	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=,rs13
+c06_trail	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs13,
+c06_empty	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=
+c06_vcfid	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=1:13:A:C
+# c07: VCF and SAV with a list of markers or of ranges: the iterator of the conditioning markers takes the place of the list
+c07_vcf_ids	b_default	@V100 --chrom=1 --minMAF=0 --minMAC=0.5 --idstoIncludeFile=$IN/includeID.list_1 --condition=1:13:A:C
+c07_vcf_ids2	q_default	@V100 --chrom=1 --minMAF=0 --minMAC=0.5 --idstoIncludeFile=$IN/includeID.list_1 --condition=1:13:A:C,1:79:A:C
+c07_vcf_range	b_default	@V100 --chrom=1 --minMAF=0 --minMAC=0.5 --rangestoIncludeFile=$IN/includerange_oneline.txt --condition=1:13:A:C
+c07_sav_ids	q_default	--savFile=$IN/dosage_10markers.sav --savFileIndex=$IN/dosage_10markers.sav.s1r --vcfField=DS --chrom=1 --minMAF=0 --minMAC=0.5 --idstoIncludeFile=$IN/includeID.list_1 --condition=1:12:A:C
+# c08: the marker tested is the conditioning marker (rare, flipped, with missing genotypes)
+c08_self_rare	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs85
+c08_self_flip	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --AlleleOrder=ref-first --condition=rs30
+c08_self_flip_q	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --AlleleOrder=ref-first --condition=rs26,rs97
+c08_self_miss	b_default	--vcfFile=$IN/genotype_10markers.missingness.vcf.gz --vcfFileIndex=$IN/genotype_10markers.missingness.vcf.gz.csi --vcfField=GT --chrom=1 --minMAF=0 --minMAC=0.5 --condition=1:4:A:C
+# c09: no filter on the conditioning markers: markers the filters drop, flipped ones, dosages, the imputation of missing genotypes
+c09_dropped	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs2,rs5,rs13
+c09_dropped_q	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs6,rs7,rs30
+c09_minmac	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=10 --condition=rs13,rs30
+c09_maxmiss	q_default	--vcfFile=$IN/genotype_10markers.missingness.vcf.gz --vcfFileIndex=$IN/genotype_10markers.missingness.vcf.gz.csi --vcfField=GT --chrom=1 --minMAF=0 --minMAC=0.5 --maxMissing=0 --condition=1:4:A:C,1:9:A:C
+c09_reffirst	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --AlleleOrder=ref-first --condition=rs13,rs79
+c09_imputed	b_default	--vcfFile=$IN/dosage_10markers.vcf.gz --vcfFileIndex=$IN/dosage_10markers.vcf.gz.csi --vcfField=DS --chrom=1 --minMAF=0 --minMAC=0.5 --is_imputed_data=TRUE --dosage_zerod_cutoff=0.3 --dosage_zerod_MAC_cutoff=50 --condition=1:11:A:C,1:12:A:C
+c09_mean	q_default	--vcfFile=$IN/genotype_10markers.missingness.vcf.gz --vcfFileIndex=$IN/genotype_10markers.missingness.vcf.gz.csi --vcfField=GT --chrom=1 --minMAF=0 --minMAC=0.5 --impute_method=mean --condition=1:4:A:C,1:10:A:C
+c09_minor	b_default	--vcfFile=$IN/genotype_10markers.missingness.vcf.gz --vcfFileIndex=$IN/genotype_10markers.missingness.vcf.gz.csi --vcfField=GT --chrom=1 --minMAF=0 --minMAC=0.5 --impute_method=minor --condition=1:4:A:C,1:9:A:C
+c09_bestguess	b_default	--vcfFile=$IN/genotype_10markers.missingness.vcf.gz --vcfFileIndex=$IN/genotype_10markers.missingness.vcf.gz.csi --vcfField=GT --chrom=1 --minMAF=0 --minMAC=0.5 --condition=1:4:A:C,1:9:A:C,1:10:A:C
+# c10: conditioning markers of the exact test (MAC at most 4), binary
+c10_er	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs9,rs13
+c10_er_off	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --max_MAC_for_ER=0 --condition=rs9,rs13
+c10_er_pgen	b_default	--pgenPrefix=$PG/g100 --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --condition=1:28:A:C,1:56:A:C
+# c11: rank deficient matrices, and the number of markers up to 25 (above it saige_fast refuses)
+c11_dup3	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs13,rs13,rs79
+c11_const	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs13,rs1,rs79
+c11_q24	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs4,rs12,rs14,rs15,rs17,rs20,rs22,rs23,rs26,rs27,rs29,rs30,rs31,rs33,rs37,rs38,rs48,rs50,rs54,rs57,rs64,rs66,rs68,rs71
+c11_q25	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs4,rs12,rs14,rs15,rs17,rs20,rs22,rs23,rs26,rs27,rs29,rs30,rs31,rs33,rs37,rs38,rs48,rs50,rs54,rs57,rs64,rs66,rs68,rs71,rs75
+c11_q25_b	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs79,rs75,rs71,rs68,rs66,rs64,rs57,rs54,rs50,rs48,rs38,rs37,rs33,rs31,rs30,rs29,rs27,rs26,rs23,rs22,rs20,rs17,rs15,rs14,rs12
+c11_q26	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs4,rs12,rs14,rs15,rs17,rs20,rs22,rs23,rs26,rs27,rs29,rs30,rs31,rs33,rs37,rs38,rs48,rs50,rs54,rs57,rs64,rs66,rs68,rs71,rs75,rs79
+# c12: --weights_for_condition (no effect on the single-variant tests; its length and its numbers are checked)
+c12_w12	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs13,rs79 --weights_for_condition=1,2
+c12_w00	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs13,rs79 --weights_for_condition=0,0
+c12_wlen	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs13,rs79 --weights_for_condition=1
+c12_wtext	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs13,rs79 --weights_for_condition=1,a
+c12_wempty	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs13,rs79 --weights_for_condition=1,,
+c12_wnocond	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --weights_for_condition=1,2,3
+c12_wvcf	q_default	@V100 --chrom=1 --minMAF=0 --minMAC=0.5 --condition=1:79:A:C,1:13:A:C --weights_for_condition=1
+# c13: the model of the chromosome left out, without it, and conditioning markers of another chromosome
+c13_noloco	b_default	@SMALL --LOCO=FALSE --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs13,rs79
+c13_big	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs3,rs4
+c13_big_noloco	q_default	@BIG --LOCO=FALSE --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs7,rs3
+c13_vcf_chr2	q_default	--vcfFile=$IN/genotype_100markers_2chr.vcf.gz --vcfFileIndex=$IN/genotype_100markers_2chr.vcf.gz.csi --vcfField=GT --chrom=2 --minMAF=0 --minMAC=0.5 --condition=1:30:A:C,2:91:A:C
+# c14: the sparse relationship matrix (models of validation/step2/models_sparse.txt), the test without covariates
+c14_sparse_b	v_b	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs30,rs79 @SPGRM
+c14_sparse_q	v_q	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs13,rs30 @SPGRM
+c14_sparse_fast	v_b	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE --condition=rs13,rs38 @SPGRM
+c14_sparse_noadj	v_b	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --is_noadjCov=TRUE --condition=rs30,rs79 @SPGRM
+c14_sparse_psadj	s_b_novr	@SMALL --chrom=1 --LOCO=FALSE --minMAF=0 --minMAC=0.5 --condition=rs13,rs79 @NOVR @SPGRM
+c14_sparse_vcf	v_q	@V100 --chrom=1 --minMAF=0 --minMAC=0.5 --condition=1:30:A:C @SPGRM
+c14_noadj	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --is_noadjCov=TRUE --condition=rs30,rs79
+c14_noadj_fast	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --is_noadjCov=TRUE --is_fastTest=TRUE --condition=rs30,rs79
+c14_fast_full	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --is_fastTest=TRUE --condition=rs30
+# c15: the variance ratios: by count category, one ratio
+c15_cate	b_catevr	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs13,rs30
+c15_cate_q	q_catevr	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs17,rs79
+# c16: the conditional saddlepoint approximation (also with logarithms on the cohort of 50,000), other cut-offs
+c16_spa	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs4 --is_output_moreDetails=TRUE
+c16_spa_cut1	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --SPAcutoff=1 --condition=rs13
+c16_spa_cut5	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --SPAcutoff=5 --condition=rs38
+c16_strong_null	full_binary	@BIG --LOCO=FALSE --minMAF=0 --minMAC=0.5 --condition=st_null
+c16_strong_case	full_binary	@BIG --LOCO=FALSE --minMAF=0 --minMAC=0.5 --condition=st_case200,st_rare3 --is_output_moreDetails=TRUE
+# c17: a conditional statistic above SPAcutoff^2 while the unconditional test ran no saddlepoint
+# approximation (the exact test, or a statistic at most the cut-off): SAIGE uses values never set for
+# the marker. saige_fast corrects these rows (corrected_rows_cond.tsv lists them; most binary cases
+# above have some), and with --exact stops at the first, the chunks finished before written. Without
+# those markers, the same bytes in both modes.
+c17_cut05_rs38	b_default	@SMALL --LOCO=FALSE --chrom=1 --minMAF=0 --minMAC=0.5 --SPAcutoff=0.5 --condition=rs38
+c17_cut05_rs38_exact	b_default	@SMALL --LOCO=FALSE --chrom=1 --minMAF=0 --minMAC=0.5 --SPAcutoff=0.5 --condition=rs38 --exact=TRUE
+c17_cut05_rs38_excl_exact	b_default	@SMALL --LOCO=FALSE --chrom=1 --minMAF=0 --minMAC=0.5 --SPAcutoff=0.5 --condition=rs38 --idstoIncludeFile=$CI/no_c17.txt --exact=TRUE
+c17_er_exact	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --condition=rs13 --exact=TRUE
+c17_vcf_exact	b_default	@V100 --chrom=1 --minMAF=0 --minMAC=0.5 --markers_per_chunk=1000 --condition=1:13:A:C,1:79:A:C --exact=TRUE
+c17_big_noer	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --max_MAC_for_ER=0 --condition=rs3,rs4
+c17_big_noer_exact	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --max_MAC_for_ER=0 --condition=rs3,rs4 --exact=TRUE
+c17_chunks_exact	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --max_MAC_for_ER=0 --markers_per_chunk=1000 --idstoIncludeFile=$CI/big_no_109_641.txt --condition=rs1,rs4 --exact=TRUE
+# c18: the columns of the line, the chunks of markers
+c18_imputed	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --is_imputed_data=TRUE --condition=rs13,rs79
+c18_imputed_q	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --is_imputed_data=TRUE --is_output_moreDetails=TRUE --condition=rs13,rs79
+c18_chunks	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --markers_per_chunk=1000 --condition=rs1,rs4 --is_output_moreDetails=TRUE
+c18_chunks_q	q_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --markers_per_chunk=1000 --condition=rs4,rs3
+c18_vcf_chunks	q_default	@V100 --chrom=1 --minMAF=0 --minMAC=0.5 --markers_per_chunk=1000 --condition=1:13:A:C,1:30:A:C,1:79:A:C
+# c19: VCF with two and three conditioning markers
+c19_vcf3	q_default	@V100 --chrom=1 --minMAF=0 --minMAC=0.5 --condition=1:13:A:C,1:30:A:C,1:79:A:C
+c19_vcf3_b	b_default	@V100 --chrom=1 --minMAF=0 --minMAC=0.5 --condition=1:13:A:C,1:30:A:C,1:79:A:C
+# c20: the Firth estimate with conditioning: first the estimate, then the conditional test
+c20_firth_all	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=1 --condition=rs13
+c20_firth_default	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --condition=rs38,rs79
+c20_firth_half	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=0.5 --condition=rs3,rs4
+c20_firth_vcf	b_default	@V100 --chrom=1 --minMAF=0 --minMAC=0.5 --is_Firth_beta=TRUE --pCutoffforFirth=1 --condition=1:13:A:C,1:38:A:C

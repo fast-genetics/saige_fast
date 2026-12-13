@@ -437,3 +437,85 @@ fn the_firth_estimate_gives_the_files_of_saige() {
     let _ = std::fs::remove_dir_all(&dir);
     assert!(bad.is_empty(), "different from SAIGE 1.5.3: {bad:?}");
 }
+
+/// Step 2 conditioned on markers (validation/step2/cases_small_cond.txt; SAIGE's files in
+/// tests/key/step12/s2c), on one and on three threads, in both modes. The rows whose conditional
+/// saddlepoint approximation SAIGE computes from values it never set are listed in
+/// validation/step2/corrected_rows_small_cond.tsv (found from SAIGE's files by
+/// validation/step2/corrected_rows.py). The default mode corrects exactly these rows: every other
+/// line, the `.index` and the exit status are SAIGE's. `--exact` stops at the first of them and
+/// leaves SAIGE's lines of the chunks finished before; where a case has none, it is the default.
+#[test]
+fn conditioning_gives_the_files_of_saige_except_the_corrected_rows() {
+    let dir = scratch("s2c");
+    let g = format!("{KEY}/sparse_relatednessCutoff_0.125_1000_randomMarkersUsed.sparseGRM.mtx");
+    let listed = std::fs::read_to_string(format!("{}/validation/step2/corrected_rows_small_cond.tsv", env!("CARGO_MANIFEST_DIR"))).unwrap();
+    let mut corrected: HashMap<String, Vec<(usize, String)>> = HashMap::new();
+    for l in listed.lines().skip(1) {
+        let f: Vec<&str> = l.split('\t').collect();
+        corrected.entry(f[0].to_string()).or_default().push((f[1].parse().unwrap(), f[2].to_string()));
+    }
+    let mut bad = Vec::new();
+    let mut n_corrected = 0;
+    for c in cases("step2/cases_small_cond.txt") {
+        let (name, model) = (&c[0], &c[1]);
+        let no_ratios = c.iter().any(|w| w == "@NOVR");
+        let words: Vec<String> = c[2..].iter().filter(|w| *w != "@NOVR").flat_map(|w| match w.as_str() {
+            "@BIG" => vec![format!("--bedFile={KEY}/small.bed")],
+            "@SPGRM" => vec![format!("--sparseGRMFile={g}"), format!("--sparseGRMSampleIDFile={g}.sampleIDs.txt")],
+            _ => vec![w.replace("$PG", &format!("{KEY}/fmt"))],
+        }).collect();
+        let key = format!("{KEY}/s2c/{name}.txt");
+        let stops = std::fs::read_to_string(format!("{KEY}/s2c/{name}.exit")).unwrap().trim() != "0";
+        let want = std::fs::read(&key).ok();
+        let rows = corrected.get(name.as_str()).cloned().unwrap_or_default();
+        n_corrected += rows.len();
+        let ids: Vec<String> = rows.iter().map(|(_, id)| id.clone()).collect();
+        for exact in [false, true] {
+            for threads in [1, 3] {
+                let mut a = options(&words);
+                a.entry("AlleleOrder".into()).or_insert("alt-first".into());
+                a.entry("LOCO".into()).or_insert("TRUE".into());
+                // the model file of svb is, byte for byte, the one of sb_default: only the variance ratios differ
+                let rda = if model == "svb" { "sb_default" } else { model.as_str() };
+                a.insert("GMMATmodelFile".into(), format!("{KEY}/s1/{rda}.rda"));
+                if !no_ratios { a.insert("varianceRatioFile".into(), format!("{KEY}/s1/{model}.varianceRatio.txt")); }
+                a.insert("nThreads".into(), threads.to_string());
+                if exact { a.insert("exact".into(), "TRUE".into()); }
+                let out = format!("{dir}/{name}.txt");
+                let _ = std::fs::remove_file(&out);
+                let _ = std::fs::remove_file(format!("{out}.index"));
+                a.insert("SAIGEOutputFile".into(), out.clone());
+                let (r, got_ids) = saige_fast::step2::run_corrected(a);
+                let what = format!("{name}, {threads} thread(s){}", if exact { ", --exact" } else { "" });
+                let got = std::fs::read(&out).ok();
+                if exact && !rows.is_empty() {
+                    // a stop at the first corrected row, with SAIGE's lines before it (whole chunks)
+                    let (line, id) = &rows[0];
+                    let stopped = matches!(&r, Err(e) if e.starts_with(&format!("marker {id}: ")));
+                    let (got, want) = (got.unwrap_or_default(), want.clone().unwrap_or_default());
+                    let lines = got.iter().filter(|&&b| b == b'\n').count();
+                    if !stopped || !got_ids.is_empty() || !want.starts_with(&got) || lines >= *line || got.is_empty() {
+                        bad.push(format!("{what}: not the stop at {id} ({r:?}, {lines} lines)"));
+                    }
+                    continue;
+                }
+                if r.is_err() != stops { bad.push(format!("{what}: {r:?}, SAIGE {}", if stops { "stops" } else { "does not stop" })); }
+                if got_ids != ids { bad.push(format!("{what}: corrected {got_ids:?}, listed {ids:?}")); }
+                // every line SAIGE's, except the corrected rows
+                let differ = match (&got, &want) {
+                    (Some(a), Some(b)) => {
+                        let (la, lb): (Vec<&[u8]>, Vec<&[u8]>) = (a.split(|&c| c == b'\n').collect(), b.split(|&c| c == b'\n').collect());
+                        la.len() != lb.len() || la.iter().zip(&lb).enumerate().any(|(k, (x, y))| x != y && !rows.iter().any(|(l, _)| *l == k + 1))
+                    }
+                    (a, b) => a != b,
+                };
+                if differ { bad.push(format!("{what}: the result file outside the corrected rows")); }
+                if !same_index(&key, &out) { bad.push(format!("{what}: the index file")); }
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(n_corrected > 0, "no corrected rows listed");
+    assert!(bad.is_empty(), "different from SAIGE 1.5.3: {bad:?}");
+}

@@ -680,6 +680,50 @@ took 17 ms and made a fit about three times slower than SAIGE's in the first bui
 on one thread, and 11 to 19 s on 32 threads where SAIGE needs 99 to 173 s. At the default
 cut-off, where about one marker in a hundred gets the estimate, the fits hardly matter.
 
+### Conditioning on markers, 400,000 and 800,000 people
+
+The cohorts of "Step 2, the single-variant tests" with their full-matrix models,
+`--LOCO=FALSE --minMAF=0 --minMAC=0.5`, the first 4,000 markers, conditioned on the first
+causal marker of the trait among them (1 marker) and on the first five (5 markers), binary
+and quantitative. To reach the rows that saige_fast corrects (SAIGE_NOTES.md, 14.2), which
+need markers of the exact test, also the first 4,000 markers of the cohorts with a
+sequencing spectrum of "The set tests of SAIGE-GENE+" (the binary trait, conditioned on the
+marker of largest minor allele count among them and on the five largest). Each program in a
+container of its own, under `/usr/bin/time`, with the inputs copied to local disk first:
+SAIGE and saige_fast on one thread in containers of 2 cores, saige_fast on 32 threads in
+containers of 32 cores. CPU is user plus system time.
+
+| People | Markers | Trait | Conditioning markers | SAIGE, 1 thread: CPU | wall | peak | saige_fast, 1 thread: CPU | wall | peak | saige_fast, 32 threads: CPU | wall | peak | Files |
+|---:|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 400,000 | common | binary | 1 | 74 s | 75 s | 0.88 GB | 50 s | 51 s | 0.40 GB | 125 s | 6.5 s | 1.97 GB | same bytes |
+| 400,000 | common | binary | 5 | 82 s | 82 s | 0.88 GB | 53 s | 54 s | 0.41 GB | 132 s | 6.4 s | 1.98 GB | same bytes |
+| 400,000 | common | quantitative | 1 | 58 s | 60 s | 0.53 GB | 39 s | 40 s | 0.40 GB | 106 s | 6.0 s | 1.92 GB | same bytes |
+| 400,000 | common | quantitative | 5 | 64 s | 64 s | 0.58 GB | 46 s | 47 s | 0.41 GB | 133 s | 6.1 s | 1.94 GB | same bytes |
+| 800,000 | common | binary | 1 | 143 s | 146 s | 1.42 GB | 82 s | 84 s | 0.77 GB | 293 s | 13.8 s | 3.90 GB | same bytes |
+| 800,000 | common | binary | 5 | 151 s | 153 s | 1.42 GB | 102 s | 103 s | 0.81 GB | 329 s | 14.0 s | 3.96 GB | same bytes |
+| 800,000 | common | quantitative | 1 | 117 s | 120 s | 0.73 GB | 70 s | 72 s | 0.75 GB | 274 s | 12.5 s | 3.84 GB | same bytes |
+| 800,000 | common | quantitative | 5 | 120 s | 121 s | 0.82 GB | 83 s | 84 s | 0.81 GB | 318 s | 13.4 s | 3.90 GB | same bytes |
+| 400,000 | rare | binary | 1 | 54 s | 54 s | 0.89 GB | 15 s | 15 s | 0.39 GB | 44 s | 3.2 s | 1.84 GB | same bytes except 4 corrected rows |
+| 400,000 | rare | binary | 5 | 52 s | 53 s | 0.89 GB | 20 s | 20 s | 0.42 GB | 52 s | 3.4 s | 1.87 GB | same bytes except 4 corrected rows |
+| 800,000 | rare | binary | 1 | 67 s | 68 s | 1.42 GB | 38 s | 39 s | 0.77 GB | 103 s | 6.5 s | 3.54 GB | same bytes except 6 corrected rows |
+| 800,000 | rare | binary | 5 | 68 s | 69 s | 1.42 GB | 39 s | 39 s | 0.83 GB | 127 s | 6.7 s | 3.60 GB | same bytes except 5 corrected rows |
+
+All runs on AMD Zen 3 (family 25, model 1); saige_fast 0.8.0. "Same bytes" is the result
+file and the `.index`, on 1 and on 32 threads. In the runs on the cohorts with common markers
+no row is corrected (none of their markers takes the exact test). On the cohorts with a
+sequencing spectrum (2,519 to 2,623 markers pass the filters, about 140 of them with at most
+four copies of the allele) 19 rows are corrected over the four runs, each announced by a line
+`Note:`, and every other row and the `.index` are SAIGE's. 17 of the 19 corrected rows are
+SAIGE's bytes too: there saige_fast's approximation does not converge (one or two copies of the allele)
+and it prints the chi-squared p-value, which is what SAIGE printed as well; 2 (the marker with
+three copies, at 800,000 people) differ. As in every PLINK run with conditioning (SAIGE_NOTES.md, 14.1), the row of the first marker of the fileset holds
+the genotypes of the marker after the last conditioning marker, in both programs (at
+400,000 people the row `s1` of the run with `s8` has the allele count of `s9`).
+
+Conditioning adds little: going from 1 to 5 markers costs SAIGE 3 to 8 s and saige_fast 3 to
+20 s on one thread, for the products of each marker with the matrices of the conditioning
+markers. The rest is the score test, as without conditioning.
+
 ### What this says
 
 * **Step 1** is where the time of an analysis goes, and it grows with people times markers
@@ -704,4 +748,5 @@ cut-off, where about one marker in a hundred gets the estimate, the fits hardly 
 `fitNULLGLMM_fast()` and `SPAGMMATtest_fast()` start the program and return nothing, as
 SAIGE's functions do. On the bundled data set (240 people) step 1 took 0.3 to 0.5 s against
 1.1 to 1.9 s for `SAIGE::fitNULLGLMM()`, and step 2 0.1 to 0.2 s against 2.1 to 4.8 s
-(`validation/step12_from_r.R`); for real cohorts the times are those of the tables above.
+(`validation/step12_from_r.R`); step 2 conditioned on two markers (its sixth case, 0.8.0)
+under 0.1 s against 3.9 s. For real cohorts the times are those of the tables above.

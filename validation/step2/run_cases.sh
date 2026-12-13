@@ -11,6 +11,11 @@
 # S1B: a second directory of step 1 results, for the models that are not in the first.
 # SETS: the directory of make_set_inputs.sh, for the cases with $SETS.
 # FI: the directory of make_small_firth.py, for the cases with @FIRTH (its fileset) and $FI.
+# CI: the directory of make_cond_inputs.sh, for the conditioning cases with $CI.
+# CORR: the rows saige_fast corrects (corrected_rows.py: case, line, MarkerID), for the fast mode:
+#   a case listed there is compared with SAIGE's file in every other line, and its lines Note:
+#   must name exactly those markers; with --exact it must stop at the first of them, and
+#   leave a result file that is SAIGE's up to there. SAIGE runs every case without --exact.
 set -u
 FILESET=${FILESET:-}
 # PG: the directory of the PGEN filesets (validation/step2/make_pgen_inputs.sh), for the cases with $PG
@@ -26,6 +31,8 @@ THREADS=${THREADS:-1}
 S1B=${S1B:-}
 SETS=${SETS:-}
 FI=${FI:-}
+CI=${CI:-}
+CORR=${CORR:-}
 HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$OUT"
 W=${TMPDIR:-/tmp}/step2_$MODE; mkdir -p "$W"
@@ -47,6 +54,7 @@ one() {
   opts=${opts//@V100/--vcfFile=$IN/genotype_100markers.vcf.gz --vcfFileIndex=$IN/genotype_100markers.vcf.gz.csi --vcfField=GT}
   opts=${opts//@FIRTH/--bedFile=$FI/firth.bed --bimFile=$FI/firth.bim --famFile=$FI/firth.fam}
   opts=${opts//\$FI/$FI}
+  opts=${opts//\$CI/$CI}
   opts=${opts//\$IN/$IN}
   opts=${opts//\$SETS/$SETS}
   opts=${opts//\$PG/$PG}
@@ -66,7 +74,8 @@ one() {
   if [ "$MODE" = original ]; then
     prog=step2_SPAtests.R
     case "$opts" in *--pval_cutoff_for_fastTest=*) prog="Rscript $W/step2_SPAtests_cutoff.R" ;; esac
-    ( cd /app && pixi run $prog $opts --nThreads=1 --SAIGEOutputFile=$W/$name.txt ) > $W/$name.log 2>&1
+    sopts=$(echo "$opts" | sed -e 's/--exact=[A-Za-z]*//g' -e 's/--exact\b//g')
+    ( cd /app && pixi run $prog $sopts --nThreads=1 --SAIGEOutputFile=$W/$name.txt ) > $W/$name.log 2>&1
     e=$?
     echo $e > $OUT/$name.exit
     cp $W/$name.log $OUT/
@@ -81,7 +90,31 @@ one() {
     e=$?
     want=$(cat $OUT/$name.exit 2>/dev/null || echo "?")
     r="exit $e (SAIGE $want)"
-    if [ -e $OUT/$name.txt ]; then
+    rows=""; [ -n "$CORR" ] && rows=$(awk -F'\t' -v c="$name" '$1 == c {print $2 ":" $3}' "$CORR")
+    exact=0; case "$opts" in *--exact=TRUE*|*--exact\ *|*--exact) exact=1 ;; esac
+    if [ -n "$rows" ] && [ $exact = 1 ]; then
+      # the exact mode: a stop at the first corrected row, SAIGE's lines before it
+      first=${rows%%$'\n'*}; fline=${first%%:*}; fid=${first#*:}
+      got=$(wc -c < $W/$name.txt 2>/dev/null || echo 0)
+      if [ $e = 1 ] && grep -q "marker $fid: the conditional test statistic" $W/$name.log && [ $got -gt 0 ] \
+         && cmp -s $W/$name.txt <(head -c $got $OUT/$name.txt) && [ $(wc -l < $W/$name.txt) -lt $fline ]; then
+        echo "$name: $r; exact mode: stopped at $fid, the first corrected row, with SAIGE's first $(wc -l < $W/$name.txt) lines, $(( $(date +%s) - t0 )) s"
+      else
+        echo "$name: $r; exact mode DIFFERENT (stop at $fid expected): $(tail -1 $W/$name.log | cut -c1-160)"
+      fi
+      return
+    fi
+    if [ -n "$rows" ] && [ -e $OUT/$name.txt ] && [ -e $W/$name.txt ]; then
+      # every line SAIGE's except the corrected rows, and a line Note: for each of them
+      lines=$(echo "$rows" | cut -d: -f1 | tr '\n' ' ')
+      read bad dif < <(awk -v rows="$lines" 'BEGIN { n = split(rows, a, " "); for (i = 1; i <= n; i++) ok[a[i]] = 1 }
+        FNR == NR { x[FNR] = $0; nx = FNR; next } { ny = FNR; if (x[FNR] != $0) { if (FNR in ok) d++; else bad++ } }
+        END { if (nx != ny) bad++; print bad + 0, d + 0 }' $OUT/$name.txt $W/$name.txt)
+      notes=$(grep -o "^Note: marker [^:]*" $W/$name.log | sed 's/^Note: marker //' | tr '\n' ' ')
+      ids=$(echo "$rows" | cut -d: -f2 | tr '\n' ' ')
+      if [ "$bad" = 0 ] && [ "$notes" = "$ids" ]; then r="$r; results the same bytes except $(echo "$rows" | wc -l) corrected rows ($dif of them differ)"
+      else r="$r; results DIFFERENT outside the corrected rows ($bad lines; notes: $notes; listed: $ids)"; fi
+    elif [ -e $OUT/$name.txt ]; then
       if cmp -s $W/$name.txt $OUT/$name.txt; then r="$r; results the same bytes"
       else r="$r; results DIFFERENT ($(cmp $W/$name.txt $OUT/$name.txt 2>&1 | head -1 | sed 's/.*differ: //'); lines $(wc -l < $W/$name.txt 2>/dev/null) and $(wc -l < $OUT/$name.txt))"; fi
     else [ -s $W/$name.txt ] && r="$r; results written, SAIGE wrote none: DIFFERENT"; fi
@@ -107,5 +140,5 @@ one() {
     echo "$name: $r, $(( $(date +%s) - t0 )) s"
   fi
 }
-export -f one; export MODE IN S1 OUT W FILESET PG PM G SP THREADS S1B SETS FI
+export -f one; export MODE IN S1 OUT W FILESET PG PM G SP THREADS S1B SETS FI CI
 grep -v "^#" "${CASES:-$HERE/cases.txt}" | grep -v "^$" | { [ -n "$ONLY" ] && grep -E "$ONLY" || cat; } | tr '\t' ' ' | xargs -P "$JOBS" -I{} bash -c 'one {}'
