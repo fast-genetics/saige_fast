@@ -804,13 +804,20 @@ frames of earlier calls (`SPA`, `qnorm`), not even the previous marker's values.
 `p.value_c` and `SE_c` of such a row follow no rule, and they are not repeatable: two keys of
 `cases_cond.txt`, made by SAIGE on the same processor with the same commands, differed in 3
 of the 50 result files that have such rows, in such rows only (`rs5932` of `c13_big`:
-`p.value_c` 4.492918E-02 in one run, 2.098121E-01 in the other).
+`p.value_c` 4.492918E-02 in one run, 2.098121E-01 in the other). Mostly, though, the memory
+is stale but stable: in the held-out review (VALIDATION.md, section 10) 50 of 2,138 such rows
+differed between SAIGE's two runs. Stable values are not the right ones, though: in 992 rows of that review where the
+conditioning left the statistic and the variance unchanged, saige_fast's `p.value_c` is within
+an order of magnitude of the unconditional p-value in 89 % of rows and SAIGE's in 45 %.
 
 It is not rare. The exact-test route gives such a row for nearly every binary marker with at
 most four copies of the allele and a statistic above the cut-off, since the conditional
 statistic is then usually above it as well: in SAIGE's example data 2 of the 70 markers
 (`rs44`, `rs56`) in most binary cases, and 250 rows in 55 of the 131 cases of
-`cases_cond.txt`.
+`cases_cond.txt`. In the held-out review every binary call with conditioning had such rows:
+2,138 of 100,498 rows (2.1 %), 0.24 % to 9.5 % per call. In the simulated biobank runs of
+BENCHMARKS.md, section 8, there were 19 of 10,284 rows (0.18 %) on a cohort with a sequencing
+spectrum and none of 16,000 on common markers.
 
 **The correction (default mode).** Such a row gets the approximation from what the
 approximation of the unconditional test would have set for this marker, by the same

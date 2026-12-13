@@ -212,9 +212,19 @@ statistic is above `SPAcutoff^2`, with the values (`m1`, `NAmu`, `NAsigma`, the 
 vectors) that the approximation of the marker's own test set. When the marker's own test ran
 no approximation (the exact test of the rarest variants took it, or its statistic was at
 most `--SPAcutoff`) those variables were never set: SAIGE reads what earlier calls left in
-memory, and its `p.value_c` (and `SE_c`) there follow no rule; two runs of SAIGE on the same
-input gave different values in such rows. It happens often where the exact test runs: in
-most binary cases of SAIGE's example data 2 of 70 markers. By default saige_fast computes
+memory. That memory is mostly stale but stable: in the held-out review only 50 of 2,138 such
+rows (about 2 %) differed between two runs of SAIGE. It is not the approximation the code
+means, though: in rows where conditioning changed nothing, saige_fast's `p.value_c` is within
+an order of magnitude of the unconditional p-value in 89 % of rows, SAIGE's in 45 %.
+
+How common: such a row is a marker that the exact test took (at most 4 copies of the allele,
+by default) or whose statistic was at most the cut-off, and whose conditional statistic is
+above it. Every binary call with conditioning in the held-out review had some: 2,138 of
+100,498 rows (2.1 %), 0.24 % to 9.5 % per call. In SAIGE's example data it is 2 of 70
+markers in most binary cases. In the simulated biobank runs it is 19 of 10,284 rows (0.18 %)
+on the cohort with a sequencing spectrum, and none of 16,000 on common markers.
+
+By default saige_fast computes
 these rows from the marker's own values, as the code means to, and writes one line
 `Note: marker <id>: ...` per row on standard error. Every other row is SAIGE's bytes, which
 the tests check. The corrected values agree with an independent computation of the
@@ -315,6 +325,14 @@ others lacked SAIGE's `.index` file of the single-variant tests, which saige_fas
 and two SKAT-O calls on a model without covariates differed in the last digit of one gene, an
 error of 0.6.0 that 0.6.1 fixed. With 0.7.0 all 207 are identical, on 1 and on 8 threads
 ([docs/VALIDATION.md](docs/VALIDATION.md#held-out-review-of-the-firth-estimate)).
+
+Conditioning was reviewed the same way, on 154 calls (1 to 25 markers of every kind, every
+null model, the Firth estimate, the sparse matrix, the formats, `--exact`, the refusals): all
+154 were identical in the first run, on 1 and on 8 threads. The exit status, the `.index` and
+every row were SAIGE's bytes, except the rows saige_fast names as corrected. The reviewer
+predicted those rows on its own from SAIGE's code, and the prediction gave exactly the 2,138
+rows in 96 calls that saige_fast named
+([docs/VALIDATION.md](docs/VALIDATION.md#held-out-review-of-conditioning)).
 
 </details>
 

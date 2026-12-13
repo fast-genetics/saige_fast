@@ -326,12 +326,15 @@ PLINK 2, VCF and SAV. What to know (`docs/SAIGE_NOTES.md`, section 14):
 * **The correction.** For a binary trait, where the conditional statistic is above
   `SPAcutoff^2` while the marker's own test ran no saddlepoint approximation (the exact test
   of the rarest variants, or a statistic at most the cut-off), SAIGE computes the conditional
-  approximation from values it never set for that marker; its `p.value_c` there has no rule
-  and changed between two runs of SAIGE on the same input. saige_fast computes it from the
+  approximation from values it never set for that marker. That is stale memory, mostly the
+  same from run to run (50 of 2,138 such rows differed between two runs of SAIGE in the
+  held-out review), but not the approximation the code means. saige_fast computes it from the
   marker's own values and writes one line `Note: marker <id>: ...` on standard error per
   such row; every other row is SAIGE's. `--exact` stops at the first such marker instead,
-  with the chunks finished before written. Such rows are frequent where the exact test runs:
-  2 of 70 markers in most binary cases of SAIGE's example data.
+  with the chunks finished before written. How common: every binary call with conditioning
+  in the held-out review had such rows, 2.1 % of its rows (0.24 % to 9.5 % per call); 2 of
+  70 markers in most binary cases of SAIGE's example data; 0.18 % of the rows in the
+  simulated biobank runs on a cohort with a sequencing spectrum, none on common markers.
 * `--weights_for_condition` is checked as SAIGE checks it and weights the set tests only.
   `--is_fastTest=TRUE` is switched off with conditioning, with SAIGE's message.
 
@@ -504,6 +507,7 @@ Steps 1 and 2:
 | `tests/step12.rs`, `tests/key/step12/` | the bundled answer key of both steps (SAIGE 1.5.3 on 240 simulated people); `fmt/` the same fileset in the other formats, `s2f/` SAIGE's results on them |
 | `validation/step2/cases_formats.txt`, `cases_small_formats.txt` | the step 2 cases on the other formats (SAIGE's example files; the bundled key) |
 | `validation/step2/cases_small_cut.txt`, `make_small_cut.py` | the cases on VCF and SAV files that were cut short and on a record with ALT `.`, and what makes their files |
+| `validation/heldout/2026-12-13-cond/` | the held-out set of the review of conditioning (154 calls on simulated data, with its manifest, SAIGE's files and the reviewer's prediction of the corrected rows, `scripts/predict.py`; `docs/VALIDATION.md`, "Held-out review of conditioning"); not to be changed, except its results section |
 | `validation/heldout/2026-12-12-firth/` | the held-out set of the review of the Firth estimate (207 calls on simulated data, with its manifest and SAIGE's files; `docs/VALIDATION.md`, "Held-out review of the Firth estimate"); not to be changed, except its results section |
 | `validation/heldout/2026-12-10/` | the held-out set of the review of the genotype formats (128 calls on simulated data, with its manifest; `docs/VALIDATION.md`, "Held-out review"); not to be changed |
 | `validation/step2/make_pgen_inputs.sh`, `make_pgen_more.R`, `pgen_add_allele_counts.R`, `pgen_contents.sh` | the PLINK 2 filesets of the cases, and which record types they hold |

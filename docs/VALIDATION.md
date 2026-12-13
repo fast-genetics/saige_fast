@@ -677,11 +677,12 @@ marker file, `--chrom`, the lists of markers and of ranges, `No markers are left
 (`mean(): object has no elements`). The cases of the first marker of a PLINK 1 fileset
 (SAIGE_NOTES.md, 14.1) and of VCF lists that lose markers give SAIGE's bytes.
 
-**SAIGE is not repeatable in those rows.** The key of `cases_cond.txt` was made twice by
+**SAIGE is not always repeatable in those rows.** The key of `cases_cond.txt` was made twice by
 SAIGE, on the same processor with the same commands. 3 of the 50 result files that hold
 corrected rows differed between the two, in such rows only (`c13_big`, `c18_chunks`,
 `c20_firth_half`, one or two rows each); every other file and row was the same. The key in
-use is the second.
+use is the second. The held-out review below saw the same on a larger scale: 50 of 2,138 such
+rows differed between SAIGE's two runs.
 
 **The corrected values against an independent computation.** saige_fast built with
 `--features cond_dump` writes, for each corrected row, what its approximation starts from
@@ -719,6 +720,62 @@ K=tests/key/step12; CASES=validation/step2/cases_small_cond.txt FILESET=$K/small
   bash validation/step2/run_cases.sh original <SAIGE extdata/input> m/ $K/s2c 4
 python3 validation/step2/corrected_rows.py validation/step2/cases_small_cond.txt $K/s2c > validation/step2/corrected_rows_small_cond.tsv
 ```
+
+### Held-out review of conditioning
+
+The reviewer (Claude Sonnet 5.5, which had not written the port) made a set of its own
+before it read the port's tests and sources (`validation/heldout/2026-12-13-cond/`), on the
+data and null models of the review of the Firth estimate: 1,503 simulated people in
+families, 1,800 rare markers on three chromosomes, three binary traits of 10 %, 3 % and
+1.5 % cases and a quantitative one, 17 null models. The set has 154 calls: 136 against
+SAIGE, 7 options the port says it refuses, and 11 with `--exact`. They vary:
+
+* the number of conditioning markers (1 to 25, and 26);
+* the kind of marker: common, rare and causal, a copy of a tested marker, separated, carried
+  by all cases, 15 % missing, monomorphic, a singleton, on another chromosome, not in the
+  file, given twice, an empty list;
+* every null model, the Firth estimate, the sparse matrix with and without the fast test;
+* the filters, the cut-offs of the saddlepoint approximation and of the exact test, and
+  chunks;
+* the formats (PLINK 1, PLINK 2, VCF in and out of order, BGEN), with lists of markers and
+  ranges.
+
+A call entered the manifest when SAIGE's two runs agreed in exit status and files. Where they
+differed only in some rows, the call was kept and those rows were listed (50 rows in 28
+calls), and the port had to name each of them in a `Note:` line. Before the port was run the
+reviewer wrote its own rule for the rows SAIGE's code leaves unset, from SAIGE's sources
+(`scripts/predict.py`). The SHA-256 of the manifest was posted before the port was run.
+
+**154 of 154 identical, on 1 thread and on 8** (saige_fast 0.8.0). The exit status, the
+`.index` and every row not named in a `Note:` line are SAIGE's bytes, also in the 18 calls
+where SAIGE stops.
+
+* The port named 2,138 rows in 96 calls, and the reviewer's prediction gave exactly these
+  rows in every call.
+* 49 of the named rows have SAIGE's bytes anyway. All 50 rows that SAIGE did not repeat are
+  among the named rows.
+* With `--exact`, the 10 binary calls stop at the first such row and the quantitative one
+  gives SAIGE's bytes. A probe whose first such row lies in the second chunk kept the
+  finished chunk of 413 rows, each of them SAIGE's.
+
+`results/first_t1.txt` and `first_t8.txt` of the set hold the comparison with the per-call
+list.
+
+What the review adds to the rows above:
+
+* **SAIGE mostly reads stale but stable memory.** Only 50 of the 2,138 rows (about 2 %)
+  differed between SAIGE's two runs. The values are still not the approximation the code
+  means. The reviewer took 992 rows where the conditioning left the statistic and the
+  variance unchanged. There saige_fast's `p.value_c` is within an order of magnitude of the
+  unconditional p-value in 89 % of rows, and SAIGE's in 45 %. SAIGE's is at times far off:
+  1.4e-68 where saige_fast has 0.017 and the normal approximation 0.035. The unconditional
+  p-value of the rarest markers comes from the exact test, so even the right approximation
+  need not equal it.
+* **How common such rows are.** Every binary call with conditioning in this set has some:
+  2,138 of 100,498 rows (2.1 %), and 0.24 % to 9.5 % per call. The most are with
+  `--SPAcutoff=0.5` (118 of 1,246 rows), `--SPAcutoff=1` (85) and `--max_MAC_for_ER=12`
+  (58). For comparison, the simulated biobank runs have 19 of 10,284 rows (0.18 %) on a
+  cohort with a sequencing spectrum and none on common markers.
 
 ## The other platforms
 

@@ -1,0 +1,108 @@
+   [exact] H_exact_A_n3_b3_off0: exit 1; (wrote 0 rows; SAIGE has 1245, first predicted row is number 2)
+   [exact] H_exact_A_n10_b10_off0: exit 1; (wrote 0 rows; SAIGE has 1246, first predicted row is number 4)
+   [exact] H_exact_B_sep4_b3_off0: exit 1; (wrote 0 rows; SAIGE has 1246, first predicted row is number 10)
+   [exact] H_exact_B_common_b15_off0: exit 1; (wrote 0 rows; SAIGE has 1246, first predicted row is number 3)
+   [exact] H_exact_C_b3_fit0: exit 1; (wrote 0 rows; SAIGE has 1246, first predicted row is number 10)
+   [exact] H_exact_D_firth_b3_off0_c1: exit 1; (wrote 0 rows; SAIGE has 1246, first predicted row is number 10)
+   [exact] H_exact_F_chunk1000: exit 1; (wrote 0 rows; SAIGE has 1246, first predicted row is number 10)
+   [exact] H_exact_F_spa3: exit 1; (wrote 0 rows; SAIGE has 1246, first predicted row is number 10)
+   [exact] H_exact_F_er0: exit 1; (wrote 0 rows; SAIGE has 1246, first predicted row is number 24)
+   [exact] H_exact_F_sp_n5_b3_sp: exit 1; (wrote 0 rows; SAIGE has 1246, first predicted row is number 10)
+calls in manifest: 154 {'identical': 154, 'different': 0, 'noted_calls': 96, 'noted_rows': 2138, 'noted_same_as_saige': 49, 'pred_rows': 2138, 'pred_named': 2138, 'named_not_pred': 0, 'pred_not_named': 0, 'nonrep_rows': 45, 'nonrep_named': 45} excluded from the manifest: 0
+per call: id, rows named, rows predicted, both, named-not-predicted, predicted-not-named, SAIGE-not-repeatable, of those named, of those predicted
+   A_n1_b3_off0 27 27 27 [] [] 0 0 0
+   A_n1_b10_off0 16 16 16 [] [] 0 0 0
+   A_n2_b3_off0 27 27 27 [] [] 0 0 0
+   A_n2_b10_off0 17 17 17 [] [] 0 0 0
+   A_n3_b3_off0 27 27 27 [] [] 1 1 1
+   A_n3_b10_off0 15 15 15 [] [] 0 0 0
+   A_n5_b3_off0 31 31 31 [] [] 1 1 1
+   A_n5_b10_off0 18 18 18 [] [] 0 0 0
+   A_n10_b3_off0 13 13 13 [] [] 0 0 0
+   A_n10_b10_off0 18 18 18 [] [] 0 0 0
+   A_n25_b3_off0 12 12 12 [] [] 0 0 0
+   A_n25_b10_off0 18 18 18 [] [] 1 1 1
+   B_common_b3_off0 27 27 27 [] [] 1 1 1
+   B_rare7_b3_off0 22 22 22 [] [] 0 0 0
+   B_ldpartner_b3_off0 23 23 23 [] [] 0 0 0
+   B_ldcopy_b3_off0 23 23 23 [] [] 0 0 0
+   B_sep4_b3_off0 34 34 34 [] [] 2 2 2
+   B_all3cases_b3_off0 14 14 14 [] [] 2 2 2
+   B_miss15_b3_off0 22 22 22 [] [] 0 0 0
+   B_ctrlonly_b3_off0 23 23 23 [] [] 0 0 0
+   B_single_b3_off0 26 26 26 [] [] 0 0 0
+   B_hom_b3_off0 28 28 28 [] [] 2 2 2
+   B_chr2_b3_off0 22 22 22 [] [] 0 0 0
+   B_chr3_b3_off0 23 23 23 [] [] 1 1 1
+   B_common_b15_off0 13 13 13 [] [] 0 0 0
+   B_rare7_b15_off0 11 11 11 [] [] 0 0 0
+   B_ldpartner_b15_off0 12 12 12 [] [] 0 0 0
+   B_sep4_b15_off0 15 15 15 [] [] 0 0 0
+   B_chr2_b15_off0 10 10 10 [] [] 0 0 0
+   B_dup_same_b3_off0 22 22 22 [] [] 0 0 0
+   B_dup_among_b3_off0 27 27 27 [] [] 0 0 0
+   B_ldpair_both_b3_off0 23 23 23 [] [] 0 0 0
+   B_reverse_order_b3_off0 29 29 29 [] [] 0 0 0
+   B_forward_order_b3_off0 28 28 28 [] [] 1 1 1
+   B_threechr_b3_off0 22 22 22 [] [] 0 0 0
+   C_b3_off0 33 33 33 [] [] 1 1 1
+   C_b3_fit0 33 33 33 [] [] 0 0 0
+   C_b10_off0 19 19 19 [] [] 0 0 0
+   C_b15_off0 18 18 18 [] [] 1 1 1
+   C_b3_nocov0 29 29 29 [] [] 1 1 1
+   C_b3_nooff0 33 33 33 [] [] 1 1 1
+   C_b3_catsp 33 33 33 [] [] 0 0 0
+   C_b3_sp 33 33 33 [] [] 0 0 0
+   C_b3_off1 12 12 12 [] [] 0 0 0
+   C_b3_fit1 12 12 12 [] [] 0 0 0
+   C_b10_fit1 7 7 7 [] [] 0 0 0
+   C_b3_nooff1 12 12 12 [] [] 0 0 0
+   D_firth_b3_off0_cdef 33 33 33 [] [] 0 0 0
+   D_firth_b3_off0_c1 33 33 33 [] [] 0 0 0
+   D_firth_b10_off0_cdef 19 19 19 [] [] 0 0 0
+   D_firth_b10_off0_c1 19 19 19 [] [] 0 0 0
+   D_firth_b15_off0_cdef 18 18 18 [] [] 1 1 1
+   D_firth_b15_off0_c1 18 18 18 [] [] 0 0 0
+   D_firth_b3_nooff0_cdef 33 33 33 [] [] 0 0 0
+   D_firth_b3_nooff0_c1 33 33 33 [] [] 0 0 0
+   D_firth_loco_b3_fit1 12 12 12 [] [] 0 0 0
+   E_pgen_n1_b3_off0 27 27 27 [] [] 1 1 1
+   E_pgen_n3_b3_off0 33 33 33 [] [] 1 1 1
+   E_vcf_n1_b3_off0 12 12 12 [] [] 0 0 0
+   E_vcf_n3_b3_off0 12 12 12 [] [] 0 0 0
+   E_vcf_outoforder_b3_off0 12 12 12 [] [] 0 0 0
+   E_vcf_reverse5_b10_off0 5 5 5 [] [] 0 0 0
+   E_vcf_inorder5_b10_off0 5 5 5 [] [] 0 0 0
+   E_vcf_c2_b3_off0 8 8 8 [] [] 0 0 0
+   E_vcf_ldpair_b3_off0 8 8 8 [] [] 0 0 0
+   E_vcf_notinfile_b3_off0 8 8 8 [] [] 0 0 0
+   E_vcf_loco_b3_off1 12 12 12 [] [] 0 0 0
+   E_vcf_GT_b3_off0 12 12 12 [] [] 0 0 0
+   E_pgen_loco_b10_fit1 7 7 7 [] [] 0 0 0
+   E_plink_ids_all_b3_off0 12 12 12 [] [] 0 0 0
+   F_minmac5 14 14 14 [] [] 1 1 1
+   F_minmac20 11 11 11 [] [] 1 1 1
+   F_minmaf 5 5 5 [] [] 1 1 1
+   F_spa05 118 118 118 [] [] 0 0 0
+   F_spa1 85 85 85 [] [] 14 14 14
+   F_spa3 18 18 18 [] [] 1 1 1
+   F_spa3_b10 4 4 4 [] [] 0 0 0
+   F_er0 14 14 14 [] [] 0 0 0
+   F_er2 18 18 18 [] [] 1 1 1
+   F_er12 58 58 58 [] [] 1 1 1
+   F_moredetails 33 33 33 [] [] 0 0 0
+   F_noadjcov 32 32 32 [] [] 0 0 0
+   F_impute_best 33 33 33 [] [] 0 0 0
+   F_impute_minor 18 18 18 [] [] 0 0 0
+   F_chunk1000 33 33 33 [] [] 0 0 0
+   F_maxmiss 32 32 32 [] [] 0 0 0
+   F_fast_sp_b3_sp 33 33 33 [] [] 0 0 0
+   F_nofast_sp_b3_sp 33 33 33 [] [] 0 0 0
+   F_fast_catsp 33 33 33 [] [] 0 0 0
+   F_sp_n5_b3_sp 31 31 31 [] [] 0 0 0
+   F_sp_firth_b3_sp 33 33 33 [] [] 0 0 0
+   F_loco_b3_off1_chr2 13 13 13 [] [] 0 0 0
+   F_loco_b3_fit1_chr2 13 13 13 [] [] 3 3 3
+   F_loco_b10_fit1_chr2 1 1 1 [] [] 0 0 0
+   F_loco_b3_nooff1_chr2 13 13 13 [] [] 3 3 3
+   F_loco_chr3_nocond_marker_here 6 6 6 [] [] 0 0 0
