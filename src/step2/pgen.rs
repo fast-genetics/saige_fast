@@ -932,6 +932,16 @@ impl RegionPgen {
         let shared = self.shared.clone();
         Ok(Box::new(move || shared.variant(gi as usize, &plan, &block)))
     }
+
+    /// `extract_genoIndex_condition()` on the table of markers of the set tests (`info`) and the
+    /// reads of `assign_conditionMarkers_factors()`, through the reader of the regions.
+    pub(crate) fn cond_markers(&mut self, o: &Opts, info: &super::region::MarkerInfo) -> Result<Vec<Variant>, String> {
+        let gis = super::cond::lookup(&o.condition, info.rows.iter().map(|r| (r.id.as_str(), r.gi)))?;
+        super::cond::check_weights(o, gis.len())?;
+        let mut out = Vec::with_capacity(gis.len());
+        for gi in gis { out.push(self.region_fetch(gi)?()?); }
+        Ok(out)
+    }
 }
 
 /// `setGenoInput()` for a PGEN fileset as the set tests use it: the reader, and the table of

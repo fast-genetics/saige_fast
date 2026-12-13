@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""The corrected tests of the set-test cases conditioned on markers (cases_sets_cond.txt):
+
+    corrected_rows_sets.py <case list> <SAIGE's files> <saige_fast's files> <SETS> <IN>  >  corrected_rows_sets_cond.tsv
+
+Output: case, line, id, file (txt: the region file; singleAssoc: .singleAssoc.txt), in the order
+saige_fast announces the tests (its lines Note:, which follow SAIGE's order of work), for
+run_cases.sh (CORR) and the tests. The id is the MarkerID of a single-variant row, "burden
+<region> <group> <cut-off>" for a BURDEN test and "skato ..." for a SKAT-O test; "-" marks a line
+that only repeats a corrected test (the cells SAIGE fills with the result of the cell before) or
+combines it (the Cauchy line of the region). A case named <base>_exact takes the tests of <base>
+(the same options without --exact).
+
+Checked against SAIGE's own files, independently of saige_fast:
+* the rows of .singleAssoc.txt, by the rule of corrected_rows.py (a binary trait, the conditional
+  statistic above SPAcutoff^2, the unconditional one at most SPAcutoff or NaN or taken by the exact
+  test: a minor allele count of at most --max_MAC_for_ER, for a pseudo-marker of ultra-rare markers
+  only without the weights of the group file or with weights that are all 1);
+* a SKAT-O test must hold ultra-rare markers (Number_ultra_rare > 0) and the case a group file with
+  weights (or --is_no_weight_in_groupTest=TRUE).
+The BURDEN tests cannot be: SAIGE's region file holds no statistic of the unconditional test; they
+are saige_fast's, by the same rule in the same code as the rows. A disagreement is printed on
+standard error, and the exit status is then 1.
+"""
+import os
+import re
+import sys
+
+
+def cases_of(path):
+    out = []
+    for ln in open(path):
+        if ln.startswith('#') or not ln.strip():
+            continue
+        w = ln.rstrip('\n').split('\t')
+        out.append((w[0], w[2] if len(w) > 2 else ''))
+    return out
+
+
+def opt(opts, key, default):
+    m = re.search(r'--' + re.escape(key) + r'=(\S+)', opts)
+    return m.group(1) if m else default
+
+
+def group_weights(path):
+    """{region: [weights]} of a group file with weights; {} without."""
+    lines = [ln.split() for ln in open(path) if ln.strip()]
+    out = {}
+    if len(lines) >= 3 and len(lines[0]) > 1 and lines[0][1] == 'var' and len(lines) > 2 and lines[2][1] == 'weight':
+        for k in range(0, len(lines) - 2, 3):
+            out[lines[k][0]] = [float(x) for x in lines[k + 2][2:]]
+    return out
+
+
+def notes_of(log):
+    out = []
+    for ln in open(log, errors='replace'):
+        m = re.match(r'Note: marker (.*): the conditional saddlepoint approximation is made', ln)
+        if m:
+            out.append(m.group(1))
+            continue
+        m = re.match(r'Note: the BURDEN test of (.*): the conditional saddlepoint approximation is made', ln)
+        if m:
+            out.append('burden ' + m.group(1))
+            continue
+        m = re.match(r'Note: the SKAT-O test of (.*): the pseudo-marker of the ultra-rare markers', ln)
+        if m:
+            out.append('skato ' + m.group(1))
+    return out
+
+
+def table(path):
+    lines = open(path).read().splitlines()
+    h = lines[0].split('\t')
+    return h, [ln.split('\t') for ln in lines[1:]]
+
+
+def rule_rows(path, cut, max_er, weights, no_weight):
+    """The lines of SAIGE's .singleAssoc.txt that the rule lists (line numbers, header = 1)."""
+    h, rows = table(path)
+    if 'p.value.NA_c' not in h:
+        return set(), rows
+    ix = {k: i for i, k in enumerate(h)}
+    got = set()
+    for k, v in enumerate(rows, start=2):
+        t, var = float(v[ix['Tstat']]), float(v[ix['var']])
+        tc, varc = float(v[ix['Tstat_c']]), float(v[ix['var_c']])
+        ac = float(v[ix['AC_Allele2']])
+        n = float(v[ix['N_case']]) + float(v[ix['N_ctrl']])
+        mac = min(ac, 2 * n - ac)
+        std = abs(t) / var ** 0.5 if var > 0 else float('nan')
+        stat_c = tc * tc / varc if varc > 0 else 0.0
+        nan = std != std
+        er = mac <= max_er
+        if v[ix['CHR']] == 'UR':
+            region = v[ix['MarkerID']].split(':')[0]
+            w = weights.get(region)
+            custom = no_weight or w is not None
+            equal = no_weight or (w is not None and all(x == 1.0 for x in w))
+            er = er and (not custom or equal)
+        exact_test = er and (std > cut or nan)
+        if stat_c > cut * cut and (nan or std <= cut or exact_test):
+            got.add(k)
+    return got, rows
+
+
+def main():
+    cases = cases_of(sys.argv[1])
+    key, fast, sets, ind = sys.argv[2:6]
+    bad = 0
+    print('case\tline\tid\tfile')
+    for name, opts in cases:
+        base = name[:-len('_exact')] if name.endswith('_exact') else name
+        log = os.path.join(fast, base + '.log')
+        if not os.path.exists(log) or not os.path.exists(os.path.join(key, name + '.txt')):
+            continue
+        notes = notes_of(log)
+        cut = float(opt(opts, 'SPAcutoff', '2'))
+        max_er = float(opt(opts, 'max_MAC_for_ER', '4'))
+        gpath = opt(opts, 'groupFile', '').replace('$SETS', sets).replace('$IN', ind)
+        weights = group_weights(gpath) if gpath else {}
+        no_weight = opt(opts, 'is_no_weight_in_groupTest', 'FALSE') == 'TRUE'
+        spath = os.path.join(key, name + '.txt.singleAssoc.txt')
+        rule, srows = rule_rows(spath, cut, max_er, weights, no_weight) if os.path.exists(spath) else (set(), [])
+        rpath = os.path.join(fast, base + '.txt')
+        if not os.path.exists(rpath) or os.path.getsize(rpath) == 0:
+            # a run that stopped before its first chunk of regions: nothing written, nothing corrected
+            if notes:
+                print(f'{name}: {len(notes)} lines Note: without a region file', file=sys.stderr)
+                bad += 1
+            continue
+        rh, rrows = table(rpath)
+        ix = {k: i for i, k in enumerate(rh)}
+        _, krows = table(os.path.join(key, name + '.txt'))
+        out, seen, at = [], set(), 0
+        for nt in notes:
+            if nt.startswith('burden ') or nt.startswith('skato '):
+                kind, what = nt.split(' ', 1)
+                reg, grp, cutoff = what.split(' ')
+                hit = [k for k, v in enumerate(rrows) if v[0] == reg and v[1] == grp and v[2] != 'NA' and float(v[2]) == float(cutoff)]
+                if len(hit) != 1:
+                    print(f'{name}: {nt}: {len(hit)} lines of the region file', file=sys.stderr)
+                    bad += 1
+                    continue
+                k = hit[0]
+                if kind == 'skato' and (float(krows[k][ix['Number_ultra_rare']]) <= 0 or not (weights or no_weight)):
+                    print(f'{name}: {nt}: no ultra-rare markers in SAIGE\'s line, or no weights', file=sys.stderr)
+                    bad += 1
+                if k + 2 in seen:  # a cell of its own test that repeats the one before
+                    out = [e for e in out if not (e[0] == k + 2 and e[2] == 'txt')]
+                out.append((k + 2, nt, 'txt'))
+                seen.add(k + 2)
+                # the cells after it that repeat it, and the Cauchy line of the region
+                stat = rrows[k][3:ix['MAC']]
+                for j in range(k + 1, len(rrows)):
+                    v = rrows[j]
+                    if v[0] != reg:
+                        break
+                    if v[1] == grp and v[3:ix['MAC']] == stat and j + 2 not in seen:
+                        out.append((j + 2, '-', 'txt'))
+                        seen.add(j + 2)
+                    if v[1] == 'Cauchy' and j + 2 not in seen:
+                        out.append((j + 2, '-', 'txt'))
+                        seen.add(j + 2)
+            else:
+                while at < len(srows) and srows[at][2] != nt:
+                    at += 1
+                if at == len(srows):
+                    print(f'{name}: marker {nt}: no row of SAIGE\'s .singleAssoc.txt left', file=sys.stderr)
+                    bad += 1
+                    continue
+                line = at + 2
+                at += 1
+                if line not in rule:
+                    print(f'{name}: marker {nt} (line {line}): not by the rule from SAIGE\'s file', file=sys.stderr)
+                    bad += 1
+                out.append((line, nt, 'singleAssoc'))
+        listed = {ln for ln, i, f in out if f == 'singleAssoc'}
+        for ln in sorted(rule - listed):
+            print(f'{name}: line {ln} of .singleAssoc.txt: by the rule from SAIGE\'s file, but not corrected', file=sys.stderr)
+            bad += 1
+        for ln, i, f in out:
+            print(f'{name}\t{ln}\t{i}\t{f}')
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == '__main__':
+    main()

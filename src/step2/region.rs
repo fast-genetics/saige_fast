@@ -752,6 +752,30 @@ impl BetaWeights {
     }
 }
 
+/// The error of `--exact` at a conditional test SAIGE computes from values it never set, with
+/// the test it stops at.
+fn exact_err(e: String, what: &str) -> String { if e == super::COND_SPA_UNSET { format!("{what}: {e}") } else { e } }
+
+/// The weight of a pseudo-marker of ultra-rare markers in its row of the conditioning
+/// (`G1tilde_P_G2tilde_Weighted_Mat`) when the group file gives the weights: SAIGE 1.5.3 never
+/// sets it (`double w0;`, set only for weights from the frequency), and its build reads 0. Here
+/// it is 1, the weight R gives that pseudo-marker in the test itself (`AnnoWeights`); the SKAT-O
+/// tests of the cells that hold it are announced (`--exact` stops at the first). Built with
+/// `--features cond_dump`, `SAIGE_FAST_UR_W0=saige` makes it 0, to show that this weight is the
+/// only difference (validation only).
+fn ur_w0_custom() -> f64 {
+    #[cfg(feature = "cond_dump")]
+    if std::env::var("SAIGE_FAST_UR_W0").as_deref() == Ok("saige") { return 0.0; }
+    1.0
+}
+
+/// A corrected test of a region (`notes` of `RegionOut`): a marker or pseudo-marker of
+/// ultra-rare markers by its name, or the BURDEN test of a cell (region, annotation, cut-off).
+enum Note { Marker(String), Burden(String) }
+
+/// The refusal of `--exact` at a SKAT-O test whose conditioning holds that weight.
+pub(crate) const COND_UR_WEIGHT_UNSET: &str = "the conditioning of this SKAT-O test holds the pseudo-marker of the ultra-rare markers, and with the weights of the group file SAIGE 1.5.3 multiplies its row by a weight it never set (its build reads 0), so there is nothing to reproduce. Stopped because of --exact; without it the weight is 1, the one R gives that pseudo-marker in the test";
+
 /// `CCT_cpp()`.
 fn cct_cpp(p: &[f64]) -> Result<f64, String> {
     let np = p.len();
@@ -789,6 +813,18 @@ fn cct_r(p: &[Option<f64>]) -> Result<Option<f64>, String> {
     Ok(Some(if stat > 1e15 { (1.0 / stat) / pi } else { 1.0 - pcauchy(stat, 0.0, 1.0, true, false) }))
 }
 
+/// `g - XXVX_inv * (XV * g)` in place (`getadjG()`, and the burden of a cell in
+/// `mainRegionInCPP()`): with the intercept alone XV is one row, and Armadillo then takes the
+/// column as the matrix, BLAS's dgemv of it transposed, another order of the sum.
+pub(crate) fn adj_dense(m: &Model, col: &mut [f64]) {
+    let (p, n) = (m.p, m.n);
+    let mut t = vec![0.0f64; p];
+    if p == 1 { gemv_into(true, n, 1, col, &m.xv, &mut t) } else { gemv_into(false, p, n, &m.xv, col, &mut t) }
+    let mut u = vec![0.0f64; n];
+    gemv_into(false, n, p, &m.xxvx_inv, &t, &mut u);
+    for k in 0..n { col[k] -= u[k]; }
+}
+
 /// What `mainRegionInCPP()` hands back and writes.
 struct RegionOut {
     q0: usize,
@@ -818,9 +854,14 @@ struct RegionOut {
     single: String,
     /// the lines of the BURDEN file
     burden: String,
+    /// with conditioning markers: `G1tilde_P_G2tilde_Weighted_Mat` of SKAT-O, q x qc by columns
+    g1w: Vec<f64>,
+    /// the tests whose conditional saddlepoint approximation was corrected
+    /// the corrected tests, announced when the region's lines are written (`emit` in `run()`)
+    notes: Vec<Note>,
 }
 
-struct Tested { beta: f64, se: f64, tstat: f64, var: f64, pval: String, pval_na: String, conv: bool, gy: f64, p1: Vec<f64>, p2: Vec<f64> }
+struct Tested { beta: f64, se: f64, tstat: f64, var: f64, pval: String, pval_na: String, conv: bool, gy: f64, p1: Vec<f64>, p2: Vec<f64>, cond: Option<super::cond::CondOut> }
 
 // ---------------------------------------------------------------- the worker threads
 
@@ -1002,7 +1043,8 @@ struct UrCell {
     found: Option<UrFound>,
 }
 
-struct UrFound { alt_freq: f64, alt_counts: f64, maf: f64, mac: f64, flip: bool, grp: Grp, tested: Option<(bool, Tested)> }
+/// `w0` is the weight of the pseudo-marker (NaN with the weights of a group file, which SAIGE never sets).
+struct UrFound { alt_freq: f64, alt_counts: f64, maf: f64, mac: f64, flip: bool, w0: f64, grp: Grp, tested: Option<(bool, Tested)> }
 
 struct Tester<'a> {
     ctx: Ctx<'a>,
@@ -1012,6 +1054,87 @@ struct Tester<'a> {
     max_maf_limit: f64,
     burden: bool,
     single: bool,
+    /// the conditioning markers (`--condition`)
+    cond: Option<SetCond>,
+}
+
+/// The conditioning markers as the set tests use them, beside what the single-variant tests use
+/// (`Ctx::cond`).
+struct SetCond {
+    qc: usize,
+    /// `w0G2Vec_cond` of `mainRegionInCPP()`: `--weights_for_condition`, or the beta density of
+    /// each marker's frequency (25 for a marker not read, with the default weights)
+    w: Vec<f64>,
+    /// `m_VarInvMat_cond / w0G2Mat_cond`: qc x qc by columns
+    adj: Vec<f64>,
+    /// `m_Tstat_cond % w0G2Vec_cond`
+    tw: Vec<f64>,
+    /// a binary trait: what `SAIGE.Region()` scales the conditioning of SKAT-O with
+    bin: Option<BinCond>,
+}
+
+/// `scalefactor_G2_cond`, `VarInvMat_G2_cond_scaled` and `Tstat_G2_cond * G2_Weight_cond`, set
+/// once before the regions (`get_newPhi_scaleFactor()`, `assignConditionFactors_scalefactor()`).
+struct BinCond { sf_sqrt: Vec<f64>, var_inv: Matrix, tw: Matrix }
+
+/// `A * B` of Armadillo for dense matrices by columns, `A` r x k and `B` k x c, or with `tb`
+/// `A * B.t()` for `B` c x k (`glue_times::apply`): for a row vector `A` and for a column `B`
+/// `gemv` (`gemv_into`: Armadillo's own loops for a square matrix up to 4 x 4, else BLAS), for
+/// square matrices of one order up to 4 Armadillo's own loops (`gemm_emul_tinysq`: each element
+/// summed from the first product to the last), else BLAS's `dgemm`.
+fn arma_mul(a: &[f64], r: usize, k: usize, b: &[f64], c: usize, tb: bool) -> Vec<f64> {
+    let mut out = vec![0.0f64; r * c];
+    if r == 0 || c == 0 { return out; }
+    if !tb {
+        if r == 1 { gemv_into(true, k, c, b, a, &mut out); }
+        else if c == 1 { gemv_into(false, r, k, a, b, &mut out); }
+        else if r == k && k == c && r <= 4 {
+            for j in 0..c { gemv_into(false, r, r, a, &b[j * k..(j + 1) * k], &mut out[j * r..(j + 1) * r]); }
+        } else {
+            fast_openblas::v0334::dgemm(b'N', b'N', r, c, k, 1.0, a, r, b, k, 0.0, &mut out, r);
+        }
+    } else if r == 1 { gemv_into(false, c, k, b, a, &mut out); }
+    else if c == 1 { gemv_into(false, r, k, a, b, &mut out); }
+    else if r == k && k == c && r <= 4 {
+        for j in 0..c {
+            let bj: Vec<f64> = (0..k).map(|l| b[j + l * c]).collect();
+            gemv_into(false, r, r, a, &bj, &mut out[j * r..(j + 1) * r]);
+        }
+    } else {
+        fast_openblas::v0334::dgemm(b'N', b'T', r, c, k, 1.0, a, r, b, c, 0.0, &mut out, r);
+    }
+    out
+}
+
+/// What the set tests take from the conditioning markers (`mainRegionInCPP()`), and for a binary
+/// trait what `SPAGMMATtest()` sets up before the regions: `get_newPhi_scaleFactor()` on the
+/// conditioning markers weighted as `RegionSetUpConditional_binary_InCPP()` weights them, then
+/// `pinv(((D * VarMat) * D) % (G2_Weight * G2_Weight'))` with `D` the diagonal matrix of the
+/// square roots of the scale factors.
+fn set_cond(m: &Model, o: &Opts, c: &super::cond::Cond, beta: &BetaWeights, tol: f64) -> Result<SetCond, String> {
+    let qc = c.q;
+    let custom = o.weights_cond.as_ref().filter(|w| !w.iter().all(|&x| x == 0.0));
+    let w: Vec<f64> = match custom { Some(wc) => wc.clone(), None => c.maf.iter().map(|&f| beta.pdf(f)).collect::<Result<_, _>>()? };
+    // w0G2Mat_cond = w * w' (one product each)
+    let ww = |a: &[f64]| -> Vec<f64> { let mut x = vec![0.0f64; qc * qc]; for j in 0..qc { for i in 0..qc { x[i + j * qc] = a[i] * a[j]; } } x };
+    let w_mat = ww(&w);
+    let adj: Vec<f64> = (0..qc * qc).map(|k| c.var_inv[k] / w_mat[k]).collect();
+    let tw: Vec<f64> = (0..qc).map(|k| c.tstat[k] * w[k]).collect();
+    let bin = if !m.binary { None } else {
+        let mut phi: Vec<f64> = (0..qc * qc).map(|k| w_mat[k] * c.var_mat[k]).collect();
+        let p_new: Vec<f64> = c.pvals.iter().map(|p| str_to_log(p).unwrap_or(f64::NAN)).collect();
+        let sf = new_phi(m, tol, c.qsum, &c.gsum, &p_new, &c.tstat, &mut phi)?;
+        let mut d = vec![0.0f64; qc * qc];
+        for i in 0..qc { d[i + i * qc] = sf[i].sqrt(); }
+        let dv = arma_mul(&d, qc, qc, &c.var_mat, qc, false);
+        let dvd = arma_mul(&dv, qc, qc, &d, qc, false);
+        let g2 = ww(&c.w);
+        let scaled: Vec<f64> = (0..qc * qc).map(|k| dvd[k] * g2[k]).collect();
+        let var_inv = fast_openblas::v0334::arma156::pinv(qc, &scaled).map_err(|e| e.to_string())?;
+        let tw_r: Vec<f64> = (0..qc).map(|k| c.tstat[k] * c.w[k]).collect();
+        Some(BinCond { sf_sqrt: sf.iter().map(|&x| x.sqrt()).collect(), var_inv: Matrix::new(qc, qc, var_inv), tw: Matrix::new(qc, 1, tw_r) })
+    };
+    Ok(SetCond { qc, w, adj, tw, bin })
 }
 
 impl Tester<'_> {
@@ -1035,6 +1158,9 @@ impl Tester<'_> {
             z
         };
         let pvl = self.ctx.marker_pval(g1, nonzero, &zero, er, false, sparse, ratio, work)?;
+        // the inputs of a corrected conditional approximation, named by its statistic (any thread)
+        #[cfg(feature = "cond_dump")]
+        if let Some(c) = &pvl.cond { if c.corrected { super::cond::dump(&format!("set_{:016x}", c.tstat.to_bits()), &work.adj, &m.mu, c, pvl.sc.var2, nonzero); } }
         let (mut gy, mut p1, mut p2) = (0.0, Vec::new(), Vec::new());
         if vectors {
             if !sparse {
@@ -1048,7 +1174,7 @@ impl Tester<'_> {
             p1 = gt.iter().map(|&v| s * v).collect();
             p2 = if sparse { work.pcg.solution().iter().map(|&v| s * v).collect() } else { (0..n).map(|i| s * (gt[i] * m.mu2[i] * m.tau[0])).collect() };
         }
-        Ok(Tested { beta: pvl.sc.beta, se: pvl.sc.se, tstat: pvl.sc.tstat, var: pvl.sc.var1, pval: pvl.text, pval_na: pvl.nospa, conv: pvl.converged, gy, p1, p2 })
+        Ok(Tested { beta: pvl.sc.beta, se: pvl.sc.se, tstat: pvl.sc.tstat, var: pvl.sc.var1, pval: pvl.text, pval_na: pvl.nospa, conv: pvl.converged, gy, p1, p2, cond: pvl.cond })
     }
 
     /// A marker among the cases and the controls, from the values of all samples (in SAIGE's order).
@@ -1117,7 +1243,7 @@ impl Tester<'_> {
         let pass = !(v.missing_rate > o.max_missing || maf > self.max_maf_limit || maf < o.min_maf || mac < o.min_mac || v.info < o.min_info);
         let kept = if !pass { None } else {
             let vals = match (&plink, codes) { (Some((p, _, _)), Some((val, _))) => Vals::Codes(raw.as_slice(), &p.samples, val), _ => Vals::All(&v.g) };
-            Some(self.kept(vals, hits, flip, maf, mac, wi, beta, work)?)
+            Some(self.kept(vals, hits, flip, maf, mac, wi, beta, work).map_err(|e| exact_err(e, &format!("marker {}", v.id)))?)
         };
         Ok(Some(Marker { chr: v.chr, pos: v.pos, id: v.id, allele1: v.allele1, allele2: v.allele2, alt_freq, alt_counts, missing_rate: v.missing_rate, maf, info: v.info, kept }))
     }
@@ -1158,22 +1284,14 @@ impl Tester<'_> {
         let maf = alt_freq.min(1.0 - alt_freq);
         let mac = maf * 2.0 * n as f64 * (1.0 - 0.0);
         let flip = impute_flip(o, &mut ur, &mut alt_freq, &mut alt_counts, &[], mac);
+        let mut w0 = f64::NAN;
         if custom {
             for &k in &nz0 { col[k] += ur[k]; count += now[k]; }
         } else {
-            let w0 = beta.pdf(maf)?;
+            w0 = beta.pdf(maf)?;
             for &k in &nz0 { col[k] += ur[k] * w0; count += ur[k]; }
         }
-        if !self.burden {
-            let p = m.p;
-            let mut t = vec![0.0f64; p];
-            // XV * col: with the intercept alone XV is one row, and Armadillo then takes the
-            // column as the matrix, BLAS's dgemv of it transposed, another order of the sum
-            if p == 1 { gemv_into(true, n, 1, &col, &m.xv, &mut t) } else { gemv_into(false, p, n, &m.xv, &col, &mut t) }
-            let mut u = vec![0.0f64; n];
-            gemv_into(false, n, p, &m.xxvx_inv, &t, &mut u);
-            for k in 0..n { col[k] -= u[k]; }
-        }
+        if !self.burden { adj_dense(m, &mut col); }
         let grp = if m.binary { self.groups_all(&ur) } else { Grp::default() };
         let tested = if !self.burden || self.single {
             let (ratio, flag) = self.ratio(mac)?;
@@ -1181,7 +1299,7 @@ impl Tester<'_> {
             let (nonzero, g1) = carriers(&ur);
             Some((flag, self.test(&nonzero, &g1, flag, ratio, er, !self.burden, work)?))
         } else { None };
-        Ok(UrCell { col, count, found: Some(UrFound { alt_freq, alt_counts, maf, mac, flip, grp, tested }) })
+        Ok(UrCell { col, count, found: Some(UrFound { alt_freq, alt_counts, maf, mac, flip, w0, grp, tested }) })
     }
 
     /// The BURDEN test of a cell, on any thread: `None` for a cell without a carrier or below
@@ -1221,6 +1339,22 @@ impl Tester<'_> {
         let mut pval = vec!["NA".to_string(); q];
         let mut pval_na = text(q);
         let mut conv = vec![false; q];
+        // the conditional tests (`--condition`)
+        let qc = self.cond.as_ref().map_or(0, |c| c.qc);
+        let (mut beta_c, mut se_c, mut tstat_c, mut var_c) = (nan(q), nan(q), nan(q), nan(q));
+        let (mut pval_c, mut pval_na_c) = (vec!["NA".to_string(); q], vec!["NA".to_string(); q]);
+        let mut g1w = vec![0.0f64; if self.burden { 0 } else { q * qc }];
+        let mut notes: Vec<Note> = Vec::new();
+        macro_rules! cond_row { ($i:expr, $c:expr, $sgn:expr, $w0:expr) => {{
+            let (i, c): (usize, &super::cond::CondOut) = ($i, $c);
+            beta_c[i] = c.beta * $sgn; se_c[i] = c.se; tstat_c[i] = c.tstat * $sgn; var_c[i] = c.var;
+            pval_c[i] = c.pval.clone(); pval_na_c[i] = c.pval_na.clone();
+            if !g1w.is_empty() {
+                let w = &self.cond.as_ref().expect("the conditioning markers").w;
+                for ci in 0..qc { g1w[i + ci * q] = (c.g[ci] * w[ci]) * $w0; }
+            }
+            if c.corrected { notes.push(Note::Marker(marker[i].clone())); }
+        }} }
         let zeros = |k: usize| vec![0.0f64; k];
         let (mut af_case, mut af_ctrl, mut n_case_v, mut n_ctrl_v) = (zeros(q), zeros(q), zeros(q), zeros(q));
         let (mut case_hom, mut case_het, mut ctrl_hom, mut ctrl_het) = (zeros(q), zeros(q), zeros(q), zeros(q));
@@ -1278,6 +1412,7 @@ impl Tester<'_> {
                         let sgn = if flip { -1.0 } else { 1.0 };
                         beta_v[i] = t.beta * sgn; se_v[i] = t.se; pval[i] = t.pval; pval_na[i] = t.pval_na; tstat_v[i] = t.tstat * sgn; tstat_flip[i] = t.tstat;
                         gy_v[i] = t.gy; var_v[i] = t.var; conv[i] = t.conv;
+                        if let Some(c) = &t.cond { cond_row!(i, c, sgn, w0); }
                         if !self.burden { p1.push(t.p1); p2.push(t.p2); }
                     }
                     i1 += 1;
@@ -1345,12 +1480,12 @@ impl Tester<'_> {
             };
             let mut jm = 0usize;
             let take = |r: Result<UrCell, String>| -> Result<bool, String> {
-                let UrCell { col, count, found } = r?;
                 let (j, mm) = (jm / q_maf, jm % q_maf);
+                let UrCell { col, count, found } = r.map_err(|e| exact_err(e, &format!("marker {}:{}:{}", reg.name, reg.annos[j], to_string_stripped(self.max_maf[mm]))))?;
                 let i = q0 + jm;
                 (geno_sum[jm], count_now[jm]) = (col, count);
                 marker[i] = "UR".to_string();
-                if let Some(UrFound { alt_freq, alt_counts, maf, mac, flip, grp, tested: t }) = found {
+                if let Some(UrFound { alt_freq, alt_counts, maf, mac, flip, w0, grp, tested: t }) = found {
                     if let Some((flag, t)) = t {
                         st.flag_cur = flag;
                         anno_maf[i][jm] = 1;
@@ -1360,6 +1495,7 @@ impl Tester<'_> {
                         gy_v[i] = t.gy; var_v[i] = t.var; conv[i] = t.conv;
                         for v in [&mut chr[i], &mut pos[i], &mut refa[i], &mut alta[i]] { *v = "UR".to_string(); }
                         marker[i] = format!("{}:{}:{}", reg.name, reg.annos[j], to_string_stripped(self.max_maf[mm]));
+                        if let Some(c) = &t.cond { cond_row!(i, c, sgn, if custom { ur_w0_custom() } else { w0 }); }
                         mac_group[jm] += mac;
                         if m.binary {
                             mac_case[jm] += grp.sum_case; mac_ctrl[jm] += grp.sum_ctrl;
@@ -1430,15 +1566,18 @@ impl Tester<'_> {
             let mut results: Vec<Option<(bool, Tested)>> = Vec::with_capacity(cells.len());
             let take = |(jm, gs, r): (usize, Vec<f64>, Result<Option<(bool, Tested)>, String>)| -> Result<bool, String> {
                 geno_sum[jm] = gs;
-                results.push(r?);
+                results.push(r.map_err(|e| exact_err(e, &format!("the BURDEN test of {} {} {}", reg.name, reg.annos[jm / q_maf], to_string_stripped(self.max_maf[jm % q_maf]))))?);
                 Ok(true)
             };
             pool.in_order(next, take)?;
             let mut results = results.into_iter();
             let mut b_pval = vec!["NA".to_string(); qam];
             let (mut b_name, mut b_beta, mut b_se) = (text(qam), zeros(qam), zeros(qam));
+            // the conditional tests: BURDEN_pval_cVec ("NA" where none was made), Beta and se
+            let (mut c_pval, mut c_beta, mut c_se) = (vec!["NA".to_string(); qam], zeros(qam), zeros(qam));
             // the result of the test made last: what a cut-off above the largest frequency of its annotation repeats
             let (mut last_pval, mut last_beta, mut last_se) = (String::new(), 0.0f64, 0.0f64);
+            let (mut last_cp, mut last_cb, mut last_cs) = (String::new(), 0.0f64, 0.0f64);
             for j in 0..q_anno {
                 let mut poly = true;
                 for mm in 0..q_maf {
@@ -1450,17 +1589,27 @@ impl Tester<'_> {
                             (last_pval, last_beta, last_se) = (t.pval, t.beta, t.se);
                             b_name[jm] = to_string_stripped(self.max_maf[mm]);
                             b_pval[jm] = last_pval.clone(); b_beta[jm] = last_beta; b_se[jm] = last_se;
+                            if let Some(c) = &t.cond {
+                                (last_cp, last_cb, last_cs) = (c.pval.clone(), c.beta, c.se);
+                                (c_pval[jm], c_beta[jm], c_se[jm]) = (last_cp.clone(), last_cb, last_cs);
+                                if c.corrected { notes.push(Note::Burden(format!("{} {} {}", reg.name, reg.annos[j], b_name[jm]))); }
+                            }
                         } else {
                             poly = false;
                         }
                     } else if poly {
                         b_name[jm] = format!("{:.6}", self.max_maf[mm]);
                         b_pval[jm] = last_pval.clone(); b_beta[jm] = last_beta; b_se[jm] = last_se;
+                        if qc > 0 { (c_pval[jm], c_beta[jm], c_se[jm]) = (last_cp.clone(), last_cb, last_cs); }
                     }
                 }
             }
             let ps: Vec<f64> = b_pval.iter().filter(|p| p.as_str() != "NA").map(|p| super::stod(p)).collect();
             let cct = cct_cpp(&ps)?;
+            let cct_c = if qc > 0 {
+                let ps: Vec<f64> = (0..qam).filter(|&k| b_pval[k] != "NA").map(|k| super::stod(&c_pval[k])).collect();
+                cct_cpp(&ps)?
+            } else { f64::NAN };
             iswrite = !self.ctx.fast || st.flag_cur || cct >= 0.1;
             if iswrite {
                 let t = &mut burden_text;
@@ -1468,12 +1617,15 @@ impl Tester<'_> {
                     for mm in 0..q_maf {
                         let jm = j * q_maf + mm;
                         if b_pval[jm] == "NA" { continue; }
-                        t.push_str(&format!("{}\t{}\t{}\t{}\t{}\t{}\t{}\t", reg.name, reg.annos[j], b_name[jm], b_pval[jm], put_g(b_beta[jm]), put_g(b_se[jm]), put_g(mac_group[jm])));
+                        t.push_str(&format!("{}\t{}\t{}\t{}\t{}\t{}\t", reg.name, reg.annos[j], b_name[jm], b_pval[jm], put_g(b_beta[jm]), put_g(b_se[jm])));
+                        if qc > 0 { t.push_str(&format!("{}\t{}\t{}\t", c_pval[jm], put_g(c_beta[jm]), put_g(c_se[jm]))); }
+                        t.push_str(&format!("{}\t", put_g(mac_group[jm])));
                         if m.binary { t.push_str(&format!("{}\t{}\t", put_g(mac_case[jm]), put_g(mac_ctrl[jm]))); }
                         t.push_str(&format!("{}\t{}\n", put_g(num_rare[jm]), put_g(num_ur[jm])));
                     }
                 }
-                t.push_str(&format!("{}\tCauchy\tNA\t{}\tNA\tNA\tNA\t{}NA\tNA\n", reg.name, put_g(cct), if m.binary { "NA\tNA\t" } else { "" }));
+                let cond_part = if qc > 0 { format!("{}\tNA\tNA\t", put_g(cct_c)) } else { String::new() };
+                t.push_str(&format!("{}\tCauchy\tNA\t{}\tNA\tNA\t{}NA\t{}NA\tNA\n", reg.name, put_g(cct), cond_part, if m.binary { "NA\tNA\t" } else { "" }));
             }
         } else if !self.ctx.fast || st.flag_cur {
             iswrite = true;
@@ -1492,6 +1644,14 @@ impl Tester<'_> {
                     t.push_str(&pval_na[k]);
                     t.push('\t');
                     t.push_str(if conv[k] { "true\t" } else { "false\t" });
+                }
+                if qc > 0 {
+                    for x in [beta_c[k], se_c[k], tstat_c[k], var_c[k]] { t.push_str(&put_g(x)); t.push('\t'); }
+                    t.push_str(&pval_c[k]);
+                    t.push('\t');
+                    if m.binary { t.push_str(&pval_na_c[k]); t.push('\t'); }
+                }
+                if m.binary {
                     t.push_str(&format!("{}\t{}\t{}\t{}", put_g(af_case[k]), put_g(af_ctrl[k]), put_g(n_case_v[k]), put_g(n_ctrl_v[k])));
                     if o.more { t.push_str(&format!("\t{}\t{}\t{}\t{}", put_g(case_hom[k]), put_g(case_het[k]), put_g(ctrl_hom[k]), put_g(ctrl_het[k]))); }
                     t.push('\n');
@@ -1500,7 +1660,7 @@ impl Tester<'_> {
                 }
             }
         }
-        Ok(RegionOut { q0, qam, pval, tstat_flip, gy: gy_v, maf: maf_v, indicator, anno_maf, mac_group, mac_case, mac_ctrl, num_rare, num_ur, geno_sum, var_mat, i1, q_maf_for_anno, iswrite, single, burden: burden_text })
+        Ok(RegionOut { q0, qam, pval, tstat_flip, gy: gy_v, maf: maf_v, indicator, anno_maf, mac_group, mac_case, mac_ctrl, num_rare, num_ur, geno_sum, var_mat, i1, q_maf_for_anno, iswrite, single, burden: burden_text, g1w, notes })
     }
 }
 
@@ -1517,19 +1677,26 @@ fn str_to_log(a: &str) -> Option<f64> {
 }
 
 /// A row of the result file of SKAT-O.
+/// `cond`: the conditional test (`--condition`), as `p`, `beta` and `se`.
 enum SkRow {
-    Cell { group: String, max_maf: f64, p: [Option<f64>; 3], beta: Option<f64>, se: Option<f64>, mac: f64, mac_case: f64, mac_ctrl: f64, n_rare: f64, n_ur: f64 },
-    Cauchy { p: [Option<f64>; 3] },
+    Cell { group: String, max_maf: f64, p: [Option<f64>; 3], beta: Option<f64>, se: Option<f64>, cond: Option<SkP>, mac: f64, mac_case: f64, mac_ctrl: f64, n_rare: f64, n_ur: f64 },
+    Cauchy { p: [Option<f64>; 3], cond: Option<[Option<f64>; 3]> },
 }
 
+/// What `get_SKAT_pvalue()` gives: the p-values of SKAT-O, Burden and SKAT, BETA_Burden, SE_Burden.
+type SkP = ([Option<f64>; 3], Option<f64>, Option<f64>);
+
 /// The rows of a region, and whether R holds its columns as text (it does with a Cauchy row).
-struct SkRegion { name: String, text: bool, rows: Vec<SkRow> }
+/// `corrected`: the cells whose conditioning holds the pseudo-marker of the ultra-rare markers
+/// with the weights of the group file (`ur_w0_custom`), for the lines `Note:` in SAIGE's order.
+struct SkRegion { name: String, text: bool, rows: Vec<SkRow>, corrected: Vec<String> }
 
 const NA_CONDITION: &str = "missing value where TRUE/FALSE needed";
 
-/// `get_newPhi_scaleFactor_traitType()` with `SPA_ER_kernel_related_Phiadj_fast_new()`: Phi rescaled.
+/// `get_newPhi_scaleFactor_traitType()` with `SPA_ER_kernel_related_Phiadj_fast_new()`: Phi
+/// rescaled, and the scale factors (`scaleFactor / sqrt(r)`).
 #[allow(clippy::too_many_arguments)]
-fn new_phi(m: &Model, tol: f64, q_sum: f64, g_sum: &[f64], p_new: &[f64], score: &[f64], phi: &mut [f64]) -> Result<(), String> {
+fn new_phi(m: &Model, tol: f64, q_sum: f64, g_sum: &[f64], p_new: &[f64], score: &[f64], phi: &mut [f64]) -> Result<Vec<f64>, String> {
     let k = score.len();
     let m1 = rsum(&(0..m.n).map(|i| m.mu[i] * g_sum[i]).collect::<Vec<f64>>(), false);
     let var1 = rsum(&(0..m.n).map(|i| m.mu[i] * (1.0 - m.mu[i]) * (g_sum[i] * g_sum[i])).collect::<Vec<f64>>(), false);
@@ -1563,15 +1730,30 @@ fn new_phi(m: &Model, tol: f64, q_sum: f64, g_sum: &[f64], p_new: &[f64], score:
     let mut r = if var_q2 == 0.0 { 1.0 } else { var_q / var_q2 };
     if !r.is_nan() && r > 1.0 { r = 1.0; }
     for v in phi.iter_mut() { *v = (*v * 1.0) / r; }
-    Ok(())
+    let sr = r.sqrt();
+    Ok(s.iter().map(|&x| x / sr).collect())
 }
 
-/// `get_SKAT_pvalue()`: (SKAT-O, Burden, SKAT), BETA_Burden, SE_Burden.
-fn skat_pvalue(score: &[f64], phi: &[f64]) -> ([Option<f64>; 3], Option<f64>, Option<f64>) {
+/// `get_SKAT_pvalue()`: (SKAT-O, Burden, SKAT), BETA_Burden, SE_Burden. With `scalar` Phi is a
+/// number, not a matrix (the conditional test of a quantitative trait on a set of one marker):
+/// the p-values are those of the 1 x 1 matrix, but `diag(Phi)` is then the identity matrix of
+/// order `as.integer(Phi)`, whose sum is that order, and R stops where the order is NA or below 0
+/// (or the matrix too large for a vector).
+fn skat_pvalue(score: &[f64], phi: &[f64], scalar: bool) -> Result<SkP, String> {
     let k = score.len();
     let res = fast_skat::v225::met_skat_get_pvalue(score, &Matrix::new(k, k, phi.to_vec()), &fast_skat::v225::optimal_grid(), fast_skat::v225::Method::OptimalAdj);
-    let beta = rsum(score, false) / rsum(&(0..k).map(|i| phi[i + i * k]).collect::<Vec<f64>>(), false);
-    match res {
+    let diag_sum = if scalar {
+        let x = phi[0];
+        // as.integer(): NA from 2^31 on and at -2^31 and below
+        if x.is_nan() || x >= 2147483648.0 || x <= -2147483648.0 { return Err("invalid 'nrow' value (too large or NA)".to_string()); }
+        let order = (x as i64) as f64;
+        if order < 0.0 { return Err("invalid 'nrow' value (< 0)".to_string()); }
+        // allocVector(): no more elements than R_XLEN_T_MAX (2^52)
+        if order * order > 4503599627370496.0 { return Err("vector is too large".to_string()); }
+        order
+    } else { rsum(&(0..k).map(|i| phi[i + i * k]).collect::<Vec<f64>>(), false) };
+    let beta = rsum(score, false) / diag_sum;
+    Ok(match res {
         Err(_) => ([None, None, None], None, None),
         Ok(r) => match &r.optimal {
             Some(par) if par.rho.iter().any(|&x| x == 0.0 || x == 1.0) => {
@@ -1582,7 +1764,7 @@ fn skat_pvalue(score: &[f64], phi: &[f64]) -> ([Option<f64>; 3], Option<f64>, Op
             }
             _ => ([Some(r.p_value); 3], Some(beta), Some((beta / qnorm(r.p_value / 2.0, 0.0, 1.0, true, false)).abs())),
         },
-    }
+    })
 }
 
 /// The SKAT-O part of `SAIGE.Region()` for one region: its rows, and the combined p-value
@@ -1593,6 +1775,8 @@ fn skato(t: &Tester, reg: &Region, out: &RegionOut, weight: &[f64], threads: usi
     let idx: Vec<usize> = (0..logp.len()).filter(|&k| logp[k].is_some()).collect();
     let k = idx.len();
     if k != out.i1 { return Err("a marker without a p-value among the markers tested: what SAIGE does then is not ported".to_string()); }
+    // mainRegionInCPP(): isWeightCustomized, under which the pseudo-markers' weight in the conditioning is never set
+    let custom = !weight.iter().all(|&x| x == 0.0) && weight.len() == out.q0;
     let w: Vec<f64> = if rsum(weight, false) > 0.0 {
         idx.iter().map(|&i| if i < weight.len() { weight[i] } else if i < weight.len() + out.qam { 1.0 } else { f64::NAN }).collect()
     } else {
@@ -1601,6 +1785,21 @@ fn skato(t: &Tester, reg: &Region, out: &RegionOut, weight: &[f64], threads: usi
     let stat: Vec<f64> = (0..k).map(|a| out.tstat_flip[idx[a]] * w[a]).collect();
     let mut wvar = vec![0.0f64; k * k];
     for b in 0..k { for a in 0..k { wvar[a + b * k] = out.var_mat[a + b * k] * (w[a] * w[b]); } }
+    // the conditioning of a quantitative trait: AdjCondMat, VarMatAdjCond and TstatAdjCond of
+    // mainRegionInCPP(), over all q rows of the region; then wStatVec_cond and wadjVarSMat_cond
+    let q = out.q0 + out.qam;
+    let quant: Option<(Vec<f64>, Vec<f64>)> = match &t.cond {
+        Some(sc) if !m.binary => {
+            let qc = sc.qc;
+            let adj = arma_mul(&out.g1w, q, qc, &sc.adj, qc, false);
+            let vmac = arma_mul(&adj, q, qc, &out.g1w, q, true);
+            let tac = arma_mul(&adj, q, qc, &sc.tw, 1, false);
+            let stat_c: Vec<f64> = (0..k).map(|a| stat[a] - tac[idx[a]]).collect();
+            let wvar_c: Vec<f64> = (0..k * k).map(|x| wvar[x] - vmac[idx[x % k] + idx[x / k] * q]).collect();
+            Some((stat_c, wvar_c))
+        }
+        _ => None,
+    };
     // the cells in SAIGE's order: a test of its own (`Some(markers)`), or the result of the test made last
     let mut plan: Vec<(usize, usize, Option<Vec<usize>>)> = Vec::new();
     for j in 0..q_anno {
@@ -1617,18 +1816,44 @@ fn skato(t: &Tester, reg: &Region, out: &RegionOut, weight: &[f64], threads: usi
             }
         }
     }
-    type Res = ([Option<f64>; 3], Option<f64>, Option<f64>);
+    type Res = (SkP, Option<SkP>, bool);
+    let name_of = |jm: usize| format!("{} {} {}", reg.name, reg.annos[jm / q_maf], to_string_stripped(t.max_maf[jm % q_maf]));
     let cell = |jm: usize, pos: &[usize]| -> Result<Res, String> {
         let kk = pos.len();
+        let ur_unset = t.cond.is_some() && custom && pos.iter().any(|&a| idx[a] >= out.q0);
+        if ur_unset && t.ctx.o.exact { return Err(format!("the SKAT-O test of {}: {COND_UR_WEIGHT_UNSET}", name_of(jm))); }
         let mut phi = vec![0.0f64; kk * kk];
         for (b, &pb) in pos.iter().enumerate() { for (a, &pa) in pos.iter().enumerate() { phi[a + b * kk] = wvar[pa + pb * k]; } }
         let score: Vec<f64> = pos.iter().map(|&a| stat[a]).collect();
+        let mut sf = Vec::new();
         if m.binary {
             let p_new: Vec<f64> = pos.iter().map(|&a| logp[idx[a]].unwrap()).collect();
             let q_sum = rsum(&pos.iter().map(|&a| out.gy[idx[a]] * w[a]).collect::<Vec<f64>>(), false);
-            new_phi(m, t.ctx.tol1, q_sum, &out.geno_sum[jm], &p_new, &score, &mut phi)?;
+            sf = new_phi(m, t.ctx.tol1, q_sum, &out.geno_sum[jm], &p_new, &score, &mut phi)?;
         }
-        Ok(skat_pvalue(&score, &phi))
+        let un = skat_pvalue(&score, &phi, false)?;
+        let Some(sc) = &t.cond else { return Ok((un, None, false)) };
+        let cond = if let Some(b) = &sc.bin {
+            // G1tilde_P_G2tilde_Mat_scaled, adjCondTemp, VarMatAdjCond and TstatAdjCond of R; Phi_cond
+            // = re_phi$val - diag(VarMatAdjCond), the vector recycled down the columns
+            let qc = sc.qc;
+            let mut scaled = vec![0.0f64; kk * qc];
+            for c in 0..qc { for (a, &pa) in pos.iter().enumerate() { scaled[a + c * kk] = (out.g1w[idx[pa] + c * q] * sf[a].sqrt()) * b.sf_sqrt[c]; } }
+            let sm = Matrix::new(kk, qc, scaled);
+            let adj_t = fast_r_openblas::matprod(&sm, &b.var_inv)?;
+            let vma = fast_r_openblas::matprod(&adj_t, &fast_r_openblas::t(&sm))?;
+            let tac = fast_r_openblas::matprod(&adj_t, &b.tw)?;
+            let phi_c: Vec<f64> = (0..kk * kk).map(|x| phi[x] - vma.data[(x % kk) * (kk + 1)]).collect();
+            let score_c: Vec<f64> = (0..kk).map(|a| score[a] - tac.data[a]).collect();
+            skat_pvalue(&score_c, &phi_c, false)?
+        } else {
+            let (stat_c, wvar_c) = quant.as_ref().expect("the conditioning of a quantitative trait");
+            let mut phi_c = vec![0.0f64; kk * kk];
+            for (b, &pb) in pos.iter().enumerate() { for (a, &pa) in pos.iter().enumerate() { phi_c[a + b * kk] = wvar_c[pa + pb * k]; } }
+            let score_c: Vec<f64> = pos.iter().map(|&a| stat_c[a]).collect();
+            skat_pvalue(&score_c, &phi_c, kk == 1)?
+        };
+        Ok((un, Some(cond), ur_unset))
     };
     // the tests of the cells, each on its own, shared among the threads
     let jobs: Vec<usize> = (0..plan.len()).filter(|&c| plan[c].2.is_some()).collect();
@@ -1656,13 +1881,20 @@ fn skato(t: &Tester, reg: &Region, out: &RegionOut, weight: &[f64], threads: usi
     let mut rows: Vec<SkRow> = Vec::new();
     let mut last: Option<Res> = None;
     let mut cells: Vec<usize> = Vec::new();
+    let mut corrected = Vec::new();
     for (c, (j, mm, _)) in plan.iter().enumerate() {
         let res = match done[c].take() {
-            Some(r) => { let r = r?; last = Some(r); r }
+            Some(r) => {
+                let r = r?;
+                if r.2 { corrected.push(name_of(j * q_maf + mm)); }
+                last = Some(r);
+                r
+            }
             None => { let Some(r) = last else { return Err("object 'resultDF' not found".to_string()) }; r }
         };
         cells.push(j * q_maf + mm);
-        rows.push(SkRow::Cell { group: reg.annos[*j].clone(), max_maf: t.max_maf[*mm], p: res.0, beta: res.1, se: res.2, mac: 0.0, mac_case: 0.0, mac_ctrl: 0.0, n_rare: 0.0, n_ur: 0.0 });
+        let ((p, beta, se), cond, _) = res;
+        rows.push(SkRow::Cell { group: reg.annos[*j].clone(), max_maf: t.max_maf[*mm], p, beta, se, cond, mac: 0.0, mac_case: 0.0, mac_ctrl: 0.0, n_rare: 0.0, n_ur: 0.0 });
     }
     if cells.is_empty() { return Err("a region without a set that can be tested, with markers that pass the filters: what SAIGE does then is not ported".to_string()); }
     for (row, &jm) in rows.iter_mut().zip(&cells) {
@@ -1677,10 +1909,18 @@ fn skato(t: &Tester, reg: &Region, out: &RegionOut, weight: &[f64], threads: usi
         let p_burden = cct_r(&col(1))?;
         cct = cct_r(&col(0))?;
         let p_skat = cct_r(&col(2))?;
-        rows.push(SkRow::Cauchy { p: [cct, p_burden, p_skat] });
+        let mut cond = None;
+        if t.cond.is_some() {
+            let col = |c: usize| -> Vec<Option<f64>> { rows.iter().map(|r| match r { SkRow::Cell { cond: Some(x), .. } => x.0[c], _ => None }).collect() };
+            let p_burden = cct_r(&col(1))?;
+            let p_skato = cct_r(&col(0))?;
+            let p_skat = cct_r(&col(2))?;
+            cond = Some([p_skato, p_burden, p_skat]);
+        }
+        rows.push(SkRow::Cauchy { p: [cct, p_burden, p_skat], cond });
         text = true;
     }
-    Ok((SkRegion { name: reg.name.clone(), text, rows }, cct.unwrap_or(f64::NAN)))
+    Ok((SkRegion { name: reg.name.clone(), text, rows, corrected }, cct.unwrap_or(f64::NAN)))
 }
 
 /// `as.character()` of a double.
@@ -1689,27 +1929,32 @@ fn as_char(x: f64) -> String {
 }
 
 /// The rows of a chunk of regions as `fwrite()` writes the data frame R has built of them.
-fn sk_text(regions: &[SkRegion], binary: bool, with_header: bool) -> String {
+fn sk_text(regions: &[SkRegion], binary: bool, cond: bool, with_header: bool) -> String {
     let text = regions.iter().any(|r| r.text);
     let na = fast_base::fwrite::WriteOptions { na: "NA".to_string(), ..Default::default() };
     let num = |x: f64| if text { as_char(x) } else { fast_base::fwrite::write_double(x, &na) };
     let opt = |x: Option<f64>| match x { Some(v) => num(v), None => "NA".to_string() };
     let mut t = String::new();
     if with_header {
-        t.push_str("Region\tGroup\tmax_MAF\tPvalue\tPvalue_Burden\tPvalue_SKAT\tBETA_Burden\tSE_Burden\tMAC\t");
+        t.push_str("Region\tGroup\tmax_MAF\tPvalue\tPvalue_Burden\tPvalue_SKAT\tBETA_Burden\tSE_Burden\t");
+        if cond { t.push_str("Pvalue_cond\tPvalue_Burden_cond\tPvalue_SKAT_cond\tBETA_Burden_cond\tSE_Burden_cond\t"); }
+        t.push_str("MAC\t");
         if binary { t.push_str("MAC_case\tMAC_control\t"); }
         t.push_str("Number_rare\tNumber_ultra_rare\n");
     }
     for r in regions {
         for row in &r.rows {
             match row {
-                SkRow::Cell { group, max_maf, p, beta, se, mac, mac_case, mac_ctrl, n_rare, n_ur } => {
-                    t.push_str(&format!("{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t", r.name, group, num(*max_maf), opt(p[0]), opt(p[1]), opt(p[2]), opt(*beta), opt(*se), num(*mac)));
+                SkRow::Cell { group, max_maf, p, beta, se, cond, mac, mac_case, mac_ctrl, n_rare, n_ur } => {
+                    t.push_str(&format!("{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t", r.name, group, num(*max_maf), opt(p[0]), opt(p[1]), opt(p[2]), opt(*beta), opt(*se)));
+                    if let Some((pc, bc, sc)) = cond { t.push_str(&format!("{}\t{}\t{}\t{}\t{}\t", opt(pc[0]), opt(pc[1]), opt(pc[2]), opt(*bc), opt(*sc))); }
+                    t.push_str(&format!("{}\t", num(*mac)));
                     if binary { t.push_str(&format!("{}\t{}\t", num(*mac_case), num(*mac_ctrl))); }
                     t.push_str(&format!("{}\t{}\n", num(*n_rare), num(*n_ur)));
                 }
-                SkRow::Cauchy { p } => {
-                    t.push_str(&format!("{}\tCauchy\tNA\t{}\t{}\t{}\tNA\tNA\tNA\t{}NA\tNA\n", r.name, opt(p[0]), opt(p[1]), opt(p[2]), if binary { "NA\tNA\t" } else { "" }));
+                SkRow::Cauchy { p, cond } => {
+                    let c = match cond { Some(pc) => format!("{}\t{}\t{}\tNA\tNA\t", opt(pc[0]), opt(pc[1]), opt(pc[2])), None => String::new() };
+                    t.push_str(&format!("{}\tCauchy\tNA\t{}\t{}\t{}\tNA\tNA\t{}NA\t{}NA\tNA\n", r.name, opt(p[0]), opt(p[1]), opt(p[2]), c, if binary { "NA\tNA\t" } else { "" }));
                 }
             }
         }
@@ -1773,6 +2018,50 @@ fn marker_rows(reg: &Region, out: &RegionOut, max_maf: &[f64]) -> Result<Vec<[St
 pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Option<&super::sigma::Sigma>, fast: bool, t0: std::time::Instant) -> Result<(), String> {
     let g = o.group.as_ref().expect("the options of the set tests");
     let (mut geno, info) = open_geno(o, m)?;
+    // SPAGMMATtest(): conditioning switches the fast test off; the conditioning markers are then
+    // looked up, read and tested, and for a binary trait their scale factors set, before SAIGE.Region()
+    let fast_off = !o.condition.is_empty() && fast;
+    let fast = fast && !fast_off;
+    let none: [usize; 0] = [];
+    // for every sample of the model: 1 a case, 0 a control, 2 neither (a quantitative trait: 0)
+    let group: Vec<u8> = (0..m.n).map(|i| if !m.binary { 0 } else if m.y[i] == 1.0 { 1 } else if m.y[i] == 0.0 { 0 } else { 2 }).collect();
+    let tol1 = fast_libm::pow(f64::EPSILON, 0.25);
+    let cond = if o.condition.is_empty() { None } else {
+        super::cond::announce(fast_off);
+        let (vars, q) = match &mut geno {
+            Geno::Bgen(_) => return Err(super::cond::BGEN_FAILS.to_string()),
+            Geno::Plink(p) => {
+                let gis = super::cond::lookup_plink(&p.shared.bim, o)?;
+                super::cond::check_weights(o, gis.len())?;
+                let mut raw = vec![0u8; p.shared.bpm];
+                let mut vars = Vec::with_capacity(gis.len());
+                for (k, &gi) in gis.iter().enumerate() {
+                    if let Fetched::Plink { p: sh, held, .. } = p.fetch(gi, if k == 0 { 0 } else { gis[k - 1] }) {
+                        sh.fill(&held, &mut raw)?;
+                        vars.push(super::cond::plink_variant(&raw, &sh.samples.pos_in_fam, sh.alt_first));
+                    }
+                }
+                (vars, gis.len())
+            }
+            Geno::Pgen(p) => { let v = p.cond_markers(o, info.as_ref().expect("the table of markers"))?; let q = v.len(); (v, q) }
+            Geno::Vcf(v) => {
+                let q = super::source::Source::cond_lookup(v, o)?;
+                super::cond::check_weights(o, q)?;
+                (super::source::Source::cond_read(v, o, q)?, q)
+            }
+        };
+        let ctx0 = Ctx { m, o, ratios, cate_max: cate_max.clone(), pos_in_fam: &none, group: &group, tol1, sigma, fast, cond: None };
+        Some(super::cond::build(&ctx0, vars, q)?)
+    };
+    let set = match &cond {
+        Some(c) => Some(set_cond(m, o, c, &BetaWeights::new(g.weights_beta[0], g.weights_beta[1])?, tol1)?),
+        None => None,
+    };
+    // SPAGMMATtest(): R's print() of two notes on standard output
+    if g.r_corr == 0.0 && o.firth {
+        println!("[1] \"WARNING: Note that the Firth correction has not been implemented for Burden test effect sizes when SKAT-O test is conducted. If the corrected Burden test effect sizes is needed, please use r.corr=1 to only conduct Burden test.\"");
+        if g.single { println!("[1] \"Firth correction will be used for effect sizes of single variant tests\""); }
+    }
     // the cut-offs of --maxMAC_in_groupTest as frequencies, with those of --maxMAF_in_groupTest
     let max_maf_limit = g.max_maf.iter().copied().fold(f64::NAN, f64::max);
     let mut max_maf = g.max_maf.clone();
@@ -1794,24 +2083,21 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Opti
     let single = g.single || !burden;
     let mut main_out = std::io::BufWriter::with_capacity(1 << 16, main_file);
     if burden {
-        let h = format!("Region\tGroup\tmax_MAF\tPvalue_Burden\tBETA_Burden\tSE_Burden\tMAC\t{}Number_rare\tNumber_ultra_rare\n", if m.binary { "MAC_case\tMAC_control\t" } else { "" });
+        let h = format!("Region\tGroup\tmax_MAF\tPvalue_Burden\tBETA_Burden\tSE_Burden\t{}MAC\t{}Number_rare\tNumber_ultra_rare\n", if cond.is_some() { "Pvalue_Burden_c\tBeta_Burden_c\tseBeta_Burden_c\t" } else { "" }, if m.binary { "MAC_case\tMAC_control\t" } else { "" });
         main_out.write_all(h.as_bytes()).map_err(|e| e.to_string())?;
     }
     let single_path = format!("{}.singleAssoc.txt", o.out);
     let mut single_out = if single {
         let f = std::fs::File::create(&single_path).map_err(|_| format!("Output file {single_path} can't be opened\n"))?;
         let mut w = std::io::BufWriter::with_capacity(1 << 16, f);
-        w.write_all(header(m.binary, o.imputed, o.more, false).as_bytes()).map_err(|e| e.to_string())?;
+        w.write_all(header(m.binary, o.imputed, o.more, cond.is_some()).as_bytes()).map_err(|e| e.to_string())?;
         Some(w)
     } else { None };
     let (lines, per, n_regions) = check_group_file(&g.file)?;
     if g.no_weight && per == 3 { return Err("is_no_weight_in_groupTest = TRUE but weights are found in the group file.\n".to_string()); }
 
-    let none: [usize; 0] = [];
-    // for every sample of the model: 1 a case, 0 a control, 2 neither (a quantitative trait: 0)
-    let group: Vec<u8> = (0..m.n).map(|i| if !m.binary { 0 } else if m.y[i] == 1.0 { 1 } else if m.y[i] == 0.0 { 0 } else { 2 }).collect();
-    let ctx = Ctx { m, o, ratios, cate_max, pos_in_fam: &none, group: &group, tol1: fast_libm::pow(f64::EPSILON, 0.25), sigma, fast, cond: None };
-    let t = Tester { ctx, g, max_maf, max_maf_limit, burden, single };
+    let ctx = Ctx { m, o, ratios, cate_max, pos_in_fam: &none, group: &group, tol1, sigma, fast, cond: cond.as_ref() };
+    let t = Tester { ctx, g, max_maf, max_maf_limit, burden, single, cond: set };
     let mut st = State { flag_cur: sigma.is_some(), n_case_last: 0.0, n_ctrl_last: 0.0 };
     // made at the first region with markers (where Boost's constructor may stop the run), kept for the run
     let beta: std::sync::OnceLock<BetaWeights> = std::sync::OnceLock::new();
@@ -1826,14 +2112,18 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Opti
     let mut temp: Option<String> = None;
     let mut list: Option<Vec<Region>> = None;
     let mut line_at = 0usize;
-    let (mut n_done, mut n_markers) = (0usize, 0usize);
+    let (mut n_done, mut n_markers, mut n_corrected, mut n_corrected_sk) = (0usize, 0usize, 0usize, 0usize);
     // SKAT-O without the fast test, on several threads: the regions are read and their markers
     // tested one after the other, and the SKAT-O part of a few regions (`skato()`) runs side by
     // side; what follows it (the files, the counts, the errors) is then done region by region in
     // SAIGE's order, before anything else that could stop or write
     let defer = !burden && !fast && o.threads > 1;
     let mut window: Vec<Deferred> = Vec::new();
-    let emit = |out: &RegionOut, temp: &mut Option<String>, main_out: &mut std::io::BufWriter<std::fs::File>, single_out: &mut Option<std::io::BufWriter<std::fs::File>>| -> Result<(), String> {
+    let emit = |out: &RegionOut, temp: &mut Option<String>, main_out: &mut std::io::BufWriter<std::fs::File>, single_out: &mut Option<std::io::BufWriter<std::fs::File>>, n_corrected: &mut usize| -> Result<(), String> {
+        for nt in &out.notes {
+            match nt { Note::Marker(id) => super::corrected_note(id), Note::Burden(w) => super::corrected_note_burden(w) }
+        }
+        *n_corrected += out.notes.len();
         if burden && out.iswrite { write(main_out, &out.burden)?; }
         if let Some(s) = single_out { if out.iswrite { write(s, &out.single)?; } else { *temp = Some(out.single.clone()); } }
         Ok(())
@@ -1843,12 +2133,14 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Opti
             let w = std::mem::take(&mut window);
             let res = skato_window(&t, &w);
             for (d, r) in w.into_iter().zip(res) {
-                emit(&d.out, &mut temp, &mut main_out, &mut single_out)?;
+                emit(&d.out, &mut temp, &mut main_out, &mut single_out, &mut n_corrected)?;
                 if single && rsum(&d.weight, false).is_nan() { return Err(NA_CONDITION.to_string()); }
                 n_done += 1;
                 n_markers += d.out.indicator.iter().filter(|&&x| x > 0).count();
                 if let Some(r) = r {
-                    pending.push(r?.0);
+                    let r = r?.0;
+                    for w in &r.corrected { super::corrected_note_skato(w); n_corrected_sk += 1; }
+                    pending.push(r);
                     if g.marker_list { pending_list.extend(marker_rows(&d.reg, &d.out, &t.max_maf)?); }
                     index_chunk = d.i;
                     start = d.cth == 1;
@@ -1860,7 +2152,7 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Opti
     macro_rules! chunk_end { () => {
             if !burden && !pending.is_empty() {
                 main_out.flush().map_err(|e| e.to_string())?;
-                append(&o.out, &sk_text(&pending, m.binary, start), start)?;
+                append(&o.out, &sk_text(&pending, m.binary, t.cond.is_some(), start), start)?;
             }
             if g.marker_list && !pending_list.is_empty() {
                 let body: String = pending_list.iter().map(|r| format!("{}\n", r.join("\t"))).collect();
@@ -1925,12 +2217,12 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Opti
                     if mth == in_chunk { flush!(); chunk_end!(); }
                     continue 'regions;
                 }
-                emit(&out, &mut temp, &mut main_out, &mut single_out)?;
+                emit(&out, &mut temp, &mut main_out, &mut single_out, &mut n_corrected)?;
                 if burden && fast && !out.iswrite {
                     st.flag_cur = true;
                     if let Geno::Vcf(v) = &mut geno { v.region_list(&vcf_ids())?; }
                     out = t.main_region(&mut st, &pool, &mut geno, reg, &weight, beta_pdf)?;
-                    emit(&out, &mut temp, &mut main_out, &mut single_out)?;
+                    emit(&out, &mut temp, &mut main_out, &mut single_out, &mut n_corrected)?;
                 }
                 if single && rsum(&weight, false).is_nan() { return Err(NA_CONDITION.to_string()); }
                 n_done += 1;
@@ -1944,12 +2236,13 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Opti
                                 st.flag_cur = true;
                                 if let Geno::Vcf(v) = &mut geno { v.region_list(&vcf_ids())?; }
                                 out = t.main_region(&mut st, &pool, &mut geno, reg, &weight, beta_pdf)?;
-                                emit(&out, &mut temp, &mut main_out, &mut single_out)?;
+                                emit(&out, &mut temp, &mut main_out, &mut single_out, &mut n_corrected)?;
                                 rows = skato(&t, reg, &out, &weight, o.threads)?.0;
                             } else if let (Some(s), Some(tmp)) = (&mut single_out, &temp) {
                                 write(s, tmp)?;
                             }
                         }
+                        for w in &rows.corrected { super::corrected_note_skato(w); n_corrected_sk += 1; }
                         pending.push(rows);
                     }
                     if g.marker_list { pending_list.extend(marker_rows(reg, &out, &t.max_maf)?); }
@@ -1965,6 +2258,8 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Opti
     })?;
     main_out.flush().map_err(|e| e.to_string())?;
     if let Some(s) = &mut single_out { s.flush().map_err(|e| e.to_string())?; }
+    super::corrected_count_sets(n_corrected);
+    super::corrected_count_skato(n_corrected_sk);
     eprintln!("saige_fast {}: {} samples, {} regions of {} tested, {} markers in them pass the filters, {} thread{}, {:.1} s", env!("CARGO_PKG_VERSION"), m.n, n_done, n_regions, n_markers, o.threads, if o.threads == 1 { "" } else { "s" }, t0.elapsed().as_secs_f64());
     eprintln!("Wrote {}", o.out);
     Ok(())
