@@ -760,21 +760,22 @@ fn exact_err(e: String, what: &str) -> String { if e == super::COND_SPA_UNSET { 
 /// (`G1tilde_P_G2tilde_Weighted_Mat`) when the group file gives the weights: SAIGE 1.5.3 never
 /// sets it (`double w0;`, set only for weights from the frequency), and its build reads 0. Here
 /// it is 1, the weight R gives that pseudo-marker in the test itself (`AnnoWeights`); the SKAT-O
-/// tests of the cells that hold it are announced (`--exact` stops at the first). Built with
-/// `--features cond_dump`, `SAIGE_FAST_UR_W0=saige` makes it 0, to show that this weight is the
-/// only difference (validation only).
-fn ur_w0_custom() -> f64 {
-    #[cfg(feature = "cond_dump")]
-    if std::env::var("SAIGE_FAST_UR_W0").as_deref() == Ok("saige") { return 0.0; }
-    1.0
-}
+/// tests of the cells that hold it are announced. With `--exact` it is 0, as SAIGE's build reads
+/// it, which gives SAIGE's bytes in every case of the validation.
+fn ur_w0_custom(exact: bool) -> f64 { if exact { 0.0 } else { 1.0 } }
 
 /// A corrected test of a region (`notes` of `RegionOut`): a marker or pseudo-marker of
 /// ultra-rare markers by its name, or the BURDEN test of a cell (region, annotation, cut-off).
 enum Note { Marker(String), Burden(String) }
 
-/// The refusal of `--exact` at a SKAT-O test whose conditioning holds that weight.
-pub(crate) const COND_UR_WEIGHT_UNSET: &str = "the conditioning of this SKAT-O test holds the pseudo-marker of the ultra-rare markers, and with the weights of the group file SAIGE 1.5.3 multiplies its row by a weight it never set (its build reads 0), so there is nothing to reproduce. Stopped because of --exact; without it the weight is 1, the one R gives that pseudo-marker in the test";
+/// With `--exact`, the largest identity matrix `diag(Phi)` of a SKAT-O test of one marker
+/// (section 14 of docs/SAIGE_NOTES.md) that is built as SAIGE builds it: 64 GiB.
+pub(crate) const DIAG_LIMIT_BYTES: f64 = 68719476736.0;
+
+/// A corrected SKAT-O test: the weight of the ultra-rare markers' pseudo-marker in the
+/// conditioning, or the BURDEN effect of a conditional test of one marker (quantitative trait).
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum SkFix { UrWeight, Beta1 }
 
 /// `CCT_cpp()`.
 fn cct_cpp(p: &[f64]) -> Result<f64, String> {
@@ -1495,7 +1496,7 @@ impl Tester<'_> {
                         gy_v[i] = t.gy; var_v[i] = t.var; conv[i] = t.conv;
                         for v in [&mut chr[i], &mut pos[i], &mut refa[i], &mut alta[i]] { *v = "UR".to_string(); }
                         marker[i] = format!("{}:{}:{}", reg.name, reg.annos[j], to_string_stripped(self.max_maf[mm]));
-                        if let Some(c) = &t.cond { cond_row!(i, c, sgn, if custom { ur_w0_custom() } else { w0 }); }
+                        if let Some(c) = &t.cond { cond_row!(i, c, sgn, if custom { ur_w0_custom(self.ctx.o.exact) } else { w0 }); }
                         mac_group[jm] += mac;
                         if m.binary {
                             mac_case[jm] += grp.sum_case; mac_ctrl[jm] += grp.sum_ctrl;
@@ -1689,7 +1690,7 @@ type SkP = ([Option<f64>; 3], Option<f64>, Option<f64>);
 /// The rows of a region, and whether R holds its columns as text (it does with a Cauchy row).
 /// `corrected`: the cells whose conditioning holds the pseudo-marker of the ultra-rare markers
 /// with the weights of the group file (`ur_w0_custom`), for the lines `Note:` in SAIGE's order.
-struct SkRegion { name: String, text: bool, rows: Vec<SkRow>, corrected: Vec<String> }
+struct SkRegion { name: String, text: bool, rows: Vec<SkRow>, corrected: Vec<(SkFix, String)> }
 
 const NA_CONDITION: &str = "missing value where TRUE/FALSE needed";
 
@@ -1734,24 +1735,13 @@ fn new_phi(m: &Model, tol: f64, q_sum: f64, g_sum: &[f64], p_new: &[f64], score:
     Ok(s.iter().map(|&x| x / sr).collect())
 }
 
-/// `get_SKAT_pvalue()`: (SKAT-O, Burden, SKAT), BETA_Burden, SE_Burden. With `scalar` Phi is a
-/// number, not a matrix (the conditional test of a quantitative trait on a set of one marker):
-/// the p-values are those of the 1 x 1 matrix, but `diag(Phi)` is then the identity matrix of
-/// order `as.integer(Phi)`, whose sum is that order, and R stops where the order is NA or below 0
-/// (or the matrix too large for a vector).
-fn skat_pvalue(score: &[f64], phi: &[f64], scalar: bool) -> Result<SkP, String> {
+/// `get_SKAT_pvalue()`: (SKAT-O, Burden, SKAT), BETA_Burden, SE_Burden. `diag_sum`, when given,
+/// stands for `sum(diag(Phi))` (the conditional test of a quantitative trait on one marker,
+/// `diag_one()`).
+fn skat_pvalue(score: &[f64], phi: &[f64], diag_sum: Option<f64>) -> Result<SkP, String> {
     let k = score.len();
     let res = fast_skat::v225::met_skat_get_pvalue(score, &Matrix::new(k, k, phi.to_vec()), &fast_skat::v225::optimal_grid(), fast_skat::v225::Method::OptimalAdj);
-    let diag_sum = if scalar {
-        let x = phi[0];
-        // as.integer(): NA from 2^31 on and at -2^31 and below
-        if x.is_nan() || x >= 2147483648.0 || x <= -2147483648.0 { return Err("invalid 'nrow' value (too large or NA)".to_string()); }
-        let order = (x as i64) as f64;
-        if order < 0.0 { return Err("invalid 'nrow' value (< 0)".to_string()); }
-        // allocVector(): no more elements than R_XLEN_T_MAX (2^52)
-        if order * order > 4503599627370496.0 { return Err("vector is too large".to_string()); }
-        order
-    } else { rsum(&(0..k).map(|i| phi[i + i * k]).collect::<Vec<f64>>(), false) };
+    let diag_sum = match diag_sum { Some(d) => d, None => rsum(&(0..k).map(|i| phi[i + i * k]).collect::<Vec<f64>>(), false) };
     let beta = rsum(score, false) / diag_sum;
     Ok(match res {
         Err(_) => ([None, None, None], None, None),
@@ -1765,6 +1755,28 @@ fn skat_pvalue(score: &[f64], phi: &[f64], scalar: bool) -> Result<SkP, String> 
             _ => ([Some(r.p_value); 3], Some(beta), Some((beta / qnorm(r.p_value / 2.0, 0.0, 1.0, true, false)).abs())),
         },
     })
+}
+
+/// `sum(diag(Phi))` of the conditional test of a quantitative trait on a set of one marker, where
+/// R's `Phi` is a number, not a 1 x 1 matrix: `diag(Phi)` is then the identity matrix of order
+/// `as.integer(Phi)`, whose sum is that order. Corrected (the default): `Phi` itself, the sum of
+/// the diagonal of the 1 x 1 matrix, as the unconditional test of the same set has it. With
+/// `--exact` SAIGE's order, with R's stops where the order is NA or below 0 or the matrix too
+/// large for a vector, and a stop where the matrix would need more than `DIAG_LIMIT_BYTES`
+/// (SAIGE's own limit is the memory of its machine).
+fn diag_one(x: f64, exact: bool, what: &dyn Fn() -> String) -> Result<f64, String> {
+    if !exact { return Ok(x); }
+    // as.integer(): NA from 2^31 on and at -2^31 and below
+    if x.is_nan() || x >= 2147483648.0 || x <= -2147483648.0 { return Err("invalid 'nrow' value (too large or NA)".to_string()); }
+    let order = (x as i64) as f64;
+    if order < 0.0 { return Err("invalid 'nrow' value (< 0)".to_string()); }
+    // allocVector(): no more elements than R_XLEN_T_MAX (2^52)
+    if order * order > 4503599627370496.0 { return Err("vector is too large".to_string()); }
+    let bytes = order * order * 8.0;
+    if bytes > DIAG_LIMIT_BYTES {
+        return Err(format!("cannot allocate vector of size {:.1} Gb (the SKAT-O test of {}: SAIGE 1.5.3 builds diag(Phi), an identity matrix of order {}, for this conditional test of one marker; with --exact saige_fast stops where that matrix needs more than 64 GiB, while SAIGE's own limit is the memory of its machine; without --exact the BURDEN effect is Score/Phi and no such matrix is needed)", bytes / 1073741824.0, what(), order as i64));
+    }
+    Ok(order)
 }
 
 /// The SKAT-O part of `SAIGE.Region()` for one region: its rows, and the combined p-value
@@ -1816,12 +1828,12 @@ fn skato(t: &Tester, reg: &Region, out: &RegionOut, weight: &[f64], threads: usi
             }
         }
     }
-    type Res = (SkP, Option<SkP>, bool);
+    type Res = (SkP, Option<SkP>, Option<SkFix>, bool);
     let name_of = |jm: usize| format!("{} {} {}", reg.name, reg.annos[jm / q_maf], to_string_stripped(t.max_maf[jm % q_maf]));
     let cell = |jm: usize, pos: &[usize]| -> Result<Res, String> {
         let kk = pos.len();
-        let ur_unset = t.cond.is_some() && custom && pos.iter().any(|&a| idx[a] >= out.q0);
-        if ur_unset && t.ctx.o.exact { return Err(format!("the SKAT-O test of {}: {COND_UR_WEIGHT_UNSET}", name_of(jm))); }
+        let exact = t.ctx.o.exact;
+        let ur_unset = t.cond.is_some() && custom && !exact && pos.iter().any(|&a| idx[a] >= out.q0);
         let mut phi = vec![0.0f64; kk * kk];
         for (b, &pb) in pos.iter().enumerate() { for (a, &pa) in pos.iter().enumerate() { phi[a + b * kk] = wvar[pa + pb * k]; } }
         let score: Vec<f64> = pos.iter().map(|&a| stat[a]).collect();
@@ -1831,8 +1843,9 @@ fn skato(t: &Tester, reg: &Region, out: &RegionOut, weight: &[f64], threads: usi
             let q_sum = rsum(&pos.iter().map(|&a| out.gy[idx[a]] * w[a]).collect::<Vec<f64>>(), false);
             sf = new_phi(m, t.ctx.tol1, q_sum, &out.geno_sum[jm], &p_new, &score, &mut phi)?;
         }
-        let un = skat_pvalue(&score, &phi, false)?;
-        let Some(sc) = &t.cond else { return Ok((un, None, false)) };
+        let un = skat_pvalue(&score, &phi, None)?;
+        let Some(sc) = &t.cond else { return Ok((un, None, None, false)) };
+        let mut beta1 = false;
         let cond = if let Some(b) = &sc.bin {
             // G1tilde_P_G2tilde_Mat_scaled, adjCondTemp, VarMatAdjCond and TstatAdjCond of R; Phi_cond
             // = re_phi$val - diag(VarMatAdjCond), the vector recycled down the columns
@@ -1845,15 +1858,16 @@ fn skato(t: &Tester, reg: &Region, out: &RegionOut, weight: &[f64], threads: usi
             let tac = fast_r_openblas::matprod(&adj_t, &b.tw)?;
             let phi_c: Vec<f64> = (0..kk * kk).map(|x| phi[x] - vma.data[(x % kk) * (kk + 1)]).collect();
             let score_c: Vec<f64> = (0..kk).map(|a| score[a] - tac.data[a]).collect();
-            skat_pvalue(&score_c, &phi_c, false)?
+            skat_pvalue(&score_c, &phi_c, None)?
         } else {
             let (stat_c, wvar_c) = quant.as_ref().expect("the conditioning of a quantitative trait");
             let mut phi_c = vec![0.0f64; kk * kk];
             for (b, &pb) in pos.iter().enumerate() { for (a, &pa) in pos.iter().enumerate() { phi_c[a + b * kk] = wvar_c[pa + pb * k]; } }
             let score_c: Vec<f64> = pos.iter().map(|&a| stat_c[a]).collect();
-            skat_pvalue(&score_c, &phi_c, kk == 1)?
+            let d = if kk == 1 { beta1 = !exact; Some(diag_one(phi_c[0], exact, &|| name_of(jm))?) } else { None };
+            skat_pvalue(&score_c, &phi_c, d)?
         };
-        Ok((un, Some(cond), ur_unset))
+        Ok((un, Some(cond), if ur_unset { Some(SkFix::UrWeight) } else { None }, beta1))
     };
     // the tests of the cells, each on its own, shared among the threads
     let jobs: Vec<usize> = (0..plan.len()).filter(|&c| plan[c].2.is_some()).collect();
@@ -1886,14 +1900,15 @@ fn skato(t: &Tester, reg: &Region, out: &RegionOut, weight: &[f64], threads: usi
         let res = match done[c].take() {
             Some(r) => {
                 let r = r?;
-                if r.2 { corrected.push(name_of(j * q_maf + mm)); }
+                if let Some(f) = r.2 { corrected.push((f, name_of(j * q_maf + mm))); }
+                if r.3 { corrected.push((SkFix::Beta1, name_of(j * q_maf + mm))); }
                 last = Some(r);
                 r
             }
             None => { let Some(r) = last else { return Err("object 'resultDF' not found".to_string()) }; r }
         };
         cells.push(j * q_maf + mm);
-        let ((p, beta, se), cond, _) = res;
+        let ((p, beta, se), cond, _, _) = res;
         rows.push(SkRow::Cell { group: reg.annos[*j].clone(), max_maf: t.max_maf[*mm], p, beta, se, cond, mac: 0.0, mac_case: 0.0, mac_ctrl: 0.0, n_rare: 0.0, n_ur: 0.0 });
     }
     if cells.is_empty() { return Err("a region without a set that can be tested, with markers that pass the filters: what SAIGE does then is not ported".to_string()); }
@@ -2112,7 +2127,7 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Opti
     let mut temp: Option<String> = None;
     let mut list: Option<Vec<Region>> = None;
     let mut line_at = 0usize;
-    let (mut n_done, mut n_markers, mut n_corrected, mut n_corrected_sk) = (0usize, 0usize, 0usize, 0usize);
+    let (mut n_done, mut n_markers, mut n_corrected, mut n_corrected_sk) = (0usize, 0usize, 0usize, [0usize; 2]);
     // SKAT-O without the fast test, on several threads: the regions are read and their markers
     // tested one after the other, and the SKAT-O part of a few regions (`skato()`) runs side by
     // side; what follows it (the files, the counts, the errors) is then done region by region in
@@ -2139,7 +2154,7 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Opti
                 n_markers += d.out.indicator.iter().filter(|&&x| x > 0).count();
                 if let Some(r) = r {
                     let r = r?.0;
-                    for w in &r.corrected { super::corrected_note_skato(w); n_corrected_sk += 1; }
+                    for (f, w) in &r.corrected { super::corrected_note_skato(*f, w); n_corrected_sk[*f as usize] += 1; }
                     pending.push(r);
                     if g.marker_list { pending_list.extend(marker_rows(&d.reg, &d.out, &t.max_maf)?); }
                     index_chunk = d.i;
@@ -2242,7 +2257,7 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Opti
                                 write(s, tmp)?;
                             }
                         }
-                        for w in &rows.corrected { super::corrected_note_skato(w); n_corrected_sk += 1; }
+                        for (f, w) in &rows.corrected { super::corrected_note_skato(*f, w); n_corrected_sk[*f as usize] += 1; }
                         pending.push(rows);
                     }
                     if g.marker_list { pending_list.extend(marker_rows(reg, &out, &t.max_maf)?); }

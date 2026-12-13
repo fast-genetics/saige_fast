@@ -32,7 +32,7 @@ g04_sk_b	b_default	@BIG --chrom=5 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big5
 g04_sk_q	q_default	@BIG --chrom=5 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big5anno.txt --annotation_in_groupTest=lof,missense:lof,missense:lof:synonymous --maxMAF_in_groupTest=0.0001,0.001,0.01 --maxMAC_in_groupTest=5 --condition=rs28608,rs29100
 g04_bu_b	b_default	@BIG --chrom=5 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big5anno.txt --annotation_in_groupTest=lof,missense:lof,missense:lof:synonymous --maxMAF_in_groupTest=0.0001,0.001,0.01 --maxMAC_in_groupTest=5 --condition=rs28608,rs29100
 g04_bu_q	q_default	@BIG --chrom=5 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big5anno.txt --annotation_in_groupTest=lof,missense:lof,missense:lof:synonymous --maxMAF_in_groupTest=0.0001,0.001,0.01 --maxMAC_in_groupTest=5 --is_single_in_groupTest=TRUE --condition=rs28608,rs29100
-# --- g05: --weights_for_condition, --weights.beta, a group file with weights and --is_no_weight_in_groupTest (the weight of the ultra-rare markers' pseudo-marker in the conditioning, which SAIGE never sets: corrected; --exact stops)
+# --- g05: --weights_for_condition, --weights.beta, a group file with weights and --is_no_weight_in_groupTest (the weight of the ultra-rare markers' pseudo-marker in the conditioning, which SAIGE never sets and its build reads as 0: 1 here, 0 with --exact)
 g05_sk_b_wcond	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --condition=rs30,rs1061 --weights_for_condition=1,2
 g05_sk_q_wcond	q_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --condition=rs30,rs1061 --weights_for_condition=0.5,3
 g05_bu_b_wcond	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --condition=rs30,rs1061 --weights_for_condition=1,2
@@ -87,7 +87,7 @@ g10_h_all	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/a
 g11_firth_bu_b	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --is_single_in_groupTest=TRUE --groupFile=$SETS/big1.txt --is_Firth_beta=TRUE --pCutoffforFirth=0.5 --condition=rs30,rs1061
 g11_firth_sk_b	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --is_Firth_beta=TRUE --pCutoffforFirth=0.5 --condition=rs30,rs1061
 g11_firth_h_bu	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --is_single_in_groupTest=TRUE --groupFile=$SETS/hand.txt --maxMAF_in_groupTest=0.01,0.1,0.5 --is_Firth_beta=TRUE --pCutoffforFirth=1 --condition=rs13
-# --- g12: conditional saddlepoint approximations from values SAIGE never set (corrected; --exact stops at the first: a BURDEN test, a marker, the pseudo-marker of the ultra-rare markers); SPAcutoff 0.5 without such a test
+# --- g12: the corrections and --exact: conditional saddlepoint approximations from values SAIGE never set (--exact stops at the first: a BURDEN test, a marker, the pseudo-marker of the ultra-rare markers); SPAcutoff 0.5 without such a test; SAIGE's values with --exact for the weight of the ultra-rare markers in SKAT-O and the BURDEN effect of a quantitative SKAT-O test of one marker
 g12_cut05_bu	b_default	@SMALL --LOCO=FALSE --chrom=1 --minMAF=0 --minMAC=0.5 --SPAcutoff=0.5 --r.corr=1 --is_single_in_groupTest=TRUE --groupFile=$SETS/hand.txt --maxMAF_in_groupTest=0.01,0.1,0.5 --condition=rs38
 g12_cut05_sk	b_default	@SMALL --LOCO=FALSE --chrom=1 --minMAF=0 --minMAC=0.5 --SPAcutoff=0.5 --groupFile=$SETS/hand.txt --maxMAF_in_groupTest=0.01,0.1,0.5 --condition=rs38
 g12_cut05_sk_exact	b_default	@SMALL --LOCO=FALSE --chrom=1 --minMAF=0 --minMAC=0.5 --SPAcutoff=0.5 --groupFile=$SETS/hand.txt --maxMAF_in_groupTest=0.01,0.1,0.5 --condition=rs38 --exact=TRUE
@@ -96,6 +96,10 @@ g12_all_bu	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --is_si
 g01_bu_b_exact	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --condition=rs30,rs1061 --exact=TRUE
 g07_sk_b_ur0_exact	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --MACCutoff_to_CollapseUltraRare=0 --condition=rs30,rs1061 --exact=TRUE
 g07_bu_b_ur50_exact	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --MACCutoff_to_CollapseUltraRare=50 --is_single_in_groupTest=TRUE --condition=rs30,rs1061 --exact=TRUE
+g02_sk_q_exact	q_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --condition=rs30,rs1061 --exact=TRUE
+g02_h_sk_q_exact	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/hand.txt --maxMAF_in_groupTest=0.01,0.1,0.5 --condition=rs13,rs79 --exact=TRUE
+g05_sk_q_w_exact	q_default	@BIG --chrom=2 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big2w.txt --condition=rs10014,rs10052 --exact=TRUE
+g05_sk_b_w_exact	b_default	@BIG --chrom=2 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big2w.txt --condition=rs10014,rs10052 --exact=TRUE
 # --- g13: where SAIGE stops
 g13_notfound	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/hand.txt --condition=rs13,rs99999
 g13_wlen	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/hand.txt --condition=rs13,rs79 --weights_for_condition=1

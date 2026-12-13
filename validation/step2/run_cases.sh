@@ -14,7 +14,7 @@
 # CI: the directory of make_cond_inputs.sh, for the conditioning cases with $CI.
 # CORR: the rows saige_fast corrects (corrected_rows.py: case, line, MarkerID; for the set tests
 #   corrected_rows_sets.py adds the file, txt or singleAssoc, and names BURDEN and SKAT-O tests
-#   "burden <region> <group> <cut-off>" and "skato ...", with "-" for a line that only repeats
+#   "burden <region> <group> <cut-off>", "skato ..." and "skatobeta ...", with "-" for a line that only repeats
 #   or combines them), for the fast mode: a case listed there is compared with SAIGE's files in
 #   every other line, and its lines Note: must name exactly those tests, in that order; with
 #   --exact it must stop at the first of them, and leave files that are SAIGE's up to there.
@@ -102,7 +102,8 @@ one() {
     fi
     notes=$(sed -n -e 's/^Note: marker \(.*\): the conditional saddlepoint approximation is made.*/\1/p' \
       -e 's/^Note: the BURDEN test of \(.*\): the conditional saddlepoint approximation is made.*/burden \1/p' \
-      -e 's/^Note: the SKAT-O test of \(.*\): the pseudo-marker of the ultra-rare markers.*/skato \1/p' $W/$name.log | paste -sd'|')
+      -e 's/^Note: the SKAT-O test of \(.*\): the pseudo-marker of the ultra-rare markers.*/skato \1/p' \
+      -e 's/^Note: the SKAT-O test of \(.*\): BETA_Burden_cond and SE_Burden_cond are Score\/Phi.*/skatobeta \1/p' $W/$name.log | paste -sd'|')
     # every line of SAIGE's file $1 except the lines $2 (awk prints: lines that differ elsewhere, listed lines that differ)
     except() { awk -v rows="$2" 'BEGIN { n = split(rows, a, " "); for (i = 1; i <= n; i++) ok[a[i]] = 1 }
         FNR == NR { x[FNR] = $0; nx = FNR; next } { ny = FNR; if (x[FNR] != $0) { if (FNR in ok) d++; else bad++ } }

@@ -65,10 +65,14 @@ pub const HELP: &str = "  saige_fast SPAtests <genotype file> --GMMATmodelFile=<
                                             density of their frequency without it)
       A binary test whose conditional statistic is above SPAcutoff^2 while its unconditional test ran no
       saddlepoint approximation (the exact test, or a statistic at most SPAcutoff) gets the conditional
-      approximation from its own values, with a line Note: (SAIGE 1.5.3 reads values never set for it); a
-      SKAT-O test of a group file with weights whose set holds the ultra-rare markers' pseudo-marker gets
-      the weight 1 for it in the conditioning, with a line Note: (SAIGE never sets that weight):
-      --exact                               stop at such a test instead (what was finished before is written)
+      approximation from its own values, with a line Note: (SAIGE 1.5.3 reads values never set for it).
+      In the set tests, each with a line Note: the pseudo-marker of the ultra-rare markers gets the weight 1
+      in the conditioning of SKAT-O with the weights of a group file (SAIGE never sets it; its build reads
+      0), and a conditional SKAT-O test of one marker of a quantitative trait gets BETA_Burden_cond =
+      Score/Phi (SAIGE divides by the integer part of Phi, through an identity matrix of that order):
+      --exact                               SAIGE's values instead; stop at a test whose approximation SAIGE
+                                            makes from values never set, or whose identity matrix would need
+                                            more than 64 GiB (what was finished before is written)
       Not ported, and refused when asked for: BCF and VCF files that are not bgzip-compressed, --vcfFilters,
       sample subsets, the X chromosome rewrite for males, restarting an interrupted run, survival traits.";
 
@@ -507,13 +511,23 @@ pub(crate) fn corrected_count_sets(k: usize) {
 
 /// The SKAT-O test of a set (`what`: region, annotation and cut-off) whose conditioning holds the
 /// pseudo-marker of the ultra-rare markers with the weights of the group file, and their count.
-pub(crate) fn corrected_note_skato(what: &str) {
-    CORRECTED.with(|c| c.borrow_mut().push(format!("skato {what}")));
-    eprintln!("Note: the SKAT-O test of {what}: the pseudo-marker of the ultra-rare markers has the weight 1 in the conditioning, where SAIGE 1.5.3 multiplies it by a weight it never set (--exact stops here instead)");
+pub(crate) fn corrected_note_skato(f: region::SkFix, what: &str) {
+    match f {
+        region::SkFix::UrWeight => {
+            CORRECTED.with(|c| c.borrow_mut().push(format!("skato {what}")));
+            eprintln!("Note: the SKAT-O test of {what}: the pseudo-marker of the ultra-rare markers has the weight 1 in the conditioning, where SAIGE 1.5.3 multiplies it by a weight it never set (--exact gives SAIGE's, which its build reads as 0)");
+        }
+        region::SkFix::Beta1 => {
+            CORRECTED.with(|c| c.borrow_mut().push(format!("skatobeta {what}")));
+            eprintln!("Note: the SKAT-O test of {what}: BETA_Burden_cond and SE_Burden_cond are Score/Phi of this test of one marker, where SAIGE 1.5.3 divides by the order of the identity matrix diag(Phi), the integer part of Phi (--exact gives SAIGE's)");
+        }
+    }
 }
 
-pub(crate) fn corrected_count_skato(k: usize) {
-    if k > 0 { eprintln!("Note: {k} SKAT-O test{} got the weight 1 for the pseudo-marker of the ultra-rare markers in the conditioning (docs/SAIGE_NOTES.md, section 14)", if k == 1 { "" } else { "s" }); }
+pub(crate) fn corrected_count_skato(k: [usize; 2]) {
+    let s = |k: usize| if k == 1 { "" } else { "s" };
+    if k[0] > 0 { eprintln!("Note: {} SKAT-O test{} got the weight 1 for the pseudo-marker of the ultra-rare markers in the conditioning (docs/SAIGE_NOTES.md, section 14)", k[0], s(k[0])); }
+    if k[1] > 0 { eprintln!("Note: {} conditional SKAT-O test{} of one marker got BETA_Burden_cond and SE_Burden_cond from Score/Phi (docs/SAIGE_NOTES.md, section 14)", k[1], s(k[1])); }
 }
 
 pub(crate) fn corrected_count(k: usize) {

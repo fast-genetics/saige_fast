@@ -6,10 +6,12 @@
 Output: case, line, id, file (txt: the region file; singleAssoc: .singleAssoc.txt), in the order
 saige_fast announces the tests (its lines Note:, which follow SAIGE's order of work), for
 run_cases.sh (CORR) and the tests. The id is the MarkerID of a single-variant row, "burden
-<region> <group> <cut-off>" for a BURDEN test and "skato ..." for a SKAT-O test; "-" marks a line
+<region> <group> <cut-off>" for a BURDEN test, "skato ..." for a SKAT-O test whose conditioning
+holds the ultra-rare markers' pseudo-marker with the weights of the group file, and "skatobeta ..."
+for a conditional SKAT-O test of one marker of a quantitative trait (its BURDEN effect); "-" marks a line
 that only repeats a corrected test (the cells SAIGE fills with the result of the cell before) or
 combines it (the Cauchy line of the region). A case named <base>_exact takes the tests of <base>
-(the same options without --exact).
+(the same options with --exact), less the SKAT-O tests, where --exact gives SAIGE's values.
 
 Checked against SAIGE's own files, independently of saige_fast:
 * the rows of .singleAssoc.txt, by the rule of corrected_rows.py (a binary trait, the conditional
@@ -17,7 +19,8 @@ Checked against SAIGE's own files, independently of saige_fast:
   test: a minor allele count of at most --max_MAC_for_ER, for a pseudo-marker of ultra-rare markers
   only without the weights of the group file or with weights that are all 1);
 * a SKAT-O test must hold ultra-rare markers (Number_ultra_rare > 0) and the case a group file with
-  weights (or --is_no_weight_in_groupTest=TRUE).
+  weights (or --is_no_weight_in_groupTest=TRUE);
+* a "skatobeta" test must be of one marker (Number_rare plus 1 for ultra-rare markers is 1).
 The BURDEN tests cannot be: SAIGE's region file holds no statistic of the unconditional test; they
 are saige_fast's, by the same rule in the same code as the rows. A disagreement is printed on
 standard error, and the exit status is then 1.
@@ -66,6 +69,10 @@ def notes_of(log):
         m = re.match(r'Note: the SKAT-O test of (.*): the pseudo-marker of the ultra-rare markers', ln)
         if m:
             out.append('skato ' + m.group(1))
+            continue
+        m = re.match(r'Note: the SKAT-O test of (.*): BETA_Burden_cond and SE_Burden_cond are Score/Phi', ln)
+        if m:
+            out.append('skatobeta ' + m.group(1))
     return out
 
 
@@ -115,6 +122,8 @@ def main():
         if not os.path.exists(log) or not os.path.exists(os.path.join(key, name + '.txt')):
             continue
         notes = notes_of(log)
+        if name != base:
+            notes = [nt for nt in notes if not nt.startswith('skato')]
         cut = float(opt(opts, 'SPAcutoff', '2'))
         max_er = float(opt(opts, 'max_MAC_for_ER', '4'))
         gpath = opt(opts, 'groupFile', '').replace('$SETS', sets).replace('$IN', ind)
@@ -134,7 +143,7 @@ def main():
         _, krows = table(os.path.join(key, name + '.txt'))
         out, seen, at = [], set(), 0
         for nt in notes:
-            if nt.startswith('burden ') or nt.startswith('skato '):
+            if nt.split(' ', 1)[0] in ('burden', 'skato', 'skatobeta'):
                 kind, what = nt.split(' ', 1)
                 reg, grp, cutoff = what.split(' ')
                 hit = [k for k, v in enumerate(rrows) if v[0] == reg and v[1] == grp and v[2] != 'NA' and float(v[2]) == float(cutoff)]
@@ -146,8 +155,11 @@ def main():
                 if kind == 'skato' and (float(krows[k][ix['Number_ultra_rare']]) <= 0 or not (weights or no_weight)):
                     print(f'{name}: {nt}: no ultra-rare markers in SAIGE\'s line, or no weights', file=sys.stderr)
                     bad += 1
+                if kind == 'skatobeta' and float(krows[k][ix['Number_rare']]) + (float(krows[k][ix['Number_ultra_rare']]) > 0) != 1:
+                    print(f'{name}: {nt}: not a test of one marker in SAIGE\'s line', file=sys.stderr)
+                    bad += 1
                 if k + 2 in seen:  # a cell of its own test that repeats the one before
-                    out = [e for e in out if not (e[0] == k + 2 and e[2] == 'txt')]
+                    out = [e for e in out if not (e[0] == k + 2 and e[1] == '-' and e[2] == 'txt')]
                 out.append((k + 2, nt, 'txt'))
                 seen.add(k + 2)
                 # the cells after it that repeat it, and the Cauchy line of the region
