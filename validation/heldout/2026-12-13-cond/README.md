@@ -92,8 +92,12 @@ Container jobs (adapt `scripts/env.sh`): `job_data.sh`, `make_calls.py`, `job_ex
 The set is the reviewer's copy for committing, unchanged. In it the paths of the jobs on the
 cloud volume are replaced by `$VOLDIR` and `$BINARY`. `expected/run1` holds SAIGE's files of
 the first run. `expected/run2` holds only the files of the 28 calls where SAIGE's second run
-differed (column 9 of the manifest). `compare.py` reads both runs for every call, so it needs
-the full `expected/` that `job_expected.sh run1` and `run2` make. `manifest.tsv` is the file
+differed (column 9 of the manifest). Every file under `expected/` is compressed with gzip
+(level 9, without name or time; 34 MB of text become 12 MB): `gunzip -k -r expected` gives the
+bytes back, and `python3 scripts/check_expected.py` checks that each file of `expected/run1`
+decompresses to the SHA-256 the manifest records for it (274 files). `compare.py` reads both
+runs for every call, so it needs the full `expected/` that `job_expected.sh run1` and `run2`
+make. `manifest.tsv` is the file
 whose SHA-256 is in `MANIFEST_SHA256.txt`. The data are not here: `scripts/job_data.sh` makes
 them again.
 

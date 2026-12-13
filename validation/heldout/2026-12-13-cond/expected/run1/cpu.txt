@@ -1,1 +1,0 @@
-vendor=AuthenticAMD family=25 model=1 stepping=unknown name=unknown avx512=no
