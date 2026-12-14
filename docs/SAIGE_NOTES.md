@@ -615,9 +615,8 @@ was found on the way:
   region needed more than one chunk; with `--is_fastTest` it writes
   `<output>.singleAssoc.txt_temp`. These hold no results and are not written by saige_fast
   (`run_cases.sh` lists them per case in `<name>.leftover`).
-* **Refused:** `--condition` (conditioning in the set tests is not ported yet; the
-  single-variant tests have it, section 14) and survival traits; step 3 (the LD matrices)
-  is not ported. The Firth estimate (section 13) is made for the
+* **Refused:** survival traits; step 3 (the LD matrices) is not ported. Conditioning
+  (`--condition`) is section 14.3. The Firth estimate (section 13) is made for the
   single-variant rows and the BURDEN tests as SAIGE makes it.
 
 ## 13. Step 2 with the Firth estimate (`--is_Firth_beta=TRUE`): what SAIGE does, and is copied
@@ -699,7 +698,8 @@ the same genotype file. Each row gets the columns `BETA_c`, `SE_c`, `Tstat_c`, `
 quantitative trait); the other columns are those of the unconditional test. Where SAIGE does
 it: `extract_genoIndex_condition()` (R/Geno.R), `assign_conditionMarkers_factors()`
 (src/Main.cpp) and the block `if(t_isCondition)` of `SAIGEClass::getMarkerPval()`
-(src/SAIGE_test.cpp). Everything below is reproduced, except where 14.2 says otherwise.
+(src/SAIGE_test.cpp). With `--groupFile` the set tests are conditioned too (14.3). Everything
+below is reproduced, except where 14.2 and 14.3 say otherwise.
 
 ### 14.1 The conditioning, step by step
 
@@ -783,8 +783,7 @@ it: `extract_genoIndex_condition()` (R/Geno.R), `assign_conditionMarkers_factors
   reproduced, not refused (saige_fast follows the file position as SAIGE does, and stops
   where SAIGE would read outside the file).
 * **Refused:** more than 25 markers (`pinv()` then takes the divide-and-conquer route of
-  `dgesdd`, not ported); `--condition` together with `--groupFile` (the set tests with
-  conditioning are not ported yet); a PLINK 1 fileset whose marker IDs are all numbers (R
+  `dgesdd`, not ported); a PLINK 1 fileset whose marker IDs are all numbers (R
   reads them as numbers, and the merge with the names is then not the one of text);
   `--weights.beta` of fewer than two values (SAIGE reads past the vector).
 
@@ -843,3 +842,83 @@ corrected values were checked against an independent computation in R
 with `uniroot()`): the 209 corrected rows of `cases_cond.txt` agree to a relative 1.6e-4 at
 most, the tolerance of SAIGE's Newton steps, which saige_fast keeps. These rows are not
 SAIGE's: they are what its code computes when the variables are set.
+
+### 14.3 The set tests conditioned on markers
+
+With `--groupFile` and `--condition` SAIGE conditions every single-variant row of the set tests
+(the columns `_c` of `.singleAssoc.txt`, also of the pseudo-markers of the ultra-rare markers),
+every BURDEN test (`Pvalue_Burden_c`, `Beta_Burden_c`, `seBeta_Burden_c`, and a conditional
+Cauchy line) and every SKAT-O test (`Pvalue_cond`, `Pvalue_Burden_cond`, `Pvalue_SKAT_cond`,
+`BETA_Burden_cond`, `SE_Burden_cond`). Where SAIGE does it: `assign_conditionMarkers_factors()`
+(src/Main.cpp) for the conditioning markers, `mainRegionInCPP()` for the rows and the BURDEN
+tests, `SAIGE.Region()` (R/SAIGE_SPATest_Region.R) for SKAT-O. Reproduced, in SAIGE's order:
+
+* **The conditioning markers** are looked up in the table of markers of the set tests and read
+  through the reader of the regions, with the stops of 14.1. Beside the matrix `P1 * P2` and its
+  `pinv()`, the set tests keep each marker's frequency, its weight `w0G2_cond`
+  (`--weights_for_condition`, or the beta density of its frequency with `--weights.beta`), its
+  p-value and the weighted sums `qsum` and `gsumtilde`.
+* **Each marker of a region** gets `G1tilde_P_G2tilde`, `sqrt(ratio) * gtilde' * P2`; its row in
+  the conditioning of the sets is that vector times the marker's weight and the conditioning
+  markers' weights. The rows of `.singleAssoc.txt` are the single-variant test of 14.1.
+* **BURDEN** (C++): the conditional test of the weighted sum of each cell, with the conditional
+  saddlepoint approximation for a binary trait, and the Cauchy line of the conditional p-values.
+* **SKAT-O of a quantitative trait** (R): `wStatVec_cond = wStatVec - TstatAdjCond` and
+  `wadjVarSMat_cond = wadjVarSMat - VarMatAdjCond` over all rows of the region, cut to the
+  markers of each cell.
+* **SKAT-O of a binary trait** (R): the rows scaled by `sqrt()` of the cell's scale factors and
+  of the conditioning markers' (`G1tilde_P_G2tilde_Mat_scaled`), `adjCondTemp` with the scaled
+  `pinv()` (`VarInvMat_G2_cond_scaled`, through `dgesdd`, fast_core 0.23.0), and
+  `Phi_cond = re_phi$val - diag(VarMatAdjCond)`: R recycles the vector down the columns, so
+  every element of row `a` loses the `a`-th diagonal element of `VarMatAdjCond`, not only the
+  diagonal. Reproduced as R computes it.
+* `--is_fastTest=TRUE` is switched off with SAIGE's message, as for the single-variant tests.
+  `--weights_for_condition` weights the conditioning markers here, and only here.
+
+**Corrected in the default mode** (each with a line `Note:` on standard error and a count at the
+end; `--exact` gives SAIGE's values, or stops where they cannot be reproduced). Every line the
+default mode changes is named by a Note of its own: a cell that repeats a corrected test (a
+cut-off above the largest frequency of an annotation, which R and SAIGE's C++ code fill with
+the result of the cell before) has the Note of that test, and the Cauchy line of a region
+that combines a corrected test has `Note: the SKAT-O test of <region> Cauchy NA: ...` (or `the
+BURDEN test of`). The cut-off in a Note is the text of the region file, so a Note can be
+matched to its line as a string.
+
+* **The conditional saddlepoint approximation from values never set (14.2)** reaches the rows of
+  `.singleAssoc.txt`, markers and pseudo-markers of ultra-rare markers alike (for a
+  pseudo-marker the exact test is taken only without the weights of a group file, or with
+  weights that are all 1), and the BURDEN tests of a binary trait: `Note: marker <id>: ...` and
+  `Note: the BURDEN test of <region> <group> <cut-off>: ...`; the cells that repeat it and the
+  Cauchy line of the region change with it and are named too.
+  `--exact` stops at the first, as in 14.2. The BURDEN tests cannot be found from SAIGE's files
+  (the region file has no statistic of the unconditional BURDEN test); they are saige_fast's, by
+  the rule and the code of the rows.
+* **The weight of the ultra-rare markers' pseudo-marker in the conditioning of SKAT-O.** With
+  the weights of a group file (and with `--is_no_weight_in_groupTest=TRUE`, which gives weights
+  that are all 1), `mainRegionInCPP()` multiplies that row of `G1tilde_P_G2tilde_Weighted_Mat`
+  by `w0`, a variable declared without a value (`double w0;`) and set only when the weights come
+  from the frequency. SAIGE's build reads 0: with 0, saige_fast gives SAIGE's region file byte for
+  byte in every case of the validation, and SAIGE's conditional and unconditional p-values are
+  then the same in the cells of ultra-rare markers only. The default mode gives the row the
+  weight 1, the weight R gives the pseudo-marker in the test itself (`AnnoWeights`): `Note: the
+  SKAT-O test of <region> <group> <cut-off>: ...` for every SKAT-O test whose cell holds the
+  pseudo-marker, and for the Cauchy line of its region. It changes the SKAT-O columns `_cond`
+  and that Cauchy line only. `--exact`
+  gives SAIGE's 0. Common: every SKAT-O test with ultra-rare markers of a group file with weights.
+* **The BURDEN effect of a conditional SKAT-O test of one marker (quantitative trait).** For a
+  cell of one marker `wadjVarSMat_cond[tempPos, tempPos]` is a number, not a 1 x 1 matrix, and
+  `get_SKAT_pvalue()` computes `BETA_Burden = sum(Score) / sum(diag(Phi))` outside its `try()`:
+  `diag()` of a number is the identity matrix of order `as.integer(Phi)`, so the effect is
+  divided by the integer part of `Phi` (by 0 when `Phi` is below 1: `Inf`), and R allocates
+  `8 Phi^2` bytes for it. The p-values do not depend on it; `SE_Burden_cond` does. The default
+  mode divides by `Phi` (what the unconditional test of the same cell computes): `Note: the
+  SKAT-O test of <region> <group> <cut-off>: BETA_Burden_cond and SE_Burden_cond are Score/Phi
+  ...`. `--exact` divides by SAIGE's integer, with R's stops (an order that is NA or below 0,
+  more than 2^52 elements), and stops with R's message `cannot allocate vector of size <x> Gb`
+  where the matrix would need more than 64 GiB. SAIGE's own limit is the memory of its machine:
+  in the simulated cohort of 400,000 people SAIGE, on a machine of the cloud, got through cells
+  of order 53,342 and 64,898 (23 and 34 GB) and was killed at region 19 of 484, a cell of order
+  280,595 (630 GB), in two runs, without a line of the region file. Of the one-marker cells of
+  that cohort (378 at 400,000 people, 359 at 800,000) 134 and 156 need more than 16 GB and 50 and
+  72 more than 1 TB (the largest 173 TB and 1.1 PB). SAIGE cannot run quantitative SKAT-O with
+  conditioning on such data; saige_fast can.

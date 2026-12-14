@@ -20,7 +20,9 @@ cases <- list(
          useSparseGRMforVarRatio = TRUE, sparseGRMFile = g, sparseGRMSampleIDFile = paste0(g, ".sampleIDs.txt")),
          s2 = list(chrom = "4", sparseGRMFile = g, sparseGRMSampleIDFile = paste0(g, ".sampleIDs.txt"), is_fastTest = TRUE)),
     list(name = "quantitative, conditioned on two markers", seed = 1, s1 = list(phenoCol = "y_quantitative", traitType = "quantitative", invNormalize = TRUE, covarColList = c("x1", "x2")),
-         s2 = list(chrom = "1", condition = "rs1_20,rs1_60")))
+         s2 = list(chrom = "1", condition = "rs1_20,rs1_60")),
+    list(name = "binary, set tests (SKAT-O) conditioned", seed = 1, s1 = list(phenoCol = "y_binary", traitType = "binary", covarColList = c("x1", "x2")),
+         s2 = list(chrom = "1", groupFile = file.path(args[5], "s2g", "groups", "small.txt"), condition = "rs1_51")))
 if (args[1] == "compare") {
     dir <- args[2]; bad <- 0
     for (k in seq_len(as.integer(args[3]))) {

@@ -1,0 +1,10 @@
+   [exact] H_exact_A_n3_b3_off0_skato: exit 1; 1 single rows and 0 BURDEN cells predicted; wrote res.txt: 0 of 24 rows; res.txt.singleAssoc.txt: 7 of 30 rows
+   [exact] H_exact_D_gw_b3_off0_skato: exit 1; 2 single rows and 0 BURDEN cells predicted; wrote res.txt: 0 of 24 rows; res.txt.singleAssoc.txt: 7 of 30 rows
+calls in manifest: 151 {'identical': 151, 'different': 0} excluded: 0
+SAIGE-not-repeatable rows: {'rows': 5, 'named': 5}
+  single  {'named': 38, 'pred': 38, 'both': 38, 'named_only': 0, 'pred_only': 0, 'same_bytes': 0}
+  burden  {'named': 0, 'pred': 0, 'both': 0, 'named_only': 0, 'pred_only': 0, 'same_bytes': 0}
+  k2      {'named': 308, 'pred': 308, 'both': 308, 'named_only': 0, 'pred_only': 0, 'same_bytes': 0}
+  k3      {'named': 405, 'pred': 405, 'both': 405, 'named_only': 0, 'pred_only': 0, 'same_bytes': 6}
+kind 3: 395 rows checked; SAIGE BETA/SE = port BETA/SE x Phi/floor(Phi), Phi = 1/SE_port^2, to 1e-7: 306; Pvalue_cond equal: 306; floor(Phi) range 1 to 7176
+kind 2: 304 cells; |log10 p_cond - log10 p| median: port 0.631, SAIGE 0.000; port within 1 of unconditional 172, SAIGE 261; Pvalue_cond equal to SAIGE's: 4

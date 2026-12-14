@@ -55,19 +55,26 @@ pub const HELP: &str = "  saige_fast SPAtests <genotype file> --GMMATmodelFile=<
       [--weights.beta (1,25)] [--is_no_weight_in_groupTest (FALSE)] [--is_single_in_groupTest (FALSE)]
       [--is_output_markerList_in_groupTest (FALSE)] [--markers_per_chunk_in_groupTest (100)] [--groups_per_chunk (100)]
       [--minGroupMAC_in_BurdenTest (5)] [--r.corr (0)]
-      The single-variant tests conditioned on markers (the columns BETA_c ... p.value_c, and p.value.NA_c of a
-      binary trait), not with --groupFile yet:
+      The tests conditioned on markers: the single-variant tests (the columns BETA_c ... p.value_c, and
+      p.value.NA_c of a binary trait) and the set tests (the columns _c of BURDEN, _cond of SKAT-O, and those
+      of .singleAssoc.txt):
       --condition=<ID,ID,...>               at most 25 markers: the IDs of the marker file (PLINK 1), CHROM:POS:REF:ALT
                                             (PLINK 2, VCF, SAV; a VCF list out of the order of the file loses
                                             markers, as in SAIGE); a BGEN file stops, as SAIGE does
-      --weights_for_condition=<w,w,...>     checked as SAIGE checks it (it weights the set tests only)
-      A binary marker whose conditional statistic is above SPAcutoff^2 while its unconditional test ran no
+      --weights_for_condition=<w,w,...>     the weights of the conditioning markers in the set tests (the beta
+                                            density of their frequency without it)
+      A binary test whose conditional statistic is above SPAcutoff^2 while its unconditional test ran no
       saddlepoint approximation (the exact test, or a statistic at most SPAcutoff) gets the conditional
-      approximation from its own values, with a line Note: (SAIGE 1.5.3 reads values never set for it):
-      --exact                               stop at such a marker instead (the chunks finished before are written)
+      approximation from its own values, with a line Note: (SAIGE 1.5.3 reads values never set for it).
+      In the set tests, each with a line Note: the pseudo-marker of the ultra-rare markers gets the weight 1
+      in the conditioning of SKAT-O with the weights of a group file (SAIGE never sets it; its build reads
+      0), and a conditional SKAT-O test of one marker of a quantitative trait gets BETA_Burden_cond =
+      Score/Phi (SAIGE divides by the integer part of Phi, through an identity matrix of that order):
+      --exact                               SAIGE's values instead; stop at a test whose approximation SAIGE
+                                            makes from values never set, or whose identity matrix would need
+                                            more than 64 GiB (what was finished before is written)
       Not ported, and refused when asked for: BCF and VCF files that are not bgzip-compressed, --vcfFilters,
-      conditioning in the set tests, sample subsets, the X chromosome rewrite for males, restarting an
-      interrupted run, survival traits.";
+      sample subsets, the X chromosome rewrite for males, restarting an interrupted run, survival traits.";
 
 /// The null model as step 2 uses it (`ReadModel()` and `setSAIGEobjInCPP()`).
 pub struct Model {
@@ -325,7 +332,7 @@ pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
     // the script converts the weights whether or not there is anything to condition on
     let weights_cond = match take("weights_for_condition") { Some(v) => Some(cond::parse_weights(&v)?), None => None };
     for k in ["subSampleFile", "sampleFile_male", "X_PARregion"] {
-        if let Some(v) = take(k) { if !v.is_empty() { return Err(format!("--{k} is not ported yet: step 2 makes the single-variant tests and the set tests, without conditioning or a subset of the samples")); } }
+        if let Some(v) = take(k) { if !v.is_empty() { return Err(format!("--{k} is not ported yet: step 2 makes the single-variant tests and the set tests, without a subset of the samples")); } }
     }
     if let Some(v) = take("is_rewrite_XnonPAR_forMales") { if logical(&v, "is_rewrite_XnonPAR_forMales")? { return Err("--is_rewrite_XnonPAR_forMales=TRUE is not ported yet".to_string()); } }
     let firth = match take("is_Firth_beta") { Some(v) => logical(&v, "is_Firth_beta")?, None => false };
@@ -412,7 +419,6 @@ pub fn parse(mut a: HashMap<String, String>) -> Result<Opts, String> {
     range(o.max_mac_er, "max_MAC_use_ER", 0.0, None)?;
     if let Some(k) = a.keys().next() { return Err(format!("unknown option: --{k}")); }
     if !condition_text.is_empty() {
-        if !group_file.is_empty() { return Err("--condition with --groupFile (conditioning in the set tests) is not ported yet: the single-variant tests are conditioned".to_string()); }
         if o.condition.len() > cond::MAX_MARKERS { return Err(format!("--condition with {} markers is not ported: at most {} (Armadillo's pinv() takes another route above)", o.condition.len(), cond::MAX_MARKERS)); }
     }
     if !group_file.is_empty() { o.group = Some(group_raw.check(group_file)?); }
@@ -490,6 +496,50 @@ pub fn run_corrected(a: HashMap<String, String>) -> (Result<(), String>, Vec<Str
     CORRECTED.with(|c| c.borrow_mut().clear());
     let r = run(a);
     (r, CORRECTED.with(|c| std::mem::take(&mut *c.borrow_mut())))
+}
+
+/// The same for the BURDEN test of a set (`what`: region, annotation and cut-off) in the set tests.
+pub(crate) fn corrected_note_burden(what: &str) {
+    CORRECTED.with(|c| c.borrow_mut().push(format!("burden {what}")));
+    eprintln!("Note: the BURDEN test of {what}: the conditional saddlepoint approximation is made with this test's own values, where SAIGE 1.5.3 reads values it never set for it (--exact stops here instead)");
+}
+
+/// The Cauchy line of the BURDEN tests of region `r`, which combines a corrected BURDEN test.
+pub(crate) fn corrected_note_burden_cauchy(r: &str) {
+    CORRECTED.with(|c| c.borrow_mut().push(format!("burdencauchy {r}")));
+    eprintln!("Note: the BURDEN test of {r} Cauchy NA: the Cauchy combination of the conditional p-values of this region, which combines a BURDEN test with the corrected conditional saddlepoint approximation (--exact stops at that test instead)");
+}
+
+/// The count of the set tests: markers, pseudo-markers of ultra-rare markers and BURDEN tests.
+pub(crate) fn corrected_count_sets(k: usize) {
+    if k > 0 { eprintln!("Note: {k} test{} got the corrected conditional saddlepoint approximation (docs/SAIGE_NOTES.md, section 14)", if k == 1 { "" } else { "s" }); }
+}
+
+/// The SKAT-O test of a set (`what`: region, annotation and cut-off) whose conditioning holds the
+/// pseudo-marker of the ultra-rare markers with the weights of the group file, and their count.
+pub(crate) fn corrected_note_skato(f: region::SkFix, what: &str) {
+    match f {
+        region::SkFix::UrWeight => {
+            CORRECTED.with(|c| c.borrow_mut().push(format!("skato {what}")));
+            eprintln!("Note: the SKAT-O test of {what}: the pseudo-marker of the ultra-rare markers has the weight 1 in the conditioning, where SAIGE 1.5.3 multiplies it by a weight it never set (--exact gives SAIGE's, which its build reads as 0)");
+        }
+        region::SkFix::Beta1 => {
+            CORRECTED.with(|c| c.borrow_mut().push(format!("skatobeta {what}")));
+            eprintln!("Note: the SKAT-O test of {what}: BETA_Burden_cond and SE_Burden_cond are Score/Phi of this test of one marker, where SAIGE 1.5.3 divides by the order of the identity matrix diag(Phi), the integer part of Phi (--exact gives SAIGE's)");
+        }
+        region::SkFix::Cauchy => {
+            // `what` is "<region> Cauchy NA"
+            CORRECTED.with(|c| c.borrow_mut().push(format!("skatocauchy {}", what.split(' ').next().unwrap_or(""))));
+            eprintln!("Note: the SKAT-O test of {what}: the Cauchy combination of the conditional p-values of this region, which combines SKAT-O tests whose pseudo-marker of the ultra-rare markers has the weight 1 in the conditioning (--exact gives SAIGE's)");
+        }
+    }
+}
+
+pub(crate) fn corrected_count_skato(k: [usize; 3]) {
+    let s = |k: usize| if k == 1 { "" } else { "s" };
+    if k[0] > 0 { eprintln!("Note: {} SKAT-O test{} got the weight 1 for the pseudo-marker of the ultra-rare markers in the conditioning (docs/SAIGE_NOTES.md, section 14)", k[0], s(k[0])); }
+    if k[1] > 0 { eprintln!("Note: {} conditional SKAT-O test{} of one marker got BETA_Burden_cond and SE_Burden_cond from Score/Phi (docs/SAIGE_NOTES.md, section 14)", k[1], s(k[1])); }
+    if k[2] > 0 { eprintln!("Note: {} Cauchy line{} of SKAT-O combine{} tests with that weight (docs/SAIGE_NOTES.md, section 14)", k[2], s(k[2]), if k[2] == 1 { "s" } else { "" }); }
 }
 
 pub(crate) fn corrected_count(k: usize) {
@@ -594,7 +644,7 @@ struct Score { beta: f64, se: f64, pval_str: String, pval: f64, islog: bool, tst
 pub(crate) struct Pv { sc: Score, text: String, nospa: String, converged: bool, firth: Option<bool>, cond: Option<cond::CondOut> }
 
 /// The refusal of the conditional saddlepoint approximation that reads what was never set.
-const COND_SPA_UNSET: &str = "the conditional test statistic is above SPAcutoff^2 while the unconditional test of this binary trait ran no saddlepoint approximation (its statistic at most --SPAcutoff, or the exact test): SAIGE 1.5.3 then computes the conditional saddlepoint approximation from values that were never set for this marker (left in memory by earlier ones), so there is nothing to reproduce. Stopped because of --exact; without it the approximation is made with this marker's own values";
+pub(crate) const COND_SPA_UNSET: &str = "the conditional test statistic is above SPAcutoff^2 while the unconditional test of this binary trait ran no saddlepoint approximation (its statistic at most --SPAcutoff, or the exact test): SAIGE 1.5.3 then computes the conditional saddlepoint approximation from values that were never set for this marker (left in memory by earlier ones), so there is nothing to reproduce. Stopped because of --exact; without it the approximation is made with this marker's own values";
 
 /// `std::stod` of a p-value as SAIGE printed it, 0 where it throws (a value below the smallest
 /// normal double is out of range for it).
@@ -665,7 +715,13 @@ impl Ctx<'_> {
         }
         for (r, &i) in idx.iter().enumerate() { res1[r] = m.res[i]; }
         let z = gemv(true, k, p, a1, g1);
-        gemv_into(false, k, p, x1, &z, b);
+        if k == 1 {
+            // Armadillo: a product whose left side is one row is the transposed product of the
+            // right side, dgemv('T') of Z: another kernel than dgemv('N') of the row
+            b[0] = gemv(true, p, 1, &z, x1)[0];
+        } else {
+            gemv_into(false, k, p, x1, &z, b);
+        }
         for r in 0..k { gt[r] = g1[r] - b[r]; }
         // Z' XVX Z: (Z' XVX) first, then times Z
         let tmp = gemv(true, p, p, &m.xvx, &z);
@@ -1136,14 +1192,7 @@ pub fn run(a: HashMap<String, String>) -> Result<(), String> {
     }
     let mut cate_max = o.cate_max.clone();
     cate_max.push(m.n as f64);
-    if let Some(g) = &o.group {
-        // SPAGMMATtest(): R's print() of two notes on standard output
-        if g.r_corr == 0.0 && o.firth {
-            println!("[1] \"WARNING: Note that the Firth correction has not been implemented for Burden test effect sizes when SKAT-O test is conducted. If the corrected Burden test effect sizes is needed, please use r.corr=1 to only conduct Burden test.\"");
-            if g.single { println!("[1] \"Firth correction will be used for effect sizes of single variant tests\""); }
-        }
-        return region::run(&o, &m, &ratios, cate_max, sigma.as_ref(), fast, t0);
-    }
+    if o.group.is_some() { return region::run(&o, &m, &ratios, cate_max, sigma.as_ref(), fast, t0); }
     // SPAGMMATtest(): conditioning switches the fast test off
     let fast_off = !o.condition.is_empty() && fast;
     if fast_off { fast = false; }

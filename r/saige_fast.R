@@ -195,6 +195,10 @@ SPAGMMATtest_fast <- function(bgenFile = "", bgenFileIndex = "", sampleFile = ""
                               is_rewrite_XnonPAR_forMales = FALSE, is_Firth_beta = FALSE, is_overwrite_output = TRUE, is_fastTest = FALSE, pval_cutoff_for_fastTest = 0.05,
                               max_MAC_use_ER = 4, subSampleFile = "", is_noadjCov = FALSE, nThreads = 1,
                               weights_for_condition = NULL, exact = FALSE,
+                              groups_per_chunk = 100, markers_per_chunk_in_groupTest = 100, weights.beta = c(1, 25), r.corr = 0,
+                              MACCutoff_to_CollapseUltraRare = 10, annotation_in_groupTest = c("lof", "missense;lof", "missense;lof;synonymous"),
+                              maxMAF_in_groupTest = c(0.01), maxMAC_in_groupTest = c(0), minGroupMAC_in_BurdenTest = 5, pCutoffforFirth = 0.01,
+                              is_single_in_groupTest = TRUE, is_no_weight_in_groupTest = FALSE, is_output_markerList_in_groupTest = FALSE,
                               program = getOption("saige_fast.program", "saige_fast")) {
     program <- .saige_fast_program(program)
     ex <- function(f) if (nzchar(f)) path.expand(f) else f
@@ -210,7 +214,13 @@ SPAGMMATtest_fast <- function(bgenFile = "", bgenFileIndex = "", sampleFile = ""
         is_rewrite_XnonPAR_forMales = is_rewrite_XnonPAR_forMales, is_Firth_beta = is_Firth_beta, is_overwrite_output = is_overwrite_output,
         is_fastTest = is_fastTest, pval_cutoff_for_fastTest = pval_cutoff_for_fastTest, max_MAC_for_ER = max_MAC_use_ER, subSampleFile = subSampleFile, is_noadjCov = is_noadjCov, nThreads = as.integer(nThreads),
         weights_for_condition = if (is.null(weights_for_condition)) "" else paste(as.character(weights_for_condition), collapse = ","),
-        exact = exact)
+        exact = exact, pCutoffforFirth = pCutoffforFirth)
+    # the set tests, with the defaults of SAIGE's function (not those of its script)
+    if (nzchar(groupFile)) values <- c(values, list(groups_per_chunk = groups_per_chunk, markers_per_chunk_in_groupTest = markers_per_chunk_in_groupTest,
+        weights.beta = weights.beta, r.corr = r.corr, MACCutoff_to_CollapseUltraRare = MACCutoff_to_CollapseUltraRare,
+        annotation_in_groupTest = annotation_in_groupTest, maxMAF_in_groupTest = maxMAF_in_groupTest, maxMAC_in_groupTest = maxMAC_in_groupTest,
+        minGroupMAC_in_BurdenTest = minGroupMAC_in_BurdenTest, is_single_in_groupTest = is_single_in_groupTest,
+        is_no_weight_in_groupTest = is_no_weight_in_groupTest, is_output_markerList_in_groupTest = is_output_markerList_in_groupTest))
     values <- values[!vapply(values, function(v) is.character(v) && length(v) == 1L && !nzchar(v), logical(1))]
     .saige_fast_run(program, .saige_fast_args("SPAtests", values))
     invisible(NULL)

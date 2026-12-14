@@ -19,7 +19,7 @@ pub const MAX_MARKERS: usize = 25;
 pub const BGEN_FAILS: &str = "Error in merge.data.table(conditionDat, markerInfo, by.x = \"SNP\", by.y = \"ID\",  : \n  The following columns listed in `by.y` are missing from y: [ID]\n(SAIGE 1.5.3 cannot condition on the markers of a BGEN file: its table of markers is empty for this format; saige_fast stops as SAIGE does, before any marker is read and without a result file)";
 
 /// The conditioning markers after their own tests: what `assignConditionFactors()` keeps for
-/// the single-variant tests.
+/// the single-variant tests and for the set tests.
 pub struct Cond {
     pub n: usize,
     pub q: usize,
@@ -29,13 +29,27 @@ pub struct Cond {
     pub var_inv: Vec<f64>,
     /// `TstatVec`: the score of each marker
     pub tstat: Vec<f64>,
+    /// `VarMat = P1Mat * P2Mat`: q x q by columns (the set tests of a binary trait)
+    pub var_mat: Vec<f64>,
+    /// `MAFVec`: the frequency of each marker (0 for a marker not read)
+    pub maf: Vec<f64>,
+    /// `w0G2_cond_Vec`: the weight of each marker, `--weights_for_condition` or the beta
+    /// density of its frequency (0 for a marker not read)
+    pub w: Vec<f64>,
+    /// `pVec`: the p-value of each marker as written ("NA" for a marker not read)
+    pub pvals: Vec<String>,
+    /// `qsum`: the sum of `gtilde' y` times the weight of each marker
+    pub qsum: f64,
+    /// `gsumtildeVec`: the weighted sum of the genotypes adjusted for the covariates (`getadjG()`)
+    pub gsum: Vec<f64>,
 }
 
 /// The conditional test of one marker: the columns `BETA_c`, `SE_c`, `Tstat_c`, `var_c`,
 /// `p.value_c` and `p.value.NA_c` (before the flip of the sign), whether the conditional
 /// saddlepoint approximation was made with the marker's own values where SAIGE reads values it
 /// never set (`corrected`), and whether it took the fast form (`fast_form`, for the validation).
-pub struct CondOut { pub beta: f64, pub se: f64, pub tstat: f64, pub var: f64, pub pval: String, pub pval_na: String, pub corrected: bool, pub fast_form: bool }
+/// `g` is `G1tilde_P_G2tilde`, `sqrt(ratio) * gtilde' * P2Mat`, which the set tests weight.
+pub struct CondOut { pub beta: f64, pub se: f64, pub tstat: f64, pub var: f64, pub pval: String, pub pval_na: String, pub corrected: bool, pub fast_form: bool, pub g: Vec<f64> }
 
 /// What the saddlepoint approximation of the unconditional test leaves for the conditional one:
 /// `m1`, and where it took the fast form (most samples without the allele, no sparse matrix)
@@ -212,6 +226,9 @@ pub fn build(ctx: &Ctx, vars: Vec<Variant>, q: usize) -> Result<Cond, String> {
     let mut p1_rows: Vec<Vec<f64>> = vec![vec![0.0f64; n]; q];
     let mut p2_cols: Vec<Vec<f64>> = vec![vec![0.0f64; n]; q];
     let mut tstat = vec![0.0f64; q];
+    let (mut maf_v, mut w_v, mut gy_v) = (vec![0.0f64; q], vec![0.0f64; q], vec![0.0f64; q]);
+    let mut pvals = vec!["NA".to_string(); q];
+    let mut gsum = vec![0.0f64; n];
     let mut work = Work::default();
     for (i, mut v) in vars.into_iter().enumerate().take(q) {
         let mut alt_freq = v.alt_freq;
@@ -240,16 +257,24 @@ pub fn build(ctx: &Ctx, vars: Vec<Variant>, q: usize) -> Result<Cond, String> {
         } else {
             for (k, x) in p2_cols[i].iter_mut().enumerate() { *x = s * (gt[k] * m.mu2[k] * m.tau[0]); }
         }
+        maf_v[i] = maf;
         if maf == 0.0 { eprintln!("ERROR: Conditioning marker is monomorphic"); }
-        if weights_zero { beta.pdf(maf)?; }
+        let w0 = match &o.weights_cond { Some(w) if !weights_zero => w[i], _ => beta.pdf(maf)? };
+        w_v[i] = w0;
+        // gy = gtilde' y, as the test of a marker of a region leaves it
+        gy_v[i] = super::num::dot(gt, &m.y) * w0;
+        for (s, &x) in gsum.iter_mut().zip(g.iter()) { *s += x * w0; }
         tstat[i] = pv.sc.tstat;
+        pvals[i] = pv.text;
     }
     let var_mat = super::region::product(&p1_rows, &p2_cols, n, o.threads);
     drop(p1_rows);
     let var_inv = fast_openblas::v0334::arma156::pinv(q, &var_mat).map_err(|e| e.to_string())?;
     let mut p2 = Vec::with_capacity(n * q);
     for c in p2_cols { p2.extend_from_slice(&c); }
-    Ok(Cond { n, q, p2, var_inv, tstat })
+    let qsum = super::num::accu(&gy_v);
+    super::region::adj_dense(m, &mut gsum);
+    Ok(Cond { n, q, p2, var_inv, tstat, var_mat, maf: maf_v, w: w_v, pvals, qsum, gsum })
 }
 
 /// The conditional test of a marker: `gt` its genotypes adjusted for the covariates, `sc` its
@@ -330,7 +355,7 @@ pub(super) fn block(ctx: &Ctx, c: &Cond, sc: &Score, ratio: f64, gt: &[f64], spa
         if !islog && p == 0.0 { conv = false; }
         if conv { text = if !islog { fmt_e6(p / 2.0) } else { fmt_logp(p) }; }
     }
-    Ok(CondOut { beta: beta_c, se: se_c, tstat: s_c, var: var_c, pval: text, pval_na: nospa_text, corrected, fast_form })
+    Ok(CondOut { beta: beta_c, se: se_c, tstat: s_c, var: var_c, pval: text, pval_na: nospa_text, corrected, fast_form, g })
 }
 
 /// For the validation of the correction (`--features cond_dump`, validation/step2/check_corrected_spa.R):

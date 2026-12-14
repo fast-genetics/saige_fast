@@ -724,6 +724,64 @@ Conditioning adds little: going from 1 to 5 markers costs SAIGE 3 to 8 s and sai
 20 s on one thread, for the products of each marker with the matrices of the conditioning
 markers. The rest is the score test, as without conditioning.
 
+### The set tests conditioned on markers, 400,000 and 800,000 people
+
+The cohorts with a sequencing spectrum and the 500 genes of "The set tests of SAIGE-GENE+",
+with the same options and the full-matrix models, conditioned on the marker of largest minor
+allele count among the markers of the genes (1 marker) and on the five largest (5 markers);
+at 800,000 people only the 5 markers. Each program in a container of its own, under
+`/usr/bin/time`, with the fileset copied to local disk first: SAIGE and saige_fast on one
+thread in containers of 2 cores, saige_fast on 32 threads in containers of 32 cores. CPU is
+user plus system time. saige_fast 0.9.0, AMD Zen 3 (family 25, model 1).
+
+SAIGE cannot run the quantitative SKAT-O test with conditioning on these group files: for a
+cell of one marker it builds an identity matrix of order `Phi` (SAIGE_NOTES.md, 14.3), and 50
+of the 378 such cells at 400,000 people (72 of 359 at 800,000) would need more than 1 TB. Its
+run of the full group file was killed at the 19th region (630 GB) on a machine of the cloud.
+So SAIGE ran quantitative SKAT-O on the group file without the regions that hold a cell of
+one marker of order above 16,000 (2 GB): 346 of the 484 regions at 400,000 people, 353 at
+800,000 (rows "SKAT-O, reduced"). saige_fast ran that file as well, and the full one.
+
+| People | Test | Trait | Conditioning markers | SAIGE, 1 thread: CPU | wall | peak | saige_fast, 1 thread: CPU | wall | peak | saige_fast, 32 threads: CPU | wall | peak | Files |
+|---:|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 400,000 | BURDEN | binary | 1 | 259 s | 265 s | 0.87 GB | 32 s | 33 s | 0.39 GB | 52 s | 12 s | 1.12 GB | same bytes except 1 corrected test |
+| 400,000 | BURDEN | binary | 5 | 253 s | 257 s | 0.89 GB | 41 s | 42 s | 0.39 GB | 58 s | 12 s | 1.20 GB | same bytes except 1 corrected test |
+| 400,000 | BURDEN | quantitative | 1 | 257 s | 262 s | 0.65 GB | 20 s | 21 s | 0.38 GB | 41 s | 12 s | 1.16 GB | same bytes |
+| 400,000 | BURDEN | quantitative | 5 | 237 s | 239 s | 0.66 GB | 28 s | 29 s | 0.38 GB | 41 s | 8 s | 1.11 GB | same bytes |
+| 400,000 | SKAT-O | binary | 1 | 1,417 s | 1,442 s | 2.36 GB | 1,143 s | 1,164 s | 0.66 GB | 1,321 s | 90 s | 2.88 GB | same bytes except 22 corrected rows |
+| 400,000 | SKAT-O | binary | 5 | 1,562 s | 1,594 s | 2.39 GB | 1,192 s | 1,213 s | 0.68 GB | 1,348 s | 92 s | 2.91 GB | same bytes except 22 corrected rows |
+| 400,000 | SKAT-O, reduced | quantitative | 1 | 1,065 s | 1,083 s | 2.86 GB | 995 s | 1,013 s | 0.66 GB | 944 s | 64 s | 2.75 GB | same bytes except 149 corrected tests; `--exact`: same bytes |
+| 400,000 | SKAT-O, reduced | quantitative | 5 | 1,020 s | 1,036 s | 2.87 GB | 860 s | 877 s | 0.68 GB | 956 s | 65 s | 2.77 GB | same bytes except 149 corrected tests; `--exact`: same bytes |
+| 400,000 | SKAT-O | quantitative | 1 | – | – | – | – | – | – | 1,212 s | 83 s | 2.74 GB | SAIGE cannot run it; 378 corrected tests |
+| 400,000 | SKAT-O | quantitative | 5 | – | – | – | – | – | – | 1,208 s | 82 s | 2.74 GB | SAIGE cannot run it; 378 corrected tests |
+| 800,000 | BURDEN | binary | 5 | 423 s | 430 s | 1.42 GB | 66 s | 67 s | 0.76 GB | 121 s | 24 s | 2.21 GB | same bytes |
+| 800,000 | BURDEN | quantitative | 5 | 440 s | 447 s | 0.85 GB | 54 s | 56 s | 0.75 GB | 99 s | 20 s | 2.09 GB | same bytes |
+| 800,000 | SKAT-O | binary | 5 | 1,897 s | 1,932 s | 4.25 GB | 1,660 s | 1,690 s | 1.36 GB | 2,303 s | 176 s | 5.57 GB | same bytes except 37 corrected rows |
+| 800,000 | SKAT-O, reduced | quantitative | 5 | 1,386 s | 1,417 s | 4.20 GB | 1,147 s | 1,167 s | 1.35 GB | 1,641 s | 119 s | 5.33 GB | same bytes except 134 corrected tests; `--exact`: same bytes |
+| 800,000 | SKAT-O | quantitative | 5 | – | – | – | – | – | – | 2,098 s | 152 s | 5.30 GB | SAIGE cannot run it; 359 corrected tests |
+
+"Same bytes" is the region file, `.singleAssoc.txt` and `.index`, on 1 and on 32 threads.
+"Corrected" are the tests named by a line `Note:`: in the binary runs conditional saddlepoint
+approximations from values SAIGE never set (SAIGE_NOTES.md, 14.2), in rows of
+`.singleAssoc.txt` for SKAT-O (8 and 25 of them differ from SAIGE's lines; the others are
+SAIGE's bytes too, where saige_fast's approximation does not converge and both print the
+chi-squared p-value) and in one BURDEN test at 400,000 people (its line and the region's
+Cauchy line); in the quantitative runs the BURDEN effect of SKAT-O tests of one marker (14.3).
+Every line that differs is named by a line `Note:`, and every other line is SAIGE's. With
+`--exact` the binary runs stop at the first corrected marker or BURDEN test with the start of
+SAIGE's files, the quantitative runs on the reduced group file give SAIGE's files byte for
+byte, and those on the full one stop at the first cell whose identity matrix would need
+more than 64 GiB (`cannot allocate vector of size 586.6 Gb` at 400,000 people, `868.0 Gb` at
+800,000). The group files have no weights, so the weight of the ultra-rare markers (14.3) is
+not reached.
+
+Against the runs without conditioning of the previous section, conditioning adds 5 to 35 %
+to SAIGE's CPU time. saige_fast's BURDEN test
+stays at 20 to 66 s on one thread; its SKAT-O test, whose time is the R code it reproduces
+(the eigenvalues of each cell, done again for the conditional test), needs 0.75 to 0.95 of
+SAIGE's CPU time on one thread, and 1.5 to 3 minutes on 32 threads where SAIGE needs 17 to
+32 minutes.
+
 ### What this says
 
 * **Step 1** is where the time of an analysis goes, and it grows with people times markers

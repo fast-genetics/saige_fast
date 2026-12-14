@@ -519,3 +519,89 @@ fn conditioning_gives_the_files_of_saige_except_the_corrected_rows() {
     assert!(n_corrected > 0, "no corrected rows listed");
     assert!(bad.is_empty(), "different from SAIGE 1.5.3: {bad:?}");
 }
+
+/// The set tests conditioned on markers (validation/step2/cases_small_sets_cond.txt; SAIGE's files
+/// in tests/key/step12/s2gc), on one and on three threads, in both modes. The tests the default
+/// mode corrects (validation/step2/corrected_rows_small_sets_cond.tsv, made by
+/// validation/step2/corrected_rows_sets.py: case, line, test, file) are exactly the ones it
+/// announces, and every other line of every file SAIGE left is SAIGE's. `--exact` gives SAIGE's
+/// values for the SKAT-O tests and stops at the first other corrected test, a marker or a BURDEN
+/// test, with files that are the start of SAIGE's; without such a test it gives SAIGE's files.
+#[test]
+fn conditioning_in_the_set_tests_gives_the_files_of_saige_except_the_corrected_tests() {
+    let dir = scratch("s2gc");
+    let g = format!("{KEY}/sparse_relatednessCutoff_0.125_1000_randomMarkersUsed.sparseGRM.mtx");
+    let tsv = std::fs::read_to_string(format!("{}/validation/step2/corrected_rows_small_sets_cond.tsv", env!("CARGO_MANIFEST_DIR"))).unwrap();
+    let mut corrected: HashMap<String, Vec<(usize, String, String)>> = HashMap::new();
+    for l in tsv.lines().skip(1) {
+        let f: Vec<&str> = l.split('\t').collect();
+        corrected.entry(f[0].to_string()).or_default().push((f[1].parse().unwrap(), f[2].to_string(), f[3].to_string()));
+    }
+    let mut bad = Vec::new();
+    let mut n_corrected = 0;
+    for c in cases("step2/cases_small_sets_cond.txt") {
+        let (name, model) = (&c[0], &c[1]);
+        let prefix = format!("{name}.txt");
+        let listed = |d: &str| -> Vec<String> {
+            let mut v: Vec<String> = std::fs::read_dir(d).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().to_string()).filter(|f| f.starts_with(&prefix)).collect();
+            v.sort();
+            v
+        };
+        let want = listed(&format!("{KEY}/s2gc"));
+        assert!(!want.is_empty(), "{name}: no files of SAIGE in the key");
+        let words: Vec<String> = c[2..].iter().flat_map(|w| match w.as_str() {
+            "@BIG" => vec![format!("--bedFile={KEY}/small.bed")],
+            "@SPGRM" => vec![format!("--sparseGRMFile={g}"), format!("--sparseGRMSampleIDFile={g}.sampleIDs.txt")],
+            _ => vec![w.replace("$PG", &format!("{KEY}/fmt")).replace("$SETS", &format!("{KEY}/s2g/groups"))],
+        }).collect();
+        let rows = corrected.get(name.as_str()).cloned().unwrap_or_default();
+        let ids: Vec<String> = rows.iter().filter(|r| r.1 != "-").map(|r| r.1.clone()).collect();
+        n_corrected += ids.len();
+        // txt is the result file, singleAssoc the single-variant file
+        let file_of = |k: &str| if k == "txt" { prefix.clone() } else { format!("{prefix}.{k}.txt") };
+        let first_stop = rows.iter().find(|r| r.1 != "-" && !r.1.starts_with("skato"));
+        for exact in [false, true] {
+            for threads in [1, 3] {
+                for f in listed(&dir) { std::fs::remove_file(format!("{dir}/{f}")).unwrap(); }
+                let mut a = options(&words);
+                a.entry("AlleleOrder".into()).or_insert("alt-first".into());
+                a.entry("LOCO".into()).or_insert("TRUE".into());
+                // the model file of svb is, byte for byte, the one of sb_default: only the variance ratios differ
+                let rda = if model == "svb" { "sb_default" } else { model.as_str() };
+                a.insert("GMMATmodelFile".into(), format!("{KEY}/s1/{rda}.rda"));
+                a.insert("varianceRatioFile".into(), format!("{KEY}/s1/{model}.varianceRatio.txt"));
+                a.insert("nThreads".into(), threads.to_string());
+                a.insert("SAIGEOutputFile".into(), format!("{dir}/{prefix}"));
+                if exact { a.insert("exact".into(), "TRUE".into()); }
+                let (r, got_ids) = saige_fast::step2::run_corrected(a);
+                let what = format!("{name}, {threads} thread(s){}", if exact { ", --exact" } else { "" });
+                let got = listed(&dir);
+                if exact && !got_ids.is_empty() { bad.push(format!("{what}: corrected {got_ids:?}")); }
+                if let (true, Some((_, id, _))) = (exact, first_stop) {
+                    // a stop at the first corrected marker or BURDEN test, with the start of SAIGE's files
+                    let at = match id.strip_prefix("burden ") { Some(w) => format!("the BURDEN test of {w}: "), None => format!("marker {id}: ") };
+                    if !matches!(&r, Err(e) if e.starts_with(&at)) { bad.push(format!("{what}: not the stop at {id} ({r:?})")); }
+                    for f in &got {
+                        let (b, w) = (bytes_of(&format!("{dir}/{f}")), std::fs::read(format!("{KEY}/s2gc/{f}")).unwrap_or_default());
+                        if !w.starts_with(&b) { bad.push(format!("{what}: {f} is not the start of SAIGE's")); }
+                    }
+                    continue;
+                }
+                if let Err(e) = &r { bad.push(format!("{what}: {e}")); continue; }
+                if !exact && got_ids != ids { bad.push(format!("{what}: corrected {got_ids:?}, listed {ids:?}")); }
+                if got != want { bad.push(format!("{what}: files {got:?}, SAIGE {want:?}")); continue; }
+                for f in &want {
+                    // every line SAIGE's, except (in the default mode) the listed lines of this file
+                    let lines: Vec<usize> = if exact { Vec::new() } else { rows.iter().filter(|r| file_of(&r.2) == *f).map(|r| r.0).collect() };
+                    let (w, b) = (bytes_of(&format!("{KEY}/s2gc/{f}")), bytes_of(&format!("{dir}/{f}")));
+                    let (lw, lb): (Vec<&[u8]>, Vec<&[u8]>) = (w.split(|&c| c == b'\n').collect(), b.split(|&c| c == b'\n').collect());
+                    if lw.len() != lb.len() { bad.push(format!("{what}: {f}: {} lines, SAIGE {}", lb.len(), lw.len())); continue; }
+                    if let Some(k) = (0..lw.len()).find(|&k| lw[k] != lb[k] && !lines.contains(&(k + 1))) { bad.push(format!("{what}: {f}, line {}", k + 1)); }
+                }
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(n_corrected > 0, "no corrected tests listed");
+    assert!(bad.is_empty(), "different from SAIGE 1.5.3: {bad:?}");
+}

@@ -777,6 +777,135 @@ What the review adds to the rows above:
   (58). For comparison, the simulated biobank runs have 19 of 10,284 rows (0.18 %) on a
   cohort with a sequencing spectrum and none on common markers.
 
+## 11. The set tests conditioned on markers (SAIGE 1.5.3)
+
+`--groupFile` with `--condition`, against SAIGE 1.5.3 in its image on AMD Zen 3, held to one
+thread with OpenBLAS's Haswell kernels, as in sections 9 and 10. Compared: every file a case
+leaves (the region file, `.singleAssoc.txt`, `.markerList.txt`, `.index`), the exit status,
+at a stop the lines written. What SAIGE does, and what is copied: SAIGE_NOTES.md, section 14.3.
+
+**The corrected tests are not SAIGE's.** The default mode corrects three errors of SAIGE
+(SAIGE_NOTES.md, 14.3), each named by a line `Note:`: the conditional saddlepoint
+approximation from values never set, in the rows of `.singleAssoc.txt` and in the BURDEN
+tests of a binary trait; the weight of the ultra-rare markers' pseudo-marker in the
+conditioning of SKAT-O with the weights of a group file; and the BURDEN effect of a
+quantitative SKAT-O test of one marker. Every line the default mode changes has a line `Note:`
+of its own: a cell that repeats a corrected test (R, and SAIGE's C++ code for BURDEN, fill a
+cut-off above the largest frequency of an annotation with the result of the cell before) has
+the Note of that test, and the Cauchy line of a region that combines a corrected test has one
+too (`Note: the SKAT-O test of <region> Cauchy NA: ...`, or `the BURDEN test of`); the cut-off
+in a Note is the text of the region file. `validation/step2/corrected_rows_sets.py` lists the
+named lines and checks them against SAIGE's files in both directions: the rows of
+`.singleAssoc.txt` by the rule of section 10 (for a pseudo-marker the exact test is taken only
+when its weight is 1); every SKAT-O cell with ultra-rare markers of a group file whose weights
+are not all 0 (SAIGE's `isWeightCustomized`), and the Cauchy line of its region; every
+quantitative SKAT-O cell of one marker (`Number_rare` plus one if it has ultra-rare markers,
+equal to 1); the Cauchy line of a region with a corrected BURDEN test, and every cell that
+repeats that test. The BURDEN tests themselves cannot be found from SAIGE's files (the region
+file has no statistic of the unconditional BURDEN test); they are those saige_fast names. The
+tests require exactly the list: every other line of every file SAIGE's, the lines `Note:`
+naming exactly the listed lines, and with `--exact` a stop at the first corrected marker or
+BURDEN test with the start of SAIGE's files, or SAIGE's files where only SKAT-O tests are
+corrected (`--exact` gives SAIGE's values there).
+
+Up to the held-out review below, the list also held lines that saige_fast changed without
+naming them (marked `-`: the repeating cells and the Cauchy lines), and the tests allowed
+them to differ unnamed; nor did the list check from SAIGE's files that every SKAT-O cell it
+should hold was there. So neither the unnamed Cauchy lines nor the unnamed repeating cells
+were caught. Both are closed: a list has no such lines now, and the checks from SAIGE's
+files above run in both directions.
+
+| What | Cases | The same bytes | The same bytes except the corrected tests | SAIGE stops, saige_fast too | `--exact`: stops at the first corrected marker or BURDEN test | Different |
+|---|---:|---:|---:|---:|---:|---:|
+| SAIGE's example data (`validation/step2/cases_sets_cond.txt`): binary and quantitative, BURDEN and SKAT-O, conditioning markers inside and outside the genes, 1 to 25 of them, `.singleAssoc.txt` and the list of markers, three annotations by three cut-offs, `--weights_for_condition`, `--weights.beta`, group files with weights and `--is_no_weight_in_groupTest`, chunks of markers and of groups, ultra-rare markers collapsed, regions of one marker, the fast test, no covariates, `r.corr` between 0 and 1, the five formats, binary cells of three markers and more, the Firth estimate, the sparse matrix, the stops; on 1 and on 8 threads | 86 | 36 (7 of them `--exact`: 5 where only SKAT-O tests are corrected, 2 without a corrected test) | 43 (2,249 named lines: 88 rows of `.singleAssoc.txt`, 10 BURDEN tests and their 10 Cauchy lines, 854 SKAT-O tests for the weight and 188 Cauchy lines, 1,099 SKAT-O tests for the effect of one marker; 2,089 of them differ from SAIGE's) | 4 | 3 | **0** |
+| The bundled key (`validation/step2/cases_small_sets_cond.txt`, `tests/key/step12/s2gc`, in `cargo test`): binary and quantitative, BURDEN and SKAT-O, weights of the group file and of the conditioning, the sparse matrix with the fast test, the Firth estimate, PLINK 2; each in both modes, on 1 and on 3 threads | 9 | 2 | 7 (97 named lines) | 0 | 3 | **0** |
+| *Simulated cohorts with a sequencing spectrum* (BENCHMARKS.md, section 8): 400,000 and 800,000 people, 484 genes, BURDEN and SKAT-O, binary and quantitative, 1 and 5 conditioning markers (at 800,000 people 5); saige_fast on 1 and on 32 threads against SAIGE on one; quantitative SKAT-O on a group file without the regions whose cells of one marker SAIGE cannot allocate | 12 runs of SAIGE | 4 | 8 (BURDEN, binary: 1 corrected test in each of 2 runs; SKAT-O, binary: the region file the same bytes, 81 corrected rows of `.singleAssoc.txt`; SKAT-O, quantitative: 432 corrected tests) | 0 | 3 (and 4 runs of `--exact` that give SAIGE's files: the 3 of quantitative SKAT-O and one without a corrected test) | **0** |
+
+All 86 cases gave the same files on 1 thread and on 8. The stops are SAIGE's: a conditioning
+marker not found, `--weights_for_condition` of the wrong length, BGEN, and a conditioning
+marker on another chromosome than `--chrom` (`g01_sk_b_out`).
+
+**The weight SAIGE never sets reads as 0.** `mainRegionInCPP()` multiplies the row of the
+ultra-rare markers' pseudo-marker by `w0`, declared without a value and set only when the
+weights come from the frequency. With 0 for it, saige_fast gives SAIGE's region file byte
+for byte in all 10 cases of SKAT-O on group files with weights (also with
+`--is_no_weight_in_groupTest=TRUE`); `--exact` uses 0. With an uninitialised variable this is
+what SAIGE's build does, not a rule: another build of SAIGE could read another value.
+
+**The identity matrix of `diag(Phi)`.** In SAIGE's example data SAIGE's `BETA_Burden_cond`
+of a quantitative cell of one marker is its value divided by `floor(Phi)`, and `--exact`
+reproduces it in every such cell (1,099). On
+biobank data the matrix is the problem: see the last row of the table and SAIGE_NOTES.md,
+14.3. saige_fast also ran quantitative SKAT-O on the full group files of the simulated
+cohorts, which SAIGE cannot (on 32 threads: 378 and 359 corrected tests, one in each cell of one marker); with `--exact` it stops at the first cell whose matrix would need more than
+64 GiB (`cannot allocate vector of size 586.6 Gb` at 400,000 people, `868.0 Gb` at 800,000).
+
+**The corrected approximations against an independent computation.** The rows of
+`.singleAssoc.txt` and the BURDEN tests use the code of section 10; their dumps
+(`--features cond_dump`) were checked with `validation/step2/check_corrected_spa.R` as
+there: the 77 distinct approximations of the 78 listed in the default mode (two rows have
+the same values) converged in saige_fast and agree with R in the same form to a relative
+1.3e-4 at most; of the 69 of the fast form 51 within 1e-6 and 69 within 1.3e-4, the 8 of the
+full form within 1.2e-7.
+
+How to repeat it (as in section 10; `s1/` the models of section 6, `s1s/` those of
+`models_sparse.txt`, `ci/` the inputs of `make_cond_inputs.sh`):
+
+```bash
+G=s1s/sparse_relatednessCutoff_0.125_1000_randomMarkersUsed.sparseGRM.mtx PG=<PLINK 2 files> SETS=<group files> CI=ci/ \
+  CASES=validation/step2/cases_sets_cond.txt S1B=s1s/ bash validation/step2/run_cases.sh original <SAIGE extdata/input> s1/ s2gc/ 8
+# saige_fast without the list, then the list from both programs' files, then saige_fast against it
+python3 validation/step2/corrected_rows_sets.py validation/step2/cases_sets_cond.txt s2gc/ /tmp/step2_fast <group files> <SAIGE extdata/input> \
+  > validation/step2/corrected_rows_sets_cond.tsv
+CORR=validation/step2/corrected_rows_sets_cond.tsv ... bash validation/step2/run_cases.sh fast <SAIGE extdata/input> s1/ s2gc/ 8
+# the bundled key: m/ = tests/key/step12/s1 with sb_default.rda copied to svb.rda
+K=tests/key/step12; CASES=validation/step2/cases_small_sets_cond.txt FILESET=$K/small PG=$K/fmt SETS=$K/s2g/groups \
+  G=$K/sparse_relatednessCutoff_0.125_1000_randomMarkersUsed.sparseGRM.mtx \
+  bash validation/step2/run_cases.sh original <SAIGE extdata/input> m/ $K/s2gc 4
+```
+
+### Held-out review of conditioning in the set tests
+
+The reviewer (Claude Sonnet 5.5, which had not written the port) made a set of its own before
+it read the port's sources, tests and validation (`validation/heldout/2026-12-14-condsets/`),
+on the data and null models of the earlier reviews (1,503 simulated people in families, 1,800
+rare markers with hand-made edges) and new group files: with and without weights, genes of
+one, two and three markers, of one ultra-rare marker. The set has 151 calls: 132 against
+SAIGE, 3 refusals and 16 with `--exact`. They vary the number and kind of conditioning
+markers (1 to 25, and 26; in the gene, outside it, a copy of a tested marker, monomorphic, on
+other chromosomes, absent, given twice), BURDEN and SKAT-O, binary and quantitative models,
+the sparse matrix and the fast test, the Firth estimate, the formats, the weights
+(`--weights_for_condition`, `--is_no_weight_in_groupTest`, `--weights.beta`), the collapsing
+of ultra-rare markers, masks that leave one marker, chunks and cut-offs. Before the port was
+run the reviewer wrote its own prediction of the corrected tests from SAIGE's code
+(`scripts/predict_sets.py`) and posted the SHA-256 of the manifest.
+
+**First run (0.9.0 as reviewed): 138 of 151 identical**, on 1 thread and on 8. No exit status
+differed, and every value was right; what was wrong was the naming of corrected lines:
+
+* in 12 calls, 68 Cauchy lines changed by the corrected weight of the ultra-rare markers had
+  no line `Note:`;
+* in 3 calls, 9 cells of a one-marker gene at the cut-off 0.01, which repeat the test of the
+  cut-off below, were changed without a Note (the same cell at 0.001 was named);
+* the Note printed the cut-off with six decimals, not as the region file prints it.
+
+The port's own lists had not caught the first two: they held such lines unnamed (see above).
+
+**After the fix: 151 of 151 identical**, on 1 thread and on 8, with the reviewer's
+`compare.py`. The named tests are exactly the predicted ones: 38 rows of `.singleAssoc.txt`
+(the 5 rows SAIGE did not repeat among them), 308 SKAT-O tests of the weight (240 cells and
+their 68 Cauchy lines) and 405 SKAT-O tests of one marker. With `--exact` the 2 binary calls
+with a row of the first correction stop with SAIGE's lines before it, and the other 14 give
+SAIGE's bytes. The reviewer's checks of the values: in every named test of one marker whose
+p-value is SAIGE's, SAIGE's `BETA_Burden_cond` and `SE_Burden_cond` are saige_fast's times
+`Phi/floor(Phi)` to 1e-7 (`floor(Phi)` from 1 to 7,176); in the tests of the weight SAIGE's
+conditional p-value is the unconditional one (the pseudo-marker left out), saige_fast's is
+not. `results/` of the set holds both comparisons.
+
+Not reached by the set: the first correction in a BURDEN test (no such test in its data). It is
+covered only by the port's own cases: 10 BURDEN tests of `cases_sets_cond.txt` and one in
+each binary BURDEN run of the simulated cohort of 400,000 people.
+
 ## The other platforms
 
 The released binary is for Linux x86-64, and so is everything above. On Linux arm64, macOS

@@ -6,9 +6,8 @@ ratios of `step1_fitNULLGLMM.R` with the full or a sparse relationship matrix, a
 tests and the set tests of SAIGE-GENE+ (BURDEN and SKAT-O) of `step2_SPAtests.R` for a PLINK 1
 or PLINK 2 fileset, a BGEN, VCF or SAV file (both SAIGE 1.5.3), for binary and quantitative
 traits, with SAIGE's approximate Firth estimate of the effect and with the single-variant
-tests conditioned on markers. It also writes the sparse matrix in the formats of other
-programs. Not here: survival traits, conditioning in the set tests, the LD matrices of
-SAIGE-GENE+. Part 1 is how to use it, part 2 how to work on this repository.
+tests and the set tests conditioned on markers. It also writes the sparse matrix in the
+formats of other programs. Not here: survival traits, the LD matrices of SAIGE-GENE+. Part 1 is how to use it, part 2 how to work on this repository.
 
 # Part 1: using the tool
 
@@ -26,11 +25,12 @@ null model, and the single-variant and set tests (SAIGE 1.5.3).
 | The set tests of SAIGE-GENE+ in `step2_SPAtests.R` (`--groupFile`): BURDEN (`--r.corr=1`) and SKAT-O (`--r.corr=0`), with a sparse matrix and `--is_fastTest` | `SPAtests --groupFile=...` |
 | The approximate Firth estimate of the effect of step 2 for binary traits (`--is_Firth_beta=TRUE`, `--pCutoffforFirth`), in the single-variant tests and the set tests | `SPAtests --is_Firth_beta=TRUE` |
 | The single-variant tests conditioned on up to 25 markers (`--condition`, `--weights_for_condition`): the columns `BETA_c` to `p.value.NA_c`, on PLINK 1, PLINK 2, VCF and SAV, binary and quantitative traits, with the full or a sparse matrix, with the Firth estimate | `SPAtests --condition=...`, `condition =` in R |
+| The set tests conditioned on the same markers (`--condition` with `--groupFile`): the columns `_c` of `.singleAssoc.txt`, the conditional BURDEN and SKAT-O tests of the region file | `SPAtests --groupFile=... --condition=...` |
 
 | Not here | Why |
 |---|---|
 | Survival traits, the sex-specific options, the low-memory leave-one-chromosome-out of step 1, the sparse variance ratios together with a fit on the sparse matrix | not ported yet; refused with a message |
-| Conditioning in the set tests (`--condition` with `--groupFile`), more than 25 conditioning markers, `--vcfFilters`, BCF files and VCF files that are not compressed with bgzip | not ported yet; refused with a message |
+| More than 25 conditioning markers, `--vcfFilters`, BCF files and VCF files that are not compressed with bgzip | not ported yet; refused with a message |
 | Conditioning on the markers of a BGEN file | SAIGE 1.5.3 fails there (its table of markers is empty for this format); saige_fast stops with SAIGE's message |
 | SAIGE-QTL, RareEffect, the LD matrices of SAIGE-GENE+ (step 3) | not ported |
 
@@ -337,9 +337,24 @@ PLINK 2, VCF and SAV. What to know (`docs/SAIGE_NOTES.md`, section 14):
   simulated biobank runs on a cohort with a sequencing spectrum, none on common markers.
 * `--weights_for_condition` is checked as SAIGE checks it and weights the set tests only.
   `--is_fastTest=TRUE` is switched off with conditioning, with SAIGE's message.
+* **The set tests** (`--groupFile` with `--condition`) are conditioned as SAIGE conditions
+  them: the rows of `.singleAssoc.txt`, the BURDEN tests and the SKAT-O tests. The correction
+  above reaches the rows of `.singleAssoc.txt` and the BURDEN tests of a binary trait (`Note:
+  the BURDEN test of <region> <group> <cut-off>: ...`). Two more of SAIGE's errors are
+  corrected there, each with a line `Note:` per SKAT-O test (also for a cell that repeats a
+  corrected test, and for the Cauchy line of a region that combines one) and a count at the end
+  (`docs/SAIGE_NOTES.md`, 14.3): with the weights of a group file SAIGE gives the
+  pseudo-marker of the ultra-rare markers the weight 0 in the conditioning (a variable never
+  set; saige_fast gives 1), and for a quantitative SKAT-O test of one marker SAIGE divides
+  `BETA_Burden_cond` and `SE_Burden_cond` by the integer part of `Phi` (it builds the identity
+  matrix `diag(Phi)`, of `8 Phi^2` bytes, which on biobank data needs up to petabytes;
+  saige_fast divides by `Phi`). `--exact` gives SAIGE's values for both, stops at the first
+  corrected marker or BURDEN test, and stops with R's message `cannot allocate vector of
+  size ... Gb` where SAIGE's identity matrix would need more than 64 GiB; SAIGE's own limit is
+  the memory of its machine.
 
 Refused with a message: BCF files, VCF files that are not compressed with bgzip, `--vcfFilters`,
-`--condition` together with `--groupFile`, more than 25 conditioning markers, `--condition` on a
+more than 25 conditioning markers, `--condition` on a
 PLINK 1 fileset whose marker IDs are all numbers or with `--weights.beta` of fewer than two
 values, `--subSampleFile`, the X chromosome rewrite for males,
 `--is_overwrite_output=FALSE` (no restart from SAIGE's `.index` file; the result file is
@@ -417,8 +432,8 @@ session's random generator and leaves it in the state SAIGE leaves it in.
 * 0: done. 1: stopped, with `Error: <message>` on standard error. Where SAIGE stops (fewer
   markers pass the filters than are to be drawn), the message is SAIGE's.
 * `Note:` on standard error: the pair SAIGE does not compare was related and was added
-  (`createSparseGRM`); a conditional saddlepoint approximation was corrected (`SPAtests
-  --condition`, one line per marker and a count at the end).
+  (`createSparseGRM`); a conditional test was corrected (`SPAtests --condition`, one line per
+  marker or test and a count at the end).
 * As with SAIGE, the file of sample IDs is written before the markers are read, so it exists
   after a stop.
 
@@ -501,12 +516,14 @@ Steps 1 and 2:
 | `src/step2/vcf.rs` | VCF and SAV as SAIGE reads them through savvy: the CSI index and which records a query of a region returns, the text of a record, a FORMAT field as numbers, what SAIGE computes from them; opens SAV files through `sav.rs` |
 | `src/step2/bgzf.rs` | a bgzip-compressed file block by block, with the virtual offsets the index is compared with |
 | `src/step2/region.rs` | the set tests (`SAIGE.Region()` with `mainRegionInCPP()`; the markers of a region on worker threads, `Pool`, their sums in SAIGE's order), on fast_core's `fast_boost::v190` (Boost's beta density in `long double` on the processor's own x87 instructions, `v190::native`, and the Cauchy distribution), `fast_rlib::nmath::r452` (`dbeta`, `qchisq(log.p = TRUE)`), `fast_base::fwrite` and `fast_rstats::text::as_numeric` |
+| `validation/step2/cases_sets_cond.txt`, `cases_small_sets_cond.txt`, `corrected_rows_sets.py`, `corrected_rows_sets_cond.tsv`, `corrected_rows_small_sets_cond.tsv` | the set tests conditioned on markers (SAIGE's example files; the bundled key, `tests/key/step12/s2gc`) and the tests the default mode corrects there: rows of `.singleAssoc.txt` and BURDEN tests (14.2), SKAT-O tests (`skato`: the weight of the ultra-rare markers; `skatobeta`: the BURDEN effect of one marker), and the Cauchy lines that combine them (`skatocauchy`, `burdencauchy`): every changed line is named, and the list is checked against SAIGE's files in both directions; the tests require exactly these |
 | `validation/step2/cases_sets.txt`, `cases_small_sets.txt`, `make_set_inputs.sh`, `validation/synthetic/make_groups.py` | the set-test cases (SAIGE's example files; the bundled key, `tests/key/step12/s2g`) and their group files |
 | `validation/step2/known_differences_small_sets.tsv` | the values of SAIGE's bundled set-test files that saige_fast writes otherwise on targets without x87 instructions, with both texts (a beta weight that the processor's x87 instructions do not round correctly; `docs/SAIGE_NOTES.md`, section 12); the test requires exactly this list there, and every byte on x86-64 |
 | `src/step2/sav.rs` | SAV: the zstd frames, the S1R index, the records of format versions 1 and 2 (sparse vectors, the positional Burrows-Wheeler transform undone) |
 | `tests/step12.rs`, `tests/key/step12/` | the bundled answer key of both steps (SAIGE 1.5.3 on 240 simulated people); `fmt/` the same fileset in the other formats, `s2f/` SAIGE's results on them |
 | `validation/step2/cases_formats.txt`, `cases_small_formats.txt` | the step 2 cases on the other formats (SAIGE's example files; the bundled key) |
 | `validation/step2/cases_small_cut.txt`, `make_small_cut.py` | the cases on VCF and SAV files that were cut short and on a record with ALT `.`, and what makes their files |
+| `validation/heldout/2026-12-14-condsets/` | the held-out set of the review of conditioning in the set tests (151 calls on simulated data, with its manifest, SAIGE's files, the reviewer's prediction of the corrected tests, `scripts/predict_sets.py`, and `results/`: the first run, 138 of 151, and the rerun after the fix, 151 of 151; `docs/VALIDATION.md`, "Held-out review of conditioning in the set tests"); not to be changed, except its results section |
 | `validation/heldout/2026-12-13-cond/` | the held-out set of the review of conditioning (154 calls on simulated data, with its manifest, SAIGE's files and the reviewer's prediction of the corrected rows, `scripts/predict.py`; `docs/VALIDATION.md`, "Held-out review of conditioning"); not to be changed, except its results section |
 | `validation/heldout/2026-12-12-firth/` | the held-out set of the review of the Firth estimate (207 calls on simulated data, with its manifest and SAIGE's files; `docs/VALIDATION.md`, "Held-out review of the Firth estimate"); not to be changed, except its results section |
 | `validation/heldout/2026-12-10/` | the held-out set of the review of the genotype formats (128 calls on simulated data, with its manifest; `docs/VALIDATION.md`, "Held-out review"); not to be changed |
@@ -551,10 +568,12 @@ Steps 1 and 2:
   the result file must stay the same bytes, and where SAIGE stops the exit status and the
   state of the result file must stay the same. The readers link no library of the formats;
   keep it so.
-* **Steps 1 and 2 have one mode:** SAIGE 1.5.3 on one thread, with a single exception: with
-  `--condition`, the conditional saddlepoint approximation of a binary marker whose own test
-  ran none is made from the marker's own values in the default mode (`--exact` stops there
-  instead; `docs/SAIGE_NOTES.md`, 14.2). A speed-up must keep every sum in SAIGE's order (the
+* **Steps 1 and 2 have one mode:** SAIGE 1.5.3 on one thread, except for SAIGE's bugs. The
+  rule for those: the default mode fixes the bug and names every corrected value in a `Note:`
+  line (with a count at the end); `--exact` reproduces SAIGE's bytes, or stops with a message
+  where they cannot be reproduced. The corrected values have a list made from SAIGE's files
+  and a test that requires exactly that list. So far all are in the conditioning
+  (`docs/SAIGE_NOTES.md`, 14.2 and 14.3). A speed-up must keep every sum in SAIGE's order (the
   tests replay SAIGE's files byte for byte); a change of the arithmetic would be a second,
   named mode with its own validation, not a change of this one.
 * **The threads of step 1** split the markers for the dot products and the samples for the

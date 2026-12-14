@@ -1,0 +1,105 @@
+# Step 2 cases of the set tests conditioned on markers (--condition with --groupFile) on SAIGE's
+# example data: a name, the step 1 model (validation/step1/cases.txt, or
+# validation/step2/models_sparse.txt for the names that start with v_), then the options; the
+# notation of cases_sets.txt ($SETS, @BIG, @SMALL, @V100, @B100, @SPGRM, $PG) and of
+# cases_cond.txt ($CI). The markers rs30 and rs1061 are in genes of $SETS/big1.txt; rs10014 is on
+# chromosome 2; in $SETS/hand.txt rs30 is a gene's own marker. Every file a case leaves is compared.
+# --- g01: binary, SKAT-O and BURDEN, conditioning markers inside and outside the genes, full and sparse matrix
+g01_sk_b	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --condition=rs30,rs1061
+g01_bu_b	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --condition=rs30,rs1061
+g01_sk_b_out	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --condition=rs10014
+g01_sk_b_sp	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt @SPGRM --condition=rs30,rs1061
+g01_bu_b_sp	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt @SPGRM --is_single_in_groupTest=TRUE --condition=rs30,rs1061
+g01_h_sk_b	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/hand.txt --maxMAF_in_groupTest=0.01,0.1,0.5 --condition=rs13,rs79
+g01_h_bu_b	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --is_single_in_groupTest=TRUE --groupFile=$SETS/hand.txt --maxMAF_in_groupTest=0.01,0.1,0.5 --condition=rs13,rs79
+g01_h_sk_b_self	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/hand.txt --maxMAF_in_groupTest=0.01,0.1,0.5 --condition=rs30
+g01_h_bu_b_self	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --is_single_in_groupTest=TRUE --groupFile=$SETS/hand.txt --maxMAF_in_groupTest=0.01,0.1,0.5 --condition=rs30
+# --- g02: quantitative (no scaled pinv); cells of one marker (Phi_cond a number, not a matrix, in R)
+g02_sk_q	q_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --condition=rs30,rs1061
+g02_bu_q	q_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --condition=rs30,rs1061
+g02_sk_q_sp	v_q	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt @SPGRM --condition=rs30,rs1061
+g02_sk_q_small3	q_default	@BIG --chrom=3 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big3small.txt --annotation_in_groupTest=lof,missense,synonymous --condition=rs14354,rs14435
+g02_sk_b_small3	b_default	@BIG --chrom=3 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big3small.txt --annotation_in_groupTest=lof,missense,synonymous --condition=rs14354,rs14435
+g02_h_sk_q	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/hand.txt --maxMAF_in_groupTest=0.01,0.1,0.5 --condition=rs13,rs79
+g02_h_sk_q_self	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/hand.txt --maxMAF_in_groupTest=0.01,0.1,0.5 --condition=rs30
+g02_h_bu_q	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --is_single_in_groupTest=TRUE --groupFile=$SETS/hand.txt --maxMAF_in_groupTest=0.01,0.1,0.5 --condition=rs13,rs79
+# --- g03: the single-variant file and the list of markers
+g03_bu_b_single	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --is_single_in_groupTest=TRUE --is_output_markerList_in_groupTest=TRUE --is_output_moreDetails=TRUE --condition=rs30,rs1061
+g03_bu_q_single	q_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --is_single_in_groupTest=TRUE --is_output_markerList_in_groupTest=TRUE --condition=rs30,rs1061
+g03_sk_q_list	q_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --is_output_markerList_in_groupTest=TRUE --condition=rs1061
+# --- g04: three annotations by three cut-offs (Cauchy rows with conditional entries), --maxMAC_in_groupTest
+g04_sk_b	b_default	@BIG --chrom=5 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big5anno.txt --annotation_in_groupTest=lof,missense:lof,missense:lof:synonymous --maxMAF_in_groupTest=0.0001,0.001,0.01 --maxMAC_in_groupTest=5 --condition=rs28608,rs29100
+g04_sk_q	q_default	@BIG --chrom=5 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big5anno.txt --annotation_in_groupTest=lof,missense:lof,missense:lof:synonymous --maxMAF_in_groupTest=0.0001,0.001,0.01 --maxMAC_in_groupTest=5 --condition=rs28608,rs29100
+g04_bu_b	b_default	@BIG --chrom=5 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big5anno.txt --annotation_in_groupTest=lof,missense:lof,missense:lof:synonymous --maxMAF_in_groupTest=0.0001,0.001,0.01 --maxMAC_in_groupTest=5 --condition=rs28608,rs29100
+g04_bu_q	q_default	@BIG --chrom=5 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big5anno.txt --annotation_in_groupTest=lof,missense:lof,missense:lof:synonymous --maxMAF_in_groupTest=0.0001,0.001,0.01 --maxMAC_in_groupTest=5 --is_single_in_groupTest=TRUE --condition=rs28608,rs29100
+# --- g05: --weights_for_condition, --weights.beta, a group file with weights and --is_no_weight_in_groupTest (the weight of the ultra-rare markers' pseudo-marker in the conditioning, which SAIGE never sets and its build reads as 0: 1 here, 0 with --exact)
+g05_sk_b_wcond	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --condition=rs30,rs1061 --weights_for_condition=1,2
+g05_sk_q_wcond	q_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --condition=rs30,rs1061 --weights_for_condition=0.5,3
+g05_bu_b_wcond	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --condition=rs30,rs1061 --weights_for_condition=1,2
+g05_sk_b_beta	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --weights.beta=3,16 --condition=rs30,rs1061
+g05_sk_q_beta	q_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --weights.beta=3,16 --condition=rs30,rs1061
+g05_sk_b_w	b_default	@BIG --chrom=2 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big2w.txt --condition=rs10014,rs10052
+g05_sk_b_w_again	b_default	@BIG --chrom=2 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big2w.txt --condition=rs10014,rs10052
+g05_sk_b_w_g1	b_default	@BIG --chrom=2 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big2w.txt --groups_per_chunk=1 --condition=rs10014,rs10052
+g05_sk_q_w	q_default	@BIG --chrom=2 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big2w.txt --condition=rs10014,rs10052
+g05_sk_q_w_again	q_default	@BIG --chrom=2 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big2w.txt --condition=rs10014,rs10052
+g05_sk_b_w_noUR	b_default	@BIG --chrom=2 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big2w.txt --MACCutoff_to_CollapseUltraRare=0 --condition=rs10014,rs10052
+g05_sk_q_w_noUR	q_default	@BIG --chrom=2 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big2w.txt --MACCutoff_to_CollapseUltraRare=0 --condition=rs10014,rs10052
+g05_bu_b_w	b_default	@BIG --chrom=2 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big2w.txt --is_single_in_groupTest=TRUE --condition=rs10014,rs10052
+g05_sk_b_noweight	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --is_no_weight_in_groupTest=TRUE --condition=rs30,rs1061
+g05_h_sk_b_w	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/weights100.txt --maxMAF_in_groupTest=0.05,0.5 --condition=rs13,rs79
+g05_h_sk_q_w	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/weights100.txt --maxMAF_in_groupTest=0.05,0.5 --condition=rs13,rs79
+g05_h_sk_q_w_exact	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/weights100.txt --maxMAF_in_groupTest=0.05,0.5 --condition=rs13,rs79 --exact=TRUE
+# --- g06: chunks of markers (the blocks of P1 and P2) and of groups
+g06_sk_b	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --markers_per_chunk_in_groupTest=7 --groups_per_chunk=3 --condition=rs30,rs1061
+g06_sk_q	q_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --markers_per_chunk_in_groupTest=7 --groups_per_chunk=3 --condition=rs30,rs1061
+g06_bu_b	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --markers_per_chunk_in_groupTest=7 --groups_per_chunk=3 --is_single_in_groupTest=TRUE --condition=rs30,rs1061
+# --- g07: the collapsing of ultra-rare markers; regions without a marker, of one marker; the first marker of the fileset
+g07_sk_b_ur0	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --MACCutoff_to_CollapseUltraRare=0 --condition=rs30,rs1061
+g07_sk_q_ur50	q_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --MACCutoff_to_CollapseUltraRare=50 --condition=rs30,rs1061
+g07_bu_b_ur50	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --MACCutoff_to_CollapseUltraRare=50 --is_single_in_groupTest=TRUE --condition=rs30,rs1061
+g07_h_empty	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/empty_chunks.txt --groups_per_chunk=2 --maxMAF_in_groupTest=0.5 --is_output_markerList_in_groupTest=TRUE --condition=rs13,rs79
+g07_h_minmac	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=300 --groupFile=$SETS/hand.txt --maxMAF_in_groupTest=0.5 --condition=rs13,rs79
+g07_h_all13	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/all100.txt --maxMAF_in_groupTest=0.5 --MACCutoff_to_CollapseUltraRare=0 --condition=rs13
+g07_h_all1	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/all100.txt --maxMAF_in_groupTest=0.5 --MACCutoff_to_CollapseUltraRare=0 --condition=rs1
+g07_vcf_one	b_default	@V100 --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$IN/group_new_chrposa1a2.txt --annotation_in_groupTest=intergenic --maxMAF_in_groupTest=0.5 --condition=1:13:A:C,1:79:A:C
+# --- g08: the fast test (switched off by the conditioning), without covariate adjustment
+g08_sk_b_sp_fast	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt @SPGRM --is_fastTest=TRUE --condition=rs30,rs1061
+g08_bu_b_sp_fast	v_b	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt @SPGRM --is_fastTest=TRUE --is_single_in_groupTest=TRUE --condition=rs30,rs1061
+g08_sk_b_noadj_fast	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --is_fastTest=TRUE --is_noadjCov=TRUE --condition=rs30,rs1061
+g08_sk_q_noadj	q_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --is_noadjCov=TRUE --condition=rs30,rs1061
+g08_sk_b_full_fast	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --is_fastTest=TRUE --condition=rs30
+# --- g09: r.corr other than 0 and 1; the other genotype formats
+g09_rcorr	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=0.5 --groupFile=$SETS/hand.txt --condition=rs13
+g09_vcf_sk_b	b_default	@V100 --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$IN/group_new_chrposa1a2.txt --maxMAF_in_groupTest=0.01,0.5 --condition=1:13:A:C,1:79:A:C
+g09_vcf_bu_q	q_default	@V100 --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --is_single_in_groupTest=TRUE --groupFile=$IN/group_new_chrposa1a2.txt --maxMAF_in_groupTest=0.01,0.5 --condition=1:30:A:C
+g09_vcf_sk_b_w	b_default	@V100 --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$IN/group_new_chrposa1a2_withWeights.txt --maxMAF_in_groupTest=0.01,0.5 --condition=1:13:A:C,1:79:A:C
+g09_vcf_sk_q_w	q_default	@V100 --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$IN/group_new_chrposa1a2_withWeights.txt --maxMAF_in_groupTest=0.01,0.5 --condition=1:13:A:C,1:79:A:C
+g09_vcf_sk_q_order	q_default	@V100 --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$IN/group_new_chrposa1a2.txt --maxMAF_in_groupTest=0.01,0.5 --condition=1:79:A:C,1:13:A:C
+g09_sav_sk_b	b_default	--savFile=$IN/dosage_10markers.sav --savFileIndex=$IN/dosage_10markers.sav.s1r --vcfField=DS --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/ds10.txt --maxMAF_in_groupTest=0.5 --condition=1:10:A:C,1:15:A:C
+g09_pgen_sk_b	b_default	--pgenPrefix=$PG/g100 --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/pg100.txt --maxMAF_in_groupTest=0.01,0.5 --condition=1:13:A:C,1:79:A:C
+g09_pgen_bu_q	q_default	--pgenPrefix=$PG/g100 --AlleleOrder=ref-first --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --is_single_in_groupTest=TRUE --groupFile=$SETS/pg100.txt --maxMAF_in_groupTest=0.01,0.5 --condition=1:30:A:C
+g09_bgen	b_default	@B100 --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$IN/group_new_chrposa1a2.txt --condition=1:13:A:C
+# --- g10: binary SKAT-O cells of three markers and more (Phi_cond = Phi - diag(...), recycled down the columns)
+g10_h_other	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/hand.txt --annotation_in_groupTest=other --maxMAF_in_groupTest=0.5 --condition=rs13
+g10_h_all	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/all100.txt --maxMAF_in_groupTest=0.05,0.5 --condition=rs30,rs79,rs13
+# --- g11: the Firth estimate
+g11_firth_bu_b	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --is_single_in_groupTest=TRUE --groupFile=$SETS/big1.txt --is_Firth_beta=TRUE --pCutoffforFirth=0.5 --condition=rs30,rs1061
+g11_firth_sk_b	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --is_Firth_beta=TRUE --pCutoffforFirth=0.5 --condition=rs30,rs1061
+g11_firth_h_bu	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --is_single_in_groupTest=TRUE --groupFile=$SETS/hand.txt --maxMAF_in_groupTest=0.01,0.1,0.5 --is_Firth_beta=TRUE --pCutoffforFirth=1 --condition=rs13
+# --- g12: the corrections and --exact: conditional saddlepoint approximations from values SAIGE never set (--exact stops at the first: a BURDEN test, a marker, the pseudo-marker of the ultra-rare markers); SPAcutoff 0.5 without such a test; SAIGE's values with --exact for the weight of the ultra-rare markers in SKAT-O and the BURDEN effect of a quantitative SKAT-O test of one marker
+g12_cut05_bu	b_default	@SMALL --LOCO=FALSE --chrom=1 --minMAF=0 --minMAC=0.5 --SPAcutoff=0.5 --r.corr=1 --is_single_in_groupTest=TRUE --groupFile=$SETS/hand.txt --maxMAF_in_groupTest=0.01,0.1,0.5 --condition=rs38
+g12_cut05_sk	b_default	@SMALL --LOCO=FALSE --chrom=1 --minMAF=0 --minMAC=0.5 --SPAcutoff=0.5 --groupFile=$SETS/hand.txt --maxMAF_in_groupTest=0.01,0.1,0.5 --condition=rs38
+g12_cut05_sk_exact	b_default	@SMALL --LOCO=FALSE --chrom=1 --minMAF=0 --minMAC=0.5 --SPAcutoff=0.5 --groupFile=$SETS/hand.txt --maxMAF_in_groupTest=0.01,0.1,0.5 --condition=rs38 --exact=TRUE
+g12_cut05_bu_exact	b_default	@SMALL --LOCO=FALSE --chrom=1 --minMAF=0 --minMAC=0.5 --SPAcutoff=0.5 --r.corr=1 --is_single_in_groupTest=TRUE --groupFile=$SETS/hand.txt --maxMAF_in_groupTest=0.01,0.1,0.5 --condition=rs38 --exact=TRUE
+g12_all_bu	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --is_single_in_groupTest=TRUE --groupFile=$SETS/all100.txt --maxMAF_in_groupTest=0.01,0.05,0.5 --condition=rs13
+g01_bu_b_exact	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --condition=rs30,rs1061 --exact=TRUE
+g07_sk_b_ur0_exact	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --MACCutoff_to_CollapseUltraRare=0 --condition=rs30,rs1061 --exact=TRUE
+g07_bu_b_ur50_exact	b_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --r.corr=1 --groupFile=$SETS/big1.txt --MACCutoff_to_CollapseUltraRare=50 --is_single_in_groupTest=TRUE --condition=rs30,rs1061 --exact=TRUE
+g02_sk_q_exact	q_default	@BIG --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big1.txt --condition=rs30,rs1061 --exact=TRUE
+g02_h_sk_q_exact	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/hand.txt --maxMAF_in_groupTest=0.01,0.1,0.5 --condition=rs13,rs79 --exact=TRUE
+g05_sk_q_w_exact	q_default	@BIG --chrom=2 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big2w.txt --condition=rs10014,rs10052 --exact=TRUE
+g05_sk_b_w_exact	b_default	@BIG --chrom=2 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/big2w.txt --condition=rs10014,rs10052 --exact=TRUE
+# --- g13: where SAIGE stops
+g13_notfound	b_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/hand.txt --condition=rs13,rs99999
+g13_wlen	q_default	@SMALL --chrom=1 --minMAF=0 --minMAC=0.5 --groupFile=$SETS/hand.txt --condition=rs13,rs79 --weights_for_condition=1
