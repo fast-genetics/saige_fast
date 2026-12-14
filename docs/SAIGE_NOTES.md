@@ -15,10 +15,10 @@ issues and pull requests of the repository were read by title, and the candidate
 The rule is in the port-tool skill (`references/UPSTREAM_REPORT.md`): a wrong number or
 selection without a stop or a warning, or a documented feature that cannot run at all, is
 reported, unless it is fixed on the default branch or reported already. Reports are filed by
-a maintainer of fast-genetics, one at a time, in the order of the first table; a filed report
-changes its mark to `reported: <link>`. The sections below carry the same marks.
+a maintainer of fast-genetics, all at the same time; a filed report changes its mark to
+`reported: <link>`. The sections below carry the same marks.
 
-Errors to report, in the order they would be sent:
+Errors to report, most severe first:
 
 | # | Error | Where it is written down |
 |---|---|---|
@@ -139,7 +139,7 @@ differs between the modes.
 In a cohort the chance that the one pair is a related one is small. But the pair is fixed by
 the order of the sample file, so a cohort sorted by family can hit it.
 
-**Upstream:** report (sixth). A related pair left out of the matrix without a word. The loop
+**Upstream:** report. A related pair left out of the matrix without a word. The loop
 is unchanged on the head of SAIGE (`totalCombination = Ntotal2*(Ntotal2-1)/2 - 1`).
 
 ### 3.2 `--nThreads` does not hold the number of threads
@@ -904,7 +904,7 @@ with `uniroot()`): the 209 corrected rows of `cases_cond.txt` agree to a relativ
 most, the tolerance of SAIGE's Newton steps, which saige_fast keeps. These rows are not
 SAIGE's: they are what its code computes when the variables are set.
 
-**Upstream:** report (first). Values that follow no rule, without a stop or a warning, in 2.1 %
+**Upstream:** report. Values that follow no rule, without a stop or a warning, in 2.1 %
 of the rows of binary conditional runs. The declarations are unchanged on the head of SAIGE.
 
 ### 14.3 The set tests conditioned on markers
@@ -989,6 +989,5 @@ matched to its line as a string.
   72 more than 1 TB (the largest 173 TB and 1.1 PB). SAIGE cannot run quantitative SKAT-O with
   conditioning on such data; saige_fast can.
 
-**Upstream:** the weight `w0`: report (second); the BURDEN effect of one marker: report
-(third). Both are unchanged on the head of SAIGE, which fixed the binary `Phi_cond` beside them
-but not these. The conditional saddlepoint approximation: as in 14.2.
+**Upstream:** the weight `w0`: report; the BURDEN effect of one marker: report. Both are
+unchanged on the head of SAIGE, which fixed the binary `Phi_cond` beside them but not these. The conditional saddlepoint approximation: as in 14.2.
