@@ -876,14 +876,20 @@ tests, `SAIGE.Region()` (R/SAIGE_SPATest_Region.R) for SKAT-O. Reproduced, in SA
   `--weights_for_condition` weights the conditioning markers here, and only here.
 
 **Corrected in the default mode** (each with a line `Note:` on standard error and a count at the
-end; `--exact` gives SAIGE's values, or stops where they cannot be reproduced):
+end; `--exact` gives SAIGE's values, or stops where they cannot be reproduced). Every line the
+default mode changes is named by a Note of its own: a cell that repeats a corrected test (a
+cut-off above the largest frequency of an annotation, which R and SAIGE's C++ code fill with
+the result of the cell before) has the Note of that test, and the Cauchy line of a region
+that combines a corrected test has `Note: the SKAT-O test of <region> Cauchy NA: ...` (or `the
+BURDEN test of`). The cut-off in a Note is the text of the region file, so a Note can be
+matched to its line as a string.
 
 * **The conditional saddlepoint approximation from values never set (14.2)** reaches the rows of
   `.singleAssoc.txt`, markers and pseudo-markers of ultra-rare markers alike (for a
   pseudo-marker the exact test is taken only without the weights of a group file, or with
   weights that are all 1), and the BURDEN tests of a binary trait: `Note: marker <id>: ...` and
-  `Note: the BURDEN test of <region> <group> <cut-off>: ...`. The cells SAIGE fills with the
-  result of the cell before, and the Cauchy line of the region, follow the corrected test.
+  `Note: the BURDEN test of <region> <group> <cut-off>: ...`; the cells that repeat it and the
+  Cauchy line of the region change with it and are named too.
   `--exact` stops at the first, as in 14.2. The BURDEN tests cannot be found from SAIGE's files
   (the region file has no statistic of the unconditional BURDEN test); they are saige_fast's, by
   the rule and the code of the rows.
@@ -896,7 +902,8 @@ end; `--exact` gives SAIGE's values, or stops where they cannot be reproduced):
   then the same in the cells of ultra-rare markers only. The default mode gives the row the
   weight 1, the weight R gives the pseudo-marker in the test itself (`AnnoWeights`): `Note: the
   SKAT-O test of <region> <group> <cut-off>: ...` for every SKAT-O test whose cell holds the
-  pseudo-marker. It changes the SKAT-O columns `_cond` and their Cauchy line only. `--exact`
+  pseudo-marker, and for the Cauchy line of its region. It changes the SKAT-O columns `_cond`
+  and that Cauchy line only. `--exact`
   gives SAIGE's 0. Common: every SKAT-O test with ultra-rare markers of a group file with weights.
 * **The BURDEN effect of a conditional SKAT-O test of one marker (quantitative trait).** For a
   cell of one marker `wadjVarSMat_cond[tempPos, tempPos]` is a number, not a 1 x 1 matrix, and

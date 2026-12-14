@@ -7,11 +7,14 @@ Output: case, line, id, file (txt: the region file; singleAssoc: .singleAssoc.tx
 saige_fast announces the tests (its lines Note:, which follow SAIGE's order of work), for
 run_cases.sh (CORR) and the tests. The id is the MarkerID of a single-variant row, "burden
 <region> <group> <cut-off>" for a BURDEN test, "skato ..." for a SKAT-O test whose conditioning
-holds the ultra-rare markers' pseudo-marker with the weights of the group file, and "skatobeta ..."
-for a conditional SKAT-O test of one marker of a quantitative trait (its BURDEN effect); "-" marks a line
-that only repeats a corrected test (the cells SAIGE fills with the result of the cell before) or
-combines it (the Cauchy line of the region). A case named <base>_exact takes the tests of <base>
-(the same options with --exact), less the SKAT-O tests, where --exact gives SAIGE's values.
+holds the ultra-rare markers' pseudo-marker with the weights of the group file, "skatobeta ..."
+for a conditional SKAT-O test of one marker of a quantitative trait (its BURDEN effect), and
+"burdencauchy <region>" and "skatocauchy <region>" for the Cauchy line of a region that combines
+a corrected BURDEN or SKAT-O test. Every line saige_fast changes is named by a line Note: of its
+own: a cell that repeats a corrected test (R and SAIGE's C++ code fill a cut-off above the largest
+frequency of an annotation with the result of the cell before) as well. The cut-off of a cell is
+the text of the region file. A case named <base>_exact takes the tests of <base> (the same options
+with --exact), less the SKAT-O tests, where --exact gives SAIGE's values.
 
 Checked against SAIGE's own files, independently of saige_fast:
 * the rows of .singleAssoc.txt, by the rule of corrected_rows.py (a binary trait, the conditional
@@ -20,7 +23,14 @@ Checked against SAIGE's own files, independently of saige_fast:
   only without the weights of the group file or with weights that are all 1);
 * a SKAT-O test must hold ultra-rare markers (Number_ultra_rare > 0) and the case a group file with
   weights (or --is_no_weight_in_groupTest=TRUE);
-* a "skatobeta" test must be of one marker (Number_rare plus 1 for ultra-rare markers is 1).
+* a "skatobeta" test must be of one marker (Number_rare plus 1 for ultra-rare markers is 1);
+* and the other way round, from SAIGE's region file alone: with weights from the group file every
+  SKAT-O cell with ultra-rare markers must be named "skato" (weights that are not all 0: with
+  weights all 0 SAIGE takes the beta weights, and sets the weight it otherwise leaves unset), and the Cauchy line of its region
+  "skatocauchy"; for a quantitative trait every SKAT-O cell of one marker must be named
+  "skatobeta"; the Cauchy line of a region with a named BURDEN test must be named "burdencauchy",
+  and so must every cell of the region that repeats that test (the same conditional columns, the
+  same group, after it).
 The BURDEN tests cannot be: SAIGE's region file holds no statistic of the unconditional test; they
 are saige_fast's, by the same rule in the same code as the rows. A disagreement is printed on
 standard error, and the exit status is then 1.
@@ -65,6 +75,14 @@ def notes_of(log):
         m = re.match(r'Note: the BURDEN test of (.*): the conditional saddlepoint approximation is made', ln)
         if m:
             out.append('burden ' + m.group(1))
+            continue
+        m = re.match(r'Note: the BURDEN test of (\S+) Cauchy NA: the Cauchy combination', ln)
+        if m:
+            out.append('burdencauchy ' + m.group(1))
+            continue
+        m = re.match(r'Note: the SKAT-O test of (\S+) Cauchy NA: the Cauchy combination', ln)
+        if m:
+            out.append('skatocauchy ' + m.group(1))
             continue
         m = re.match(r'Note: the SKAT-O test of (.*): the pseudo-marker of the ultra-rare markers', ln)
         if m:
@@ -141,12 +159,22 @@ def main():
         rh, rrows = table(rpath)
         ix = {k: i for i, k in enumerate(rh)}
         _, krows = table(os.path.join(key, name + '.txt'))
-        out, seen, at = [], set(), 0
+        out, at = [], 0
         for nt in notes:
-            if nt.split(' ', 1)[0] in ('burden', 'skato', 'skatobeta'):
-                kind, what = nt.split(' ', 1)
+            kind = nt.split(' ', 1)[0]
+            if kind in ('burdencauchy', 'skatocauchy'):
+                reg = nt.split(' ', 1)[1]
+                hit = [k for k, v in enumerate(rrows) if v[0] == reg and v[1] == 'Cauchy']
+                if len(hit) != 1:
+                    print(f'{name}: {nt}: {len(hit)} Cauchy lines in the region file', file=sys.stderr)
+                    bad += 1
+                    continue
+                out.append((hit[0] + 2, nt, 'txt'))
+            elif kind in ('burden', 'skato', 'skatobeta'):
+                what = nt.split(' ', 1)[1]
                 reg, grp, cutoff = what.split(' ')
-                hit = [k for k, v in enumerate(rrows) if v[0] == reg and v[1] == grp and v[2] != 'NA' and float(v[2]) == float(cutoff)]
+                # the cut-off exactly as the region file prints it
+                hit = [k for k, v in enumerate(rrows) if v[0] == reg and v[1] == grp and v[2] == cutoff]
                 if len(hit) != 1:
                     print(f'{name}: {nt}: {len(hit)} lines of the region file', file=sys.stderr)
                     bad += 1
@@ -158,22 +186,7 @@ def main():
                 if kind == 'skatobeta' and float(krows[k][ix['Number_rare']]) + (float(krows[k][ix['Number_ultra_rare']]) > 0) != 1:
                     print(f'{name}: {nt}: not a test of one marker in SAIGE\'s line', file=sys.stderr)
                     bad += 1
-                if k + 2 in seen:  # a cell of its own test that repeats the one before
-                    out = [e for e in out if not (e[0] == k + 2 and e[1] == '-' and e[2] == 'txt')]
                 out.append((k + 2, nt, 'txt'))
-                seen.add(k + 2)
-                # the cells after it that repeat it, and the Cauchy line of the region
-                stat = rrows[k][3:ix['MAC']]
-                for j in range(k + 1, len(rrows)):
-                    v = rrows[j]
-                    if v[0] != reg:
-                        break
-                    if v[1] == grp and v[3:ix['MAC']] == stat and j + 2 not in seen:
-                        out.append((j + 2, '-', 'txt'))
-                        seen.add(j + 2)
-                    if v[1] == 'Cauchy' and j + 2 not in seen:
-                        out.append((j + 2, '-', 'txt'))
-                        seen.add(j + 2)
             else:
                 while at < len(srows) and srows[at][2] != nt:
                     at += 1
@@ -187,6 +200,42 @@ def main():
                     print(f'{name}: marker {nt} (line {line}): not by the rule from SAIGE\'s file', file=sys.stderr)
                     bad += 1
                 out.append((line, nt, 'singleAssoc'))
+        named = {(ln, i.split(' ', 1)[0]) for ln, i, f in out if f == 'txt'}
+        if 'Pvalue_cond' in rh and name == base:
+            quant = 'MAC_case' not in rh
+            for k, v in enumerate(krows):
+                if v[1] == 'Cauchy':
+                    continue
+                ur, nr = float(v[ix['Number_ultra_rare']]), float(v[ix['Number_rare']])
+                # SAIGE's isWeightCustomized: weights of the group file that are not all 0
+                w = weights.get(v[0])
+                custom = no_weight or (w is not None and any(x != 0.0 for x in w))
+                if custom and ur > 0 and (k + 2, 'skato') not in named:
+                    print(f'{name}: line {k + 2} of the region file: a SKAT-O test with ultra-rare markers and weights, not named', file=sys.stderr)
+                    bad += 1
+                if quant and nr + (ur > 0) == 1 and (k + 2, 'skatobeta') not in named:
+                    print(f'{name}: line {k + 2} of the region file: a quantitative SKAT-O test of one marker, not named', file=sys.stderr)
+                    bad += 1
+            for kind, cell in (('skatocauchy', 'skato'), ('burdencauchy', 'burden')):
+                for reg in {krows[ln - 2][0] for ln, kk in named if kk == cell}:
+                    for k, v in enumerate(krows):
+                        if v[0] == reg and v[1] == 'Cauchy' and (k + 2, kind) not in named:
+                            print(f'{name}: the Cauchy line of {reg} combines a corrected test and is not named', file=sys.stderr)
+                            bad += 1
+        if 'Beta_Burden_c' in rh:
+            # a cell that repeats a corrected BURDEN test (the same group, after it, the same conditional columns)
+            c0 = ix['Pvalue_Burden_c']
+            for ln, kk in sorted(named):
+                if kk != 'burden':
+                    continue
+                v = rrows[ln - 2]
+                for j in range(ln - 1, len(rrows)):
+                    u = rrows[j]
+                    if u[0] != v[0] or u[1] != v[1]:
+                        break
+                    if u[c0:c0 + 3] == v[c0:c0 + 3] and (j + 2, 'burden') not in named:
+                        print(f'{name}: line {j + 2} of the region file repeats a corrected BURDEN test and is not named', file=sys.stderr)
+                        bad += 1
         listed = {ln for ln, i, f in out if f == 'singleAssoc'}
         for ln in sorted(rule - listed):
             print(f'{name}: line {ln} of .singleAssoc.txt: by the rule from SAIGE\'s file, but not corrected', file=sys.stderr)

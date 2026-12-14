@@ -765,8 +765,10 @@ fn exact_err(e: String, what: &str) -> String { if e == super::COND_SPA_UNSET { 
 fn ur_w0_custom(exact: bool) -> f64 { if exact { 0.0 } else { 1.0 } }
 
 /// A corrected test of a region (`notes` of `RegionOut`): a marker or pseudo-marker of
-/// ultra-rare markers by its name, or the BURDEN test of a cell (region, annotation, cut-off).
-enum Note { Marker(String), Burden(String) }
+/// ultra-rare markers by its name, the BURDEN test of a cell (region, annotation, cut-off as the
+/// region file prints it; also a cell that repeats a corrected test), or the region's Cauchy line
+/// of the BURDEN tests, which combines a corrected test (by the region's name).
+enum Note { Marker(String), Burden(String), BurdenCauchy(String) }
 
 /// With `--exact`, the largest identity matrix `diag(Phi)` of a SKAT-O test of one marker
 /// (section 14 of docs/SAIGE_NOTES.md) that is built as SAIGE builds it: 64 GiB.
@@ -775,7 +777,7 @@ pub(crate) const DIAG_LIMIT_BYTES: f64 = 68719476736.0;
 /// A corrected SKAT-O test: the weight of the ultra-rare markers' pseudo-marker in the
 /// conditioning, or the BURDEN effect of a conditional test of one marker (quantitative trait).
 #[derive(Clone, Copy, PartialEq)]
-pub(crate) enum SkFix { UrWeight, Beta1 }
+pub(crate) enum SkFix { UrWeight, Beta1, Cauchy }
 
 /// `CCT_cpp()`.
 fn cct_cpp(p: &[f64]) -> Result<f64, String> {
@@ -1579,6 +1581,8 @@ impl Tester<'_> {
             // the result of the test made last: what a cut-off above the largest frequency of its annotation repeats
             let (mut last_pval, mut last_beta, mut last_se) = (String::new(), 0.0f64, 0.0f64);
             let (mut last_cp, mut last_cb, mut last_cs) = (String::new(), 0.0f64, 0.0f64);
+            // whether that test was corrected: a cell that repeats it is named too
+            let mut last_corr = false;
             for j in 0..q_anno {
                 let mut poly = true;
                 for mm in 0..q_maf {
@@ -1590,7 +1594,9 @@ impl Tester<'_> {
                             (last_pval, last_beta, last_se) = (t.pval, t.beta, t.se);
                             b_name[jm] = to_string_stripped(self.max_maf[mm]);
                             b_pval[jm] = last_pval.clone(); b_beta[jm] = last_beta; b_se[jm] = last_se;
+                            last_corr = false;
                             if let Some(c) = &t.cond {
+                                last_corr = c.corrected;
                                 (last_cp, last_cb, last_cs) = (c.pval.clone(), c.beta, c.se);
                                 (c_pval[jm], c_beta[jm], c_se[jm]) = (last_cp.clone(), last_cb, last_cs);
                                 if c.corrected { notes.push(Note::Burden(format!("{} {} {}", reg.name, reg.annos[j], b_name[jm]))); }
@@ -1602,6 +1608,7 @@ impl Tester<'_> {
                         b_name[jm] = format!("{:.6}", self.max_maf[mm]);
                         b_pval[jm] = last_pval.clone(); b_beta[jm] = last_beta; b_se[jm] = last_se;
                         if qc > 0 { (c_pval[jm], c_beta[jm], c_se[jm]) = (last_cp.clone(), last_cb, last_cs); }
+                        if qc > 0 && last_corr { notes.push(Note::Burden(format!("{} {} {}", reg.name, reg.annos[j], b_name[jm]))); }
                     }
                 }
             }
@@ -1627,6 +1634,7 @@ impl Tester<'_> {
                 }
                 let cond_part = if qc > 0 { format!("{}\tNA\tNA\t", put_g(cct_c)) } else { String::new() };
                 t.push_str(&format!("{}\tCauchy\tNA\t{}\tNA\tNA\t{}NA\t{}NA\tNA\n", reg.name, put_g(cct), cond_part, if m.binary { "NA\tNA\t" } else { "" }));
+                if notes.iter().any(|n| matches!(n, Note::Burden(_))) { notes.push(Note::BurdenCauchy(reg.name.clone())); }
             }
         } else if !self.ctx.fast || st.flag_cur {
             iswrite = true;
@@ -1690,7 +1698,7 @@ type SkP = ([Option<f64>; 3], Option<f64>, Option<f64>);
 /// The rows of a region, and whether R holds its columns as text (it does with a Cauchy row).
 /// `corrected`: the cells whose conditioning holds the pseudo-marker of the ultra-rare markers
 /// with the weights of the group file (`ur_w0_custom`), for the lines `Note:` in SAIGE's order.
-struct SkRegion { name: String, text: bool, rows: Vec<SkRow>, corrected: Vec<(SkFix, String)> }
+struct SkRegion { name: String, text: bool, rows: Vec<SkRow>, corrected: Vec<(SkFix, usize)> }
 
 const NA_CONDITION: &str = "missing value where TRUE/FALSE needed";
 
@@ -1898,15 +1906,12 @@ fn skato(t: &Tester, reg: &Region, out: &RegionOut, weight: &[f64], threads: usi
     let mut corrected = Vec::new();
     for (c, (j, mm, _)) in plan.iter().enumerate() {
         let res = match done[c].take() {
-            Some(r) => {
-                let r = r?;
-                if let Some(f) = r.2 { corrected.push((f, name_of(j * q_maf + mm))); }
-                if r.3 { corrected.push((SkFix::Beta1, name_of(j * q_maf + mm))); }
-                last = Some(r);
-                r
-            }
+            Some(r) => { let r = r?; last = Some(r); r }
             None => { let Some(r) = last else { return Err("object 'resultDF' not found".to_string()) }; r }
         };
+        // the cell's own test, or the test before it that R repeats in it: named either way
+        if let Some(f) = res.2 { corrected.push((f, rows.len())); }
+        if res.3 { corrected.push((SkFix::Beta1, rows.len())); }
         cells.push(j * q_maf + mm);
         let ((p, beta, se), cond, _, _) = res;
         rows.push(SkRow::Cell { group: reg.annos[*j].clone(), max_maf: t.max_maf[*mm], p, beta, se, cond, mac: 0.0, mac_case: 0.0, mac_ctrl: 0.0, n_rare: 0.0, n_ur: 0.0 });
@@ -1932,6 +1937,8 @@ fn skato(t: &Tester, reg: &Region, out: &RegionOut, weight: &[f64], threads: usi
             let p_skat = cct_r(&col(2))?;
             cond = Some([p_skato, p_burden, p_skat]);
         }
+        // the Cauchy line combines the conditional p-values a corrected weight changed
+        if corrected.iter().any(|c: &(SkFix, usize)| c.0 == SkFix::UrWeight) { corrected.push((SkFix::Cauchy, rows.len())); }
         rows.push(SkRow::Cauchy { p: [cct, p_burden, p_skat], cond });
         text = true;
     }
@@ -1943,11 +1950,33 @@ fn as_char(x: f64) -> String {
     if x.is_nan() { "NaN".to_string() } else if x.is_infinite() { if x > 0.0 { "Inf".to_string() } else { "-Inf".to_string() } } else { fast_rstats::text::as_character(x) }
 }
 
+/// A number of the region file of SKAT-O as `fwrite()` writes it (`text`: R holds the columns
+/// as text, which it does when a region of the chunk has a Cauchy line).
+fn sk_num(x: f64, text: bool) -> String {
+    if text { as_char(x) } else { fast_base::fwrite::write_double(x, &fast_base::fwrite::WriteOptions { na: "NA".to_string(), ..Default::default() }) }
+}
+
+/// The corrected tests of a chunk of SKAT-O regions, announced as their lines are written: the
+/// region, the group and the cut-off as the region file prints them ("Cauchy NA" for the
+/// Cauchy line). Returns the counts by kind.
+fn sk_notes(regions: &[SkRegion], counts: &mut [usize; 3]) {
+    let text = regions.iter().any(|r| r.text);
+    for r in regions {
+        for &(f, k) in &r.corrected {
+            let what = match &r.rows[k] {
+                SkRow::Cell { group, max_maf, .. } => format!("{} {} {}", r.name, group, sk_num(*max_maf, text)),
+                SkRow::Cauchy { .. } => format!("{} Cauchy NA", r.name),
+            };
+            super::corrected_note_skato(f, &what);
+            counts[f as usize] += 1;
+        }
+    }
+}
+
 /// The rows of a chunk of regions as `fwrite()` writes the data frame R has built of them.
 fn sk_text(regions: &[SkRegion], binary: bool, cond: bool, with_header: bool) -> String {
     let text = regions.iter().any(|r| r.text);
-    let na = fast_base::fwrite::WriteOptions { na: "NA".to_string(), ..Default::default() };
-    let num = |x: f64| if text { as_char(x) } else { fast_base::fwrite::write_double(x, &na) };
+    let num = |x: f64| sk_num(x, text);
     let opt = |x: Option<f64>| match x { Some(v) => num(v), None => "NA".to_string() };
     let mut t = String::new();
     if with_header {
@@ -2127,7 +2156,7 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Opti
     let mut temp: Option<String> = None;
     let mut list: Option<Vec<Region>> = None;
     let mut line_at = 0usize;
-    let (mut n_done, mut n_markers, mut n_corrected, mut n_corrected_sk) = (0usize, 0usize, 0usize, [0usize; 2]);
+    let (mut n_done, mut n_markers, mut n_corrected, mut n_corrected_sk) = (0usize, 0usize, 0usize, [0usize; 3]);
     // SKAT-O without the fast test, on several threads: the regions are read and their markers
     // tested one after the other, and the SKAT-O part of a few regions (`skato()`) runs side by
     // side; what follows it (the files, the counts, the errors) is then done region by region in
@@ -2136,9 +2165,12 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Opti
     let mut window: Vec<Deferred> = Vec::new();
     let emit = |out: &RegionOut, temp: &mut Option<String>, main_out: &mut std::io::BufWriter<std::fs::File>, single_out: &mut Option<std::io::BufWriter<std::fs::File>>, n_corrected: &mut usize| -> Result<(), String> {
         for nt in &out.notes {
-            match nt { Note::Marker(id) => super::corrected_note(id), Note::Burden(w) => super::corrected_note_burden(w) }
+            match nt {
+                Note::Marker(id) => { super::corrected_note(id); *n_corrected += 1; }
+                Note::Burden(w) => { super::corrected_note_burden(w); *n_corrected += 1; }
+                Note::BurdenCauchy(r) => super::corrected_note_burden_cauchy(r),
+            }
         }
-        *n_corrected += out.notes.len();
         if burden && out.iswrite { write(main_out, &out.burden)?; }
         if let Some(s) = single_out { if out.iswrite { write(s, &out.single)?; } else { *temp = Some(out.single.clone()); } }
         Ok(())
@@ -2154,7 +2186,6 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Opti
                 n_markers += d.out.indicator.iter().filter(|&&x| x > 0).count();
                 if let Some(r) = r {
                     let r = r?.0;
-                    for (f, w) in &r.corrected { super::corrected_note_skato(*f, w); n_corrected_sk[*f as usize] += 1; }
                     pending.push(r);
                     if g.marker_list { pending_list.extend(marker_rows(&d.reg, &d.out, &t.max_maf)?); }
                     index_chunk = d.i;
@@ -2168,6 +2199,7 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Opti
             if !burden && !pending.is_empty() {
                 main_out.flush().map_err(|e| e.to_string())?;
                 append(&o.out, &sk_text(&pending, m.binary, t.cond.is_some(), start), start)?;
+                sk_notes(&pending, &mut n_corrected_sk);
             }
             if g.marker_list && !pending_list.is_empty() {
                 let body: String = pending_list.iter().map(|r| format!("{}\n", r.join("\t"))).collect();
@@ -2257,7 +2289,6 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Opti
                                 write(s, tmp)?;
                             }
                         }
-                        for (f, w) in &rows.corrected { super::corrected_note_skato(*f, w); n_corrected_sk[*f as usize] += 1; }
                         pending.push(rows);
                     }
                     if g.marker_list { pending_list.extend(marker_rows(reg, &out, &t.max_maf)?); }

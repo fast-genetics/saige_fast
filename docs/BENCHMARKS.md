@@ -750,15 +750,15 @@ one marker of order above 16,000 (2 GB): 346 of the 484 regions at 400,000 peopl
 | 400,000 | BURDEN | quantitative | 5 | 237 s | 239 s | 0.66 GB | 28 s | 29 s | 0.38 GB | 41 s | 8 s | 1.11 GB | same bytes |
 | 400,000 | SKAT-O | binary | 1 | 1,417 s | 1,442 s | 2.36 GB | 1,143 s | 1,164 s | 0.66 GB | 1,321 s | 90 s | 2.88 GB | same bytes except 22 corrected rows |
 | 400,000 | SKAT-O | binary | 5 | 1,562 s | 1,594 s | 2.39 GB | 1,192 s | 1,213 s | 0.68 GB | 1,348 s | 92 s | 2.91 GB | same bytes except 22 corrected rows |
-| 400,000 | SKAT-O, reduced | quantitative | 1 | 1,065 s | 1,083 s | 2.86 GB | 995 s | 1,013 s | 0.66 GB | 944 s | 64 s | 2.75 GB | same bytes except 125 corrected tests; `--exact`: same bytes |
-| 400,000 | SKAT-O, reduced | quantitative | 5 | 1,020 s | 1,036 s | 2.87 GB | 860 s | 877 s | 0.68 GB | 956 s | 65 s | 2.77 GB | same bytes except 125 corrected tests; `--exact`: same bytes |
-| 400,000 | SKAT-O | quantitative | 1 | – | – | – | – | – | – | 1,212 s | 83 s | 2.74 GB | SAIGE cannot run it; 334 corrected tests |
-| 400,000 | SKAT-O | quantitative | 5 | – | – | – | – | – | – | 1,208 s | 82 s | 2.74 GB | SAIGE cannot run it; 334 corrected tests |
+| 400,000 | SKAT-O, reduced | quantitative | 1 | 1,065 s | 1,083 s | 2.86 GB | 995 s | 1,013 s | 0.66 GB | 944 s | 64 s | 2.75 GB | same bytes except 149 corrected tests; `--exact`: same bytes |
+| 400,000 | SKAT-O, reduced | quantitative | 5 | 1,020 s | 1,036 s | 2.87 GB | 860 s | 877 s | 0.68 GB | 956 s | 65 s | 2.77 GB | same bytes except 149 corrected tests; `--exact`: same bytes |
+| 400,000 | SKAT-O | quantitative | 1 | – | – | – | – | – | – | 1,212 s | 83 s | 2.74 GB | SAIGE cannot run it; 378 corrected tests |
+| 400,000 | SKAT-O | quantitative | 5 | – | – | – | – | – | – | 1,208 s | 82 s | 2.74 GB | SAIGE cannot run it; 378 corrected tests |
 | 800,000 | BURDEN | binary | 5 | 423 s | 430 s | 1.42 GB | 66 s | 67 s | 0.76 GB | 121 s | 24 s | 2.21 GB | same bytes |
 | 800,000 | BURDEN | quantitative | 5 | 440 s | 447 s | 0.85 GB | 54 s | 56 s | 0.75 GB | 99 s | 20 s | 2.09 GB | same bytes |
 | 800,000 | SKAT-O | binary | 5 | 1,897 s | 1,932 s | 4.25 GB | 1,660 s | 1,690 s | 1.36 GB | 2,303 s | 176 s | 5.57 GB | same bytes except 37 corrected rows |
-| 800,000 | SKAT-O, reduced | quantitative | 5 | 1,386 s | 1,417 s | 4.20 GB | 1,147 s | 1,167 s | 1.35 GB | 1,641 s | 119 s | 5.33 GB | same bytes except 112 corrected tests; `--exact`: same bytes |
-| 800,000 | SKAT-O | quantitative | 5 | – | – | – | – | – | – | 2,098 s | 152 s | 5.30 GB | SAIGE cannot run it; 312 corrected tests |
+| 800,000 | SKAT-O, reduced | quantitative | 5 | 1,386 s | 1,417 s | 4.20 GB | 1,147 s | 1,167 s | 1.35 GB | 1,641 s | 119 s | 5.33 GB | same bytes except 134 corrected tests; `--exact`: same bytes |
+| 800,000 | SKAT-O | quantitative | 5 | – | – | – | – | – | – | 2,098 s | 152 s | 5.30 GB | SAIGE cannot run it; 359 corrected tests |
 
 "Same bytes" is the region file, `.singleAssoc.txt` and `.index`, on 1 and on 32 threads.
 "Corrected" are the tests named by a line `Note:`: in the binary runs conditional saddlepoint

@@ -1,0 +1,77 @@
+DIFF D_gw_b3_off0_skato [weights]
+    res.txt: row C1_causal0|Cauchy|NA differs and is not named in a Note
+      expected: C1_causal0	Cauchy	NA	0.348793675513118	0.221196258896562	1	NA	NA	0.239986242815333	0.897372468259112	0.14937777629868	NA	NA	NA	NA	NA	NA	NA
+      got     : C1_causal0	Cauchy	NA	0.348793675513118	0.221196258896562	1	NA	NA	0.0809273718058253	0.950449554404537	0.0455744807513151	NA	NA	NA	NA	NA	NA	NA
+DIFF D_gw_q_fit0_skato [weights]
+    res.txt: row C1_causal0|Cauchy|NA differs and is not named in a Note
+      expected: C1_causal0	Cauchy	NA	0.000293848256436746	0.000165790231849927	0.0173119785410056	NA	NA	0.000439225605379345	0.000247369768715311	0.0185338879764094	NA	NA	NA	NA	NA
+      got     : C1_causal0	Cauchy	NA	0.000293848256436746	0.000165790231849927	0.0173119785410056	NA	NA	0.000386072070561738	0.00021013194110675	0.0162363338089688	NA	NA	NA	NA	NA
+DIFF D_wcond_b3_off0_c1_small_w_skato [weights]
+    res.txt: row C1_causal0|Cauchy|NA differs and is not named in a Note
+      expected: C1_causal0	Cauchy	NA	0.348793675513118	0.221196258896562	1	NA	NA	0.871801495333261	0.995402647882358	0.923539290448508	NA	NA	NA	NA	NA	NA	NA
+      got     : C1_causal0	Cauchy	NA	0.348793675513118	0.221196258896562	1	NA	NA	0.676388121884711	0.439046457701386	0.679925213897097	NA	NA	NA	NA	NA	NA	NA
+DIFF D_wcond_q_fit0_c1_small_w_skato [weights]
+    res.txt: row C1_causal0|Cauchy|NA differs and is not named in a Note
+      expected: C1_causal0	Cauchy	NA	0.000293848256436746	0.000165790231849927	0.0173119785410056	NA	NA	0.000439225605379345	0.000247369768715311	0.0185338879764094	NA	NA	NA	NA	NA
+      got     : C1_causal0	Cauchy	NA	0.000293848256436746	0.000165790231849927	0.0173119785410056	NA	NA	0.000386072070561738	0.00021013194110675	0.0162363338089688	NA	NA	NA	NA	NA
+DIFF D_gw_full_b3_off0_skato [weights]
+    res.txt: row C1_causal0|Cauchy|NA differs and is not named in a Note
+      expected: C1_causal0	Cauchy	NA	0.0617151433492185	0.0280686376248944	0.381261578213631	NA	NA	2.79187506873058e-05	0.954506785206908	1.03787907698161e-05	NA	NA	NA	NA	NA	NA	NA
+      got     : C1_causal0	Cauchy	NA	0.0617151433492185	0.0280686376248944	0.381261578213631	NA	NA	1.38314524007477e-05	0.928534804067382	4.48591714807822e-06	NA	NA	NA	NA	NA	NA	NA
+DIFF D_gw_full_q_fit0_skato [weights]
+    res.txt: row C1_causal0|Cauchy|NA differs and is not named in a Note
+      expected: C1_causal0	Cauchy	NA	0.00244867075720179	0.00120803982954776	0.0242601918128942	NA	NA	0.00411107785178477	0.00211530929785053	0.0303016101720407	NA	NA	NA	NA	NA
+      got     : C1_causal0	Cauchy	NA	0.00244867075720179	0.00120803982954776	0.0242601918128942	NA	NA	0.00374638733350796	0.0019444612795031	0.029064203976108	NA	NA	NA	NA	NA
+DIFF D_full_q_fit0_skato [weights]
+    res.txt: row C1_single|lof|0.01 differs and is not named in a Note
+      expected: C1_single	lof	0.01	0.00161049795030835	0.00161049795030835	0.00161049795030835	0.175735141629662	0.0557182033081858	0.0988464657116743	0.0988464657116743	0.0988464657116743	0.106528554674579	0.0645443025969116	1	0	1
+      got     : C1_single	lof	0.01	0.00161049795030835	0.00161049795030835	0.00161049795030835	0.175735141629662	0.0557182033081858	0.0988464657116743	0.0988464657116743	0.0988464657116743	0.106104344576318	0.0642872790689902	1	0	1
+DIFF D_ultra30_q_fit0_c1_small_w_skato [ultra]
+    res.txt: row C1_causal0|Cauchy|NA differs and is not named in a Note
+      expected: C1_causal0	Cauchy	NA	0.000209448694554415	0.000209448694554415	0.000209448694554415	NA	NA	0.000209448694554415	0.000209448694554415	0.000209448694554415	NA	NA	NA	NA	NA
+      got     : C1_causal0	Cauchy	NA	0.000209448694554415	0.000209448694554415	0.000209448694554415	NA	NA	0.000265553931006357	0.000265553931006357	0.000265553931006357	NA	NA	NA	NA	NA
+DIFF D_ultra30_b3_off0_c1_small_w_skato [ultra]
+    res.txt: row C1_causal0|Cauchy|NA differs and is not named in a Note
+      expected: C1_causal0	Cauchy	NA	0.989125875589883	0.989125875589883	0.989125875589883	NA	NA	0.989125875589883	0.989125875589883	0.989125875589883	NA	NA	NA	NA	NA	NA	NA
+      got     : C1_causal0	Cauchy	NA	0.989125875589883	0.989125875589883	0.989125875589883	NA	NA	0.968075087770671	0.968075087770671	0.968075087770671	NA	NA	NA	NA	NA	NA	NA
+DIFF E_q_fit0_c1_one_w_n1_skato [oneMarker]
+    res.txt: row ONE_ultra|Cauchy|NA differs and is not named in a Note
+      expected: ONE_ultra	Cauchy	NA	0.85402178088783	0.85402178088783	0.85402178088783	NA	NA	0.85402178088783	0.85402178088783	0.85402178088783	NA	NA	NA	NA	NA
+      got     : ONE_ultra	Cauchy	NA	0.85402178088783	0.85402178088783	0.85402178088783	NA	NA	0.853791749960634	0.853791749960634	0.853791749960634	NA	NA	NA	NA	NA
+DIFF E_q_fit0_c1_one_w_n3_skato [oneMarker]
+    res.txt: row ONE_ultra|Cauchy|NA differs and is not named in a Note
+      expected: ONE_ultra	Cauchy	NA	0.85402178088783	0.85402178088783	0.85402178088783	NA	NA	0.85402178088783	0.85402178088783	0.85402178088783	NA	NA	NA	NA	NA
+      got     : ONE_ultra	Cauchy	NA	0.85402178088783	0.85402178088783	0.85402178088783	NA	NA	0.856622207077246	0.856622207077246	0.856622207077246	NA	NA	NA	NA	NA
+DIFF F_vcf_w_q_fit0_skato [format]
+    res.txt: row C1_causal0|Cauchy|NA differs and is not named in a Note
+      expected: C1_causal0	Cauchy	NA	0.000293848256436746	0.000165790231849927	0.0173119785410056	NA	NA	0.00029690169102814	0.000168373485003093	0.0174675423813195	NA	NA	NA	NA	NA
+      got     : C1_causal0	Cauchy	NA	0.000293848256436746	0.000165790231849927	0.0173119785410056	NA	NA	0.000297049295309049	0.000168489363328028	0.017476017990672	NA	NA	NA	NA	NA
+DIFF F_pgen_w_q_fit0_skato [format]
+    res.txt: row C1_causal0|Cauchy|NA differs and is not named in a Note
+      expected: C1_causal0	Cauchy	NA	0.000293848256436746	0.000165790231849927	0.0173119785410056	NA	NA	0.000439225605379345	0.000247369768715311	0.0185338879764094	NA	NA	NA	NA	NA
+      got     : C1_causal0	Cauchy	NA	0.000293848256436746	0.000165790231849927	0.0173119785410056	NA	NA	0.000386072070561738	0.00021013194110675	0.0162363338089688	NA	NA	NA	NA	NA
+   [exact] H_exact_A_n3_b3_off0_skato: exit 1; 1 single rows and 0 BURDEN cells predicted; wrote res.txt: 0 of 24 rows; res.txt.singleAssoc.txt: 7 of 30 rows
+   [exact] H_exact_D_gw_b3_off0_skato: exit 1; 2 single rows and 0 BURDEN cells predicted; wrote res.txt: 0 of 24 rows; res.txt.singleAssoc.txt: 7 of 30 rows
+calls in manifest: 151 {'identical': 138, 'different': 13} excluded: 0
+SAIGE-not-repeatable rows: {'rows': 5, 'named': 5}
+  single  {'named': 38, 'pred': 38, 'both': 38, 'named_only': 0, 'pred_only': 0, 'same_bytes': 0}
+  burden  {'named': 0, 'pred': 0, 'both': 0, 'named_only': 0, 'pred_only': 0, 'same_bytes': 0}
+  k2      {'named': 234, 'pred': 308, 'both': 234, 'named_only': 0, 'pred_only': 74, 'same_bytes': 0}
+  k3      {'named': 399, 'pred': 405, 'both': 399, 'named_only': 0, 'pred_only': 6, 'same_bytes': 6}
+calls where named != predicted:
+    ('D_gw_b3_off0_skato', 'k2', [], ['C1_causal0|Cauchy|NA', 'C1_causal1|Cauchy|NA', 'C1_miss|Cauchy|NA'])
+    ('D_gw_q_fit0_skato', 'k2', [], ['C1_causal0|Cauchy|NA', 'C1_causal1|Cauchy|NA', 'C1_miss|Cauchy|NA'])
+    ('D_wcond_b3_off0_c1_small_w_skato', 'k2', [], ['C1_causal0|Cauchy|NA', 'C1_causal1|Cauchy|NA', 'C1_miss|Cauchy|NA'])
+    ('D_wcond_q_fit0_c1_small_w_skato', 'k2', [], ['C1_causal0|Cauchy|NA', 'C1_causal1|Cauchy|NA', 'C1_miss|Cauchy|NA'])
+    ('D_gw_full_b3_off0_skato', 'k2', [], ['C1_causal0|Cauchy|NA', 'C1_causal1|Cauchy|NA', 'C1_causal2|Cauchy|NA'])
+    ('D_gw_full_q_fit0_skato', 'k2', [], ['C1_causal0|Cauchy|NA', 'C1_causal1|Cauchy|NA', 'C1_causal2|Cauchy|NA'])
+    ('D_gw_full_q_fit0_skato', 'k3', [], ['C1_single|lof|0.010000', 'C1_single|missense;lof;synonymous|0.010000', 'C1_single|missense;lof|0.010000'])
+    ('D_full_q_fit0_skato', 'k3', [], ['C1_single|lof|0.010000', 'C1_single|missense;lof;synonymous|0.010000', 'C1_single|missense;lof|0.010000'])
+    ('D_ultra30_q_fit0_c1_small_w_skato', 'k2', [], ['C1_causal0|Cauchy|NA', 'C1_causal1|Cauchy|NA', 'C1_mega|Cauchy|NA'])
+    ('D_ultra30_b3_off0_c1_small_w_skato', 'k2', [], ['C1_causal0|Cauchy|NA', 'C1_causal1|Cauchy|NA', 'C1_mega|Cauchy|NA'])
+    ('E_q_fit0_c1_one_w_n1_skato', 'k2', [], ['ONE_ultra|Cauchy|NA'])
+    ('E_q_fit0_c1_one_w_n3_skato', 'k2', [], ['ONE_ultra|Cauchy|NA'])
+    ('F_vcf_w_q_fit0_skato', 'k2', [], ['C1_causal0|Cauchy|NA', 'C1_causal1|Cauchy|NA', 'C1_miss|Cauchy|NA'])
+    ('F_pgen_w_q_fit0_skato', 'k2', [], ['C1_causal0|Cauchy|NA', 'C1_causal1|Cauchy|NA', 'C1_miss|Cauchy|NA'])
+kind 3: 389 rows checked; SAIGE BETA/SE = port BETA/SE x Phi/floor(Phi), Phi = 1/SE_port^2, to 1e-7: 303; Pvalue_cond equal: 303; floor(Phi) range 1 to 7176
+kind 2: 231 cells; |log10 p_cond - log10 p| median: port 0.373, SAIGE 0.000; port within 1 of unconditional 137, SAIGE 200; Pvalue_cond equal to SAIGE's: 3

@@ -180,7 +180,7 @@ reproduced.
 | **Step 2 with the Firth estimate** (`--is_Firth_beta`): SAIGE's example data over its options, the set tests and the five formats (49 cases, 176,460 tests, 65,628 fits), p-values that underflow (3), SAIGE's own case (1), the bundled key (11, the stop of the fit in both), the fit by itself (14), on 1 and 4 threads | 78 cases | **0** |
 | **Step 2 conditioned on markers** (`--condition`): SAIGE's example data over the options and the formats, 1 to 25 markers, both traits, a sparse matrix, the Firth estimate, the stops (131 cases: 56 result files the same bytes, 47 the same except the 209 corrected rows, 22 stops in both, 5 cases of `--exact` that stop at the first such row, 1 refusal of 26 markers), on 1 and 8 threads; the bundled key (14, both modes); 400,000 and 800,000 simulated people (12 runs, 19 corrected rows) | 157 cases | **0** outside the corrected rows |
 | **Step 2 on BGEN, PLINK 2, VCF and SAV files**: SAIGE's example files and PLINK 2 filesets made from them (47 result files, and 10 cases where SAIGE stops and saige_fast stops too, with the same exit status and the same state of the result file), the bundled key (11) | 68 cases | **0** |
-| **The set tests conditioned on markers** (`--groupFile` with `--condition`): SAIGE's example data, BURDEN and SKAT-O, both traits, 1 to 25 markers, the weights of group files and of the conditioning, the sparse matrix, the fast test, the Firth estimate, the formats, the stops (86 cases: 36 sets of files the same bytes, 43 the same except the 2,025 corrected tests, 4 stops in both, 3 cases of `--exact` that stop at the first corrected marker or BURDEN test), on 1 and 8 threads; the bundled key (9, both modes, 1 and 3 threads); 400,000 and 800,000 simulated people (12 runs, BURDEN and SKAT-O, both traits: 4 the same bytes, 8 the same except the corrected tests, `--exact` stops or gives SAIGE's files) | 107 cases | **0** outside the corrected tests |
+| **The set tests conditioned on markers** (`--groupFile` with `--condition`): SAIGE's example data, BURDEN and SKAT-O, both traits, 1 to 25 markers, the weights of group files and of the conditioning, the sparse matrix, the fast test, the Firth estimate, the formats, the stops (86 cases: 36 sets of files the same bytes, 43 the same except the 2,249 lines named by a `Note:`, 4 stops in both, 3 cases of `--exact` that stop at the first corrected marker or BURDEN test), on 1 and 8 threads; the bundled key (9, both modes, 1 and 3 threads); a held-out set of 151 calls made by an independent reviewer (151 identical outside the named tests, after a fix of the naming); 400,000 and 800,000 simulated people (12 runs, BURDEN and SKAT-O, both traits: 4 the same bytes, 8 the same except the corrected tests, `--exact` stops or gives SAIGE's files) | 258 cases | **0** outside the named tests |
 | Steps 1 and 2 called from R against SAIGE's functions: model, variance ratios, results (also conditioned on markers, and the set tests conditioned), the state of the random generator | 7 cases | **0** |
 | SAIGE's own step 2 on the models of saige_fast | 9 cases | **0** |
 
@@ -237,7 +237,8 @@ before written ([docs/SAIGE_NOTES.md](docs/SAIGE_NOTES.md), 14.2).
 **The set tests with `--condition`.** The same correction reaches the rows of
 `.singleAssoc.txt` and the conditional BURDEN tests of a binary trait (`Note: the BURDEN test
 of <region> <group> <cut-off>: ...`). Two more errors of SAIGE are in the conditional SKAT-O
-test, each corrected with a line `Note:` per test ([docs/SAIGE_NOTES.md](docs/SAIGE_NOTES.md), 14.3):
+test, each corrected with a line `Note:` per test, and per line that changes with it: a cell that
+repeats it at a higher cut-off, the Cauchy line of the region ([docs/SAIGE_NOTES.md](docs/SAIGE_NOTES.md), 14.3):
 
 * With the weights of a group file, SAIGE multiplies the row of the ultra-rare markers'
   pseudo-marker in the conditioning by a variable it never set (`double w0;`), which its build
@@ -357,6 +358,16 @@ every row were SAIGE's bytes, except the rows saige_fast names as corrected. The
 predicted those rows on its own from SAIGE's code, and the prediction gave exactly the 2,138
 rows in 96 calls that saige_fast named
 ([docs/VALIDATION.md](docs/VALIDATION.md#held-out-review-of-conditioning)).
+
+Conditioning in the set tests was reviewed the same way, on 151 calls (1 to 25 markers of
+every kind, BURDEN and SKAT-O, both traits, group files with and without weights, genes of
+one to three markers, the formats, `--exact`, the refusals). In the first run 138 were
+identical: every value and exit status was right, but 13 calls had changed lines that no
+`Note:` named (68 Cauchy lines that combine tests with the corrected weight, and 9 cells that
+repeat a corrected test at a higher cut-off). Every changed line is now named, and all 151
+are identical on 1 and on 8 threads, with exactly the corrected tests the reviewer predicted
+from SAIGE's code
+([docs/VALIDATION.md](docs/VALIDATION.md#held-out-review-of-conditioning-in-the-set-tests)).
 
 </details>
 

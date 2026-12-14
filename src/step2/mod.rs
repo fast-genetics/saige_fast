@@ -504,6 +504,12 @@ pub(crate) fn corrected_note_burden(what: &str) {
     eprintln!("Note: the BURDEN test of {what}: the conditional saddlepoint approximation is made with this test's own values, where SAIGE 1.5.3 reads values it never set for it (--exact stops here instead)");
 }
 
+/// The Cauchy line of the BURDEN tests of region `r`, which combines a corrected BURDEN test.
+pub(crate) fn corrected_note_burden_cauchy(r: &str) {
+    CORRECTED.with(|c| c.borrow_mut().push(format!("burdencauchy {r}")));
+    eprintln!("Note: the BURDEN test of {r} Cauchy NA: the Cauchy combination of the conditional p-values of this region, which combines a BURDEN test with the corrected conditional saddlepoint approximation (--exact stops at that test instead)");
+}
+
 /// The count of the set tests: markers, pseudo-markers of ultra-rare markers and BURDEN tests.
 pub(crate) fn corrected_count_sets(k: usize) {
     if k > 0 { eprintln!("Note: {k} test{} got the corrected conditional saddlepoint approximation (docs/SAIGE_NOTES.md, section 14)", if k == 1 { "" } else { "s" }); }
@@ -521,13 +527,19 @@ pub(crate) fn corrected_note_skato(f: region::SkFix, what: &str) {
             CORRECTED.with(|c| c.borrow_mut().push(format!("skatobeta {what}")));
             eprintln!("Note: the SKAT-O test of {what}: BETA_Burden_cond and SE_Burden_cond are Score/Phi of this test of one marker, where SAIGE 1.5.3 divides by the order of the identity matrix diag(Phi), the integer part of Phi (--exact gives SAIGE's)");
         }
+        region::SkFix::Cauchy => {
+            // `what` is "<region> Cauchy NA"
+            CORRECTED.with(|c| c.borrow_mut().push(format!("skatocauchy {}", what.split(' ').next().unwrap_or(""))));
+            eprintln!("Note: the SKAT-O test of {what}: the Cauchy combination of the conditional p-values of this region, which combines SKAT-O tests whose pseudo-marker of the ultra-rare markers has the weight 1 in the conditioning (--exact gives SAIGE's)");
+        }
     }
 }
 
-pub(crate) fn corrected_count_skato(k: [usize; 2]) {
+pub(crate) fn corrected_count_skato(k: [usize; 3]) {
     let s = |k: usize| if k == 1 { "" } else { "s" };
     if k[0] > 0 { eprintln!("Note: {} SKAT-O test{} got the weight 1 for the pseudo-marker of the ultra-rare markers in the conditioning (docs/SAIGE_NOTES.md, section 14)", k[0], s(k[0])); }
     if k[1] > 0 { eprintln!("Note: {} conditional SKAT-O test{} of one marker got BETA_Burden_cond and SE_Burden_cond from Score/Phi (docs/SAIGE_NOTES.md, section 14)", k[1], s(k[1])); }
+    if k[2] > 0 { eprintln!("Note: {} Cauchy line{} of SKAT-O combine{} tests with that weight (docs/SAIGE_NOTES.md, section 14)", k[2], s(k[2]), if k[2] == 1 { "s" } else { "" }); }
 }
 
 pub(crate) fn corrected_count(k: usize) {
