@@ -555,7 +555,10 @@ Steps 1 and 2:
   and vectors may change which pair is computed when, never the order within a pair.
 * **A correction** goes into the default mode only, is reported in a `Note:` line, has its
   case in the key (`tests/key.rs` checks that the default mode differs from the exact mode by
-  nothing else) and its paragraph in `docs/SAIGE_NOTES.md` and in the README's folded section.
+  nothing else) and its paragraph in `docs/SAIGE_NOTES.md` and in the README's folded section. Every error written down in
+  `docs/SAIGE_NOTES.md`, corrected or not, gets its mark in its section "What is reported to
+  SAIGE's maintainers" (report it to SAIGE's maintainers or not, and why), by the rule of the
+  `port-tool` skill, step 7; no agent files a report on its own.
 * **Never call a function of the system's maths library in code that produces results**
   (`sqrt` and `mul_add` are exact and allowed). Use fast_core's.
 * **Vector instructions sit behind `#[cfg(target_arch = "x86_64")]` and a run-time check**,

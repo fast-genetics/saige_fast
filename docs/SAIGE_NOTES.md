@@ -5,6 +5,56 @@ found on the way. Everything here was checked by running SAIGE itself (the image
 `container/original/saige_original.def`); the source references are to
 `src/SAIGE_fitGLMM_fast.cpp` and `R/SAIGE_createSparseGRM.R`.
 
+## What is reported to SAIGE's maintainers
+
+Checked on 14 December 2026: the head of saigegit/SAIGE is `253d9b4` (11 December 2026), with
+version 1.5.4 in its DESCRIPTION; the last tag is `v1.5.3`, the version pinned here for steps
+1 and 2. Every line quoted below for an error marked `report` is unchanged on that head. The
+issues and pull requests of the repository were read by title, and the candidates opened.
+
+The rule is in the port-tool skill (`references/UPSTREAM_REPORT.md`): a wrong number or
+selection without a stop or a warning, or a documented feature that cannot run at all, is
+reported, unless it is fixed on the default branch or reported already. Reports are filed by
+a maintainer of fast-genetics, one at a time, in the order of the first table; a filed report
+changes its mark to `reported: <link>`. The sections below carry the same marks.
+
+Errors to report, in the order they would be sent:
+
+| # | Error | Where it is written down |
+|---|---|---|
+| 1 | The conditional saddlepoint approximation reads values never set for the marker (`double q, qinv, m1, ...` at line 532 of `src/SAIGE_test.cpp`) | 14.2 |
+| 2 | The weight `w0` of the ultra-rare pseudo-marker in the conditioning of SKAT-O, never set with the weights of a group file (`src/Main.cpp`) | 14.3 |
+| 3 | `BETA_Burden_cond` of a quantitative SKAT-O test of one marker divided by `sum(diag(Phi))` of a number (`R/SAIGE_SPATest_Region_Func.R`, line 340) | 14.3 |
+| 4 | `--weights.beta` is not used for the SKAT-O statistic in R (`dbeta(MAFVec, 1, 25)`, `R/SAIGE_SPATest_Region.R`, lines 537 and 846) | 12 |
+| 5 | `SE` from the halved logarithm of an underflowed p-value with `--is_Firth_beta=TRUE` (`R::qnorm(pval/2, 0, 1, false, true)`, line 718 of `src/SAIGE_test.cpp`; the same form stands at lines 668 and 881, to be checked when the report is drafted) | 13 |
+| 6 | One pair of samples is never compared by `createSparseGRM` (`src/SAIGE_fitGLMM_fast.cpp`, line 1840) | 3.1 |
+| 7 | `--rangestoIncludeFile` on a PLINK 1 or PLINK 2 fileset leaves no markers | 9, 10.2 |
+| 8 | The exact test counts with factorials in `int`, wrong from 13 carriers on (`--max_MAC_for_ER` above 12; `fact()` in `src/ER_binary_func.cpp`, line 79) | 9 |
+
+Already reported by others, or fixed upstream:
+
+| Error | Mark |
+|---|---|
+| With `--condition` the first marker of a PLINK 1 fileset gets another marker's genotypes (9, 14.1) | already reported by others: saigegit/SAIGE#210 |
+| `p.value_c` of the conditional saddlepoint approximation is half the sum of the two tails (14.1) | already reported by others: saigegit/SAIGE#211 |
+| `--condition` with a BGEN file stops (14.1) | already reported by others: saigegit/SAIGE#190 |
+| `--rangestoIncludeFile` with a VCF or SAV file stops (10.3) | already reported by others: saigegit/SAIGE#207 |
+| `--idstoIncludeFile` with a PLINK 2 fileset selects nothing (10.2) | already reported by others: saigegit/SAIGE#215 |
+| A buffer read before it is written: values of the first samples changed between runs (3.3, 9) | fixed upstream in 1.5.3 (saigegit/SAIGE#208) |
+| `--is_fastTest` switched off without a message (11) | fixed upstream in 1.5.4: it is switched on only when it can run, with a message |
+| `Phi_cond = Phi - diag(VarMatAdjCond)` of the binary conditional SKAT-O test (14.3) | fixed upstream in 1.5.4 (pull request saigegit/SAIGE#219) |
+
+Not reported: `--nThreads` that does not hold the threads, and step 1 results that change with
+the threads in the seventh digit (3.2, 9: time and last digits, no discrete result); a second
+call of `createSparseGRM()` in one session that crashes R (3.4: a crash, nothing wrong is
+returned); step 2 on several threads that once ended without a result file (9: seen once, its
+cause not found, so there is no example to give); a marker that is not on an autosome making
+the variance ratios skip the next one (9: the markers are a random draw, and another draw
+gives no wrong ratio); the defaults that differ between the R functions and the scripts (9:
+documented in each); what section 10 lists for the formats (warned, a stop, a label, or what a
+file cut short no longer holds); the last bits that change with `--markers_per_chunk_in_groupTest`
+and the text of a Cauchy row (12); the stops of the Firth fit (13).
+
 ## 1. The method, step by step
 
 1. **The markers.** For every marker of the fileset: the count of the first allele, the
@@ -89,6 +139,9 @@ differs between the modes.
 In a cohort the chance that the one pair is a related one is small. But the pair is fixed by
 the order of the sample file, so a cohort sorted by family can hit it.
 
+**Upstream:** report (sixth). A related pair left out of the matrix without a word. The loop
+is unchanged on the head of SAIGE (`totalCombination = Ntotal2*(Ntotal2-1)/2 - 1`).
+
 ### 3.2 `--nThreads` does not hold the number of threads
 
 `createSparseGRM()` passes `nThreads` to `RcppParallel::setThreadOptions()` only when it is
@@ -109,6 +162,8 @@ against 33 s of wall time (`docs/BENCHMARKS.md`).
 Nothing to fix here: saige_fast uses the threads it is given, and its result does not depend
 on them.
 
+**Upstream:** not reported: time, not a result.
+
 ### 3.3 On some processors the file is not always the same
 
 On processors without AVX-512 SAIGE wrote the same file every time (70 of 70 repeated runs,
@@ -122,6 +177,8 @@ section 4 of [VALIDATION.md](VALIDATION.md).
 saige_fast writes the same file on every processor and with every number of threads: the
 one SAIGE writes in its other runs.
 
+**Upstream:** fixed upstream in 1.5.3 (the buffer of section 9, saigegit/SAIGE#208).
+
 ### 3.4 A second call in one R session crashes R
 
 `SAIGE::createSparseGRM()` can be called once per R session. A second call, on the same or
@@ -129,6 +186,8 @@ on another fileset, ends in a segmentation fault in `Get_MultiMarkersBySample_St
 ("caught segfault, memory not mapped"); the genotypes and the list of drawn markers of the
 first call are still in SAIGE's memory. `createSparseGRM_fast()` of `r/saige_fast.R` can be
 called any number of times.
+
+**Upstream:** not reported: a crash; nothing wrong is returned.
 
 ## 4. Oddities that are reproduced
 
@@ -247,7 +306,8 @@ Two points on what "the same" means:
 
 ## 9. What was found in SAIGE on the way
 
-None of these is reported upstream; they are written down so that users know.
+Each is marked in "What is reported to SAIGE's maintainers" at the top of this page; they are
+written down so that users know.
 
 * **The results of step 1 depend on the number of threads.** With several threads SAIGE adds
   the markers' contributions per thread and then the partial sums, so the sums round
@@ -290,7 +350,8 @@ SAV files through savvy 2.2.0 (`src/VCF.cpp`). saige_fast has a reader of its ow
 (`src/step2/`), written so that the result file is SAIGE's; the tests behind the reader are
 those of section 7. What follows is the behaviour a user may not expect. It is reproduced,
 and the answer key of VALIDATION.md, section 7, holds it to runs of SAIGE wherever a file of
-the key reaches it. None of it is reported upstream.
+the key reaches it. What of it is an error is marked in "What is reported to SAIGE's
+maintainers" at the top of this page.
 
 ### 10.1 BGEN (`--bgenFile`, `--bgenFileIndex`, `--sampleFile`)
 
@@ -843,6 +904,9 @@ with `uniroot()`): the 209 corrected rows of `cases_cond.txt` agree to a relativ
 most, the tolerance of SAIGE's Newton steps, which saige_fast keeps. These rows are not
 SAIGE's: they are what its code computes when the variables are set.
 
+**Upstream:** report (first). Values that follow no rule, without a stop or a warning, in 2.1 %
+of the rows of binary conditional runs. The declarations are unchanged on the head of SAIGE.
+
 ### 14.3 The set tests conditioned on markers
 
 With `--groupFile` and `--condition` SAIGE conditions every single-variant row of the set tests
@@ -871,7 +935,9 @@ tests, `SAIGE.Region()` (R/SAIGE_SPATest_Region.R) for SKAT-O. Reproduced, in SA
   `pinv()` (`VarInvMat_G2_cond_scaled`, through `dgesdd`, fast_core 0.23.0), and
   `Phi_cond = re_phi$val - diag(VarMatAdjCond)`: R recycles the vector down the columns, so
   every element of row `a` loses the `a`-th diagonal element of `VarMatAdjCond`, not only the
-  diagonal. Reproduced as R computes it.
+  diagonal. Reproduced as R computes it. **Upstream:** fixed upstream in 1.5.4 (pull request
+  saigegit/SAIGE#219, 10 December 2026: `Phi_cond = Phi - VarMatAdjCond`); not yet corrected
+  in the default mode here.
 * `--is_fastTest=TRUE` is switched off with SAIGE's message, as for the single-variant tests.
   `--weights_for_condition` weights the conditioning markers here, and only here.
 
@@ -922,3 +988,7 @@ matched to its line as a string.
   that cohort (378 at 400,000 people, 359 at 800,000) 134 and 156 need more than 16 GB and 50 and
   72 more than 1 TB (the largest 173 TB and 1.1 PB). SAIGE cannot run quantitative SKAT-O with
   conditioning on such data; saige_fast can.
+
+**Upstream:** the weight `w0`: report (second); the BURDEN effect of one marker: report
+(third). Both are unchanged on the head of SAIGE, which fixed the binary `Phi_cond` beside them
+but not these. The conditional saddlepoint approximation: as in 14.2.
