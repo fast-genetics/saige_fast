@@ -242,7 +242,9 @@ pub fn build(ctx: &Ctx, vars: Vec<Variant>, q: usize) -> Result<Cond, String> {
         let g = &v.g;
         let (nonzero, g1) = super::region::carriers(g);
         let zero = || -> Vec<usize> { (0..n).filter(|&k| g[k] == 0.0).collect() };
-        let pv = ctx.marker_pval(&g1, &nonzero, &zero, mac <= o.max_mac_er && m.binary, false, sparse, ratio, &mut work)?;
+        let pv = ctx.marker_pval(&g1, &nonzero, &zero, mac <= o.max_mac_er && m.binary, false, sparse, ratio, &mut work)
+            .map_err(|e| if e.starts_with(super::er::ER_OVERFLOW) { format!("conditioning marker {}: {e}", v.id) } else { e })?;
+        if let Some(k) = pv.er { super::er_note(&format!("conditioning marker {}", v.id), k); }
         // gtilde (the sparse test left it in work.adj) and P2Vec
         if !sparse {
             let (mut prod, mut gt) = (std::mem::take(&mut work.prod), std::mem::take(&mut work.adj));

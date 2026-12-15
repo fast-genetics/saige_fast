@@ -258,6 +258,20 @@ repeats it at a higher cut-off, the Cauchy line of the region ([docs/SAIGE_NOTES
 of size ... Gb` where SAIGE's identity matrix would need more than 64 GiB (SAIGE's own limit
 is the memory of its machine).
 
+**The exact test of more than 12 carriers.** For a binary trait, the rarest markers (an
+allele count of at most `--max_MAC_for_ER`, 4) get SAIGE's exact test, which goes through
+every way the carriers can be cases or controls. SAIGE counts those ways with factorials in
+`int`, which overflow from 13 carriers on, and then stops with an error such as
+`vector::_M_range_check: __n (which is 2538)` or crashes (saigegit/SAIGE#133 and #139). With
+hard calls that needs `--max_MAC_for_ER` above 12; with dosages it happens at the default
+settings, because a dosage of at most 0.2 is zeroed only after the allele count is taken, so
+an allele count of 4 can be shared by up to 19 people. saige_fast counts them exactly, up to
+20 carriers (above 20 SAIGE resamples at random, which is not ported: `--max_MAC_for_ER`
+above 20 is refused), and writes one line `Note: marker <id>: ...` per such test. The values
+are those of SAIGE 1.5.3 with only the count corrected, byte for byte. `--exact` stops at the
+first such marker with the chunks SAIGE finished before it
+([docs/SAIGE_NOTES.md](docs/SAIGE_NOTES.md), section 9).
+
 Not errors of the result, but worth knowing about SAIGE itself (long form in
 [docs/SAIGE_NOTES.md](docs/SAIGE_NOTES.md)): `--nThreads` does not hold its number of
 threads, and the threads make it slower for small cohorts (2,000 people: 7.5 s with one

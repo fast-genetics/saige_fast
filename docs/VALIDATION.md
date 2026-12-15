@@ -264,6 +264,9 @@ with 8 threads alike:
 | 7, 8 | `bed_qF_vr_sparseonly`, `bed_bF_vr_sparseonly` | a ratio file with only the rows `sparse`: SAIGE crashes after writing the header, saige_fast stops before it writes the file | not changed: a crash of SAIGE is not reproduced |
 | 9 to 17 | 7 calls of step 1, 2 of step 2 | options the documents list as refused (the sparse ratios with a fit on the sparse matrix, `--skipVarianceRatioEstimation=TRUE` with that fit, `--sparseGRMFile` without either option, `--usePCGwithSparseGRM`, `--max_MAC_for_ER=20`) and a call on a refused model | not changed: not ported, refused with a message |
 
+(From 0.10.0 `--max_MAC_for_ER=20` runs: the exact test of 13 to 20 carriers is counted
+correctly in the default mode, section 6.1 below.)
+
 **After the fixes: 369 of 373 calls of step 2 and 35 of 42 of step 1 identical**, with 1 and
 with 8 threads alike; the calls left are rows 7 to 17. The reviewer ran 25 further inputs of
 its own next to the three of rows 1 to 3 (a duplicated ID at other places, matrix files cut
@@ -282,6 +285,28 @@ more than counted, a comment within the entries): all 25 gave SAIGE's files and 
   `validation/step2/cases_small_sparse.txt`).
 * The reviewer found no test that cannot fail, no special-casing of a test input and no
   tolerance in a comparison.
+
+### 6.1 The exact test of 13 to 20 carriers (0.10.0)
+
+SAIGE 1.5.3 counts the configurations of its exact test with factorials in `int` and stops or
+crashes from 13 carriers on (`docs/SAIGE_NOTES.md`, section 9). The default mode counts them
+exactly; the reference for it is SAIGE 1.5.3 with only that count corrected
+(`validation/step2/saige_er_count.diff`), and for `--exact` SAIGE 1.5.3 itself. Both were
+built from the tag in this session's environment, not in the image above: on the other
+single-variant cases of the bundled key that build gives the image's bytes, but its region
+files of the set tests differ from the image's in the last digits, so only single-variant
+files and `.singleAssoc.txt` were compared with it.
+
+| What | Calls | Different |
+|---|---:|---:|
+| Bundled key (`validation/step2/cases_small_er.txt`): a VCF of dosages with 4, 12, 13, 16 and 19 carriers, and the PLINK fileset with `--max_MAC_for_ER=20` (3 tests of 13 to 16 carriers); 1 and 3 threads, the plain path, both modes | 12 runs | **0** |
+| SAIGE's example data: chromosome 1 of the large fileset with `--max_MAC_for_ER=20` (5,858 markers, 7 tests of 13 to 20 carriers), and a VCF of dosages made from its samples (at the default settings) | 2 calls | **0** |
+| The same with `--condition` (a conditioning marker of 15 carriers) and the set tests (`.singleAssoc.txt`, with and without `--condition` and `--MACCutoff_to_CollapseUltraRare=0`) | 5 calls | **0** |
+
+With `--exact` saige_fast writes SAIGE 1.5.3's result and index files, the chunks finished
+before the marker it stops at (none for the VCF of dosages, 8 of 22 for the fileset), and
+stops at that marker with exit status 1, where SAIGE stops with `vector::_M_range_check`.
+SAIGE 1.5.4 (the head of 15 December 2026) stops on the VCF of dosages too.
 
 ## 7. Step 2 on the other genotype formats (SAIGE 1.5.3)
 

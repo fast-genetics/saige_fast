@@ -768,7 +768,7 @@ fn ur_w0_custom(exact: bool) -> f64 { if exact { 0.0 } else { 1.0 } }
 /// ultra-rare markers by its name, the BURDEN test of a cell (region, annotation, cut-off as the
 /// region file prints it; also a cell that repeats a corrected test), or the region's Cauchy line
 /// of the BURDEN tests, which combines a corrected test (by the region's name).
-enum Note { Marker(String), Burden(String), BurdenCauchy(String) }
+enum Note { Marker(String), Burden(String), BurdenCauchy(String), Er(String, usize) }
 
 /// With `--exact`, the largest identity matrix `diag(Phi)` of a SKAT-O test of one marker
 /// (section 14 of docs/SAIGE_NOTES.md) that is built as SAIGE builds it: 64 GiB.
@@ -864,7 +864,7 @@ struct RegionOut {
     notes: Vec<Note>,
 }
 
-struct Tested { beta: f64, se: f64, tstat: f64, var: f64, pval: String, pval_na: String, conv: bool, gy: f64, p1: Vec<f64>, p2: Vec<f64>, cond: Option<super::cond::CondOut> }
+struct Tested { beta: f64, se: f64, tstat: f64, var: f64, pval: String, pval_na: String, conv: bool, gy: f64, p1: Vec<f64>, p2: Vec<f64>, cond: Option<super::cond::CondOut>, er: Option<usize> }
 
 // ---------------------------------------------------------------- the worker threads
 
@@ -1177,7 +1177,7 @@ impl Tester<'_> {
             p1 = gt.iter().map(|&v| s * v).collect();
             p2 = if sparse { work.pcg.solution().iter().map(|&v| s * v).collect() } else { (0..n).map(|i| s * (gt[i] * m.mu2[i] * m.tau[0])).collect() };
         }
-        Ok(Tested { beta: pvl.sc.beta, se: pvl.sc.se, tstat: pvl.sc.tstat, var: pvl.sc.var1, pval: pvl.text, pval_na: pvl.nospa, conv: pvl.converged, gy, p1, p2, cond: pvl.cond })
+        Ok(Tested { beta: pvl.sc.beta, se: pvl.sc.se, tstat: pvl.sc.tstat, var: pvl.sc.var1, pval: pvl.text, pval_na: pvl.nospa, conv: pvl.converged, gy, p1, p2, cond: pvl.cond, er: pvl.er })
     }
 
     /// A marker among the cases and the controls, from the values of all samples (in SAIGE's order).
@@ -1416,6 +1416,7 @@ impl Tester<'_> {
                         beta_v[i] = t.beta * sgn; se_v[i] = t.se; pval[i] = t.pval; pval_na[i] = t.pval_na; tstat_v[i] = t.tstat * sgn; tstat_flip[i] = t.tstat;
                         gy_v[i] = t.gy; var_v[i] = t.var; conv[i] = t.conv;
                         if let Some(c) = &t.cond { cond_row!(i, c, sgn, w0); }
+                        if let Some(k) = t.er { notes.push(Note::Er(format!("marker {}", marker[i]), k)); }
                         if !self.burden { p1.push(t.p1); p2.push(t.p2); }
                     }
                     i1 += 1;
@@ -1499,6 +1500,7 @@ impl Tester<'_> {
                         for v in [&mut chr[i], &mut pos[i], &mut refa[i], &mut alta[i]] { *v = "UR".to_string(); }
                         marker[i] = format!("{}:{}:{}", reg.name, reg.annos[j], to_string_stripped(self.max_maf[mm]));
                         if let Some(c) = &t.cond { cond_row!(i, c, sgn, if custom { ur_w0_custom(self.ctx.o.exact) } else { w0 }); }
+                        if let Some(k) = t.er { notes.push(Note::Er(format!("marker {}", marker[i]), k)); }
                         mac_group[jm] += mac;
                         if m.binary {
                             mac_case[jm] += grp.sum_case; mac_ctrl[jm] += grp.sum_ctrl;
@@ -1594,6 +1596,7 @@ impl Tester<'_> {
                             (last_pval, last_beta, last_se) = (t.pval, t.beta, t.se);
                             b_name[jm] = to_string_stripped(self.max_maf[mm]);
                             b_pval[jm] = last_pval.clone(); b_beta[jm] = last_beta; b_se[jm] = last_se;
+                            if let Some(k) = t.er { notes.push(Note::Er(format!("the BURDEN test of {} {} {}", reg.name, reg.annos[j], b_name[jm]), k)); }
                             last_corr = false;
                             if let Some(c) = &t.cond {
                                 last_corr = c.corrected;
@@ -2157,6 +2160,7 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Opti
     let mut list: Option<Vec<Region>> = None;
     let mut line_at = 0usize;
     let (mut n_done, mut n_markers, mut n_corrected, mut n_corrected_sk) = (0usize, 0usize, 0usize, [0usize; 3]);
+    let n_er = std::cell::Cell::new(0usize);
     // SKAT-O without the fast test, on several threads: the regions are read and their markers
     // tested one after the other, and the SKAT-O part of a few regions (`skato()`) runs side by
     // side; what follows it (the files, the counts, the errors) is then done region by region in
@@ -2169,6 +2173,7 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Opti
                 Note::Marker(id) => { super::corrected_note(id); *n_corrected += 1; }
                 Note::Burden(w) => { super::corrected_note_burden(w); *n_corrected += 1; }
                 Note::BurdenCauchy(r) => super::corrected_note_burden_cauchy(r),
+                Note::Er(w, k) => { super::er_note(w, *k); n_er.set(n_er.get() + 1); }
             }
         }
         if burden && out.iswrite { write(main_out, &out.burden)?; }
@@ -2306,6 +2311,7 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Opti
     if let Some(s) = &mut single_out { s.flush().map_err(|e| e.to_string())?; }
     super::corrected_count_sets(n_corrected);
     super::corrected_count_skato(n_corrected_sk);
+    super::er_count(n_er.get());
     eprintln!("saige_fast {}: {} samples, {} regions of {} tested, {} markers in them pass the filters, {} thread{}, {:.1} s", env!("CARGO_PKG_VERSION"), m.n, n_done, n_regions, n_markers, o.threads, if o.threads == 1 { "" } else { "s" }, t0.elapsed().as_secs_f64());
     eprintln!("Wrote {}", o.out);
     Ok(())

@@ -5,14 +5,37 @@
 //! choosing which of them are cases is enumerated (2^k configurations), each weighted by its
 //! probability under the null model, and the p-value is the weight of the configurations
 //! whose statistic is at least the observed one, with half the weight of the ties.
-//! Only the enumeration is ported (k up to 12); SAIGE turns to random resampling when the
-//! configurations outnumber two million, which its default (MAC <= 4) never reaches.
+//! Only the enumeration is ported; SAIGE turns to random resampling when the configurations
+//! outnumber two million (more than 20 carriers).
+//!
+//! SAIGE 1.5.3 counts the configurations of each number of cases with factorials in `int`
+//! (`fact()` and `n_choose_r()`), which overflow from 13 carriers on: it then stops with an
+//! error or crashes (saigegit/SAIGE#133, #139). With hard genotype calls that needs
+//! `--max_MAC_for_ER` above 12; with dosages it happens at the default, as a minor allele count
+//! of 4 can be shared by up to 19 carriers above `--dosage_zerod_cutoff`. The default mode
+//! counts them exactly and enumerates up to 20 carriers; `--exact` stops there
+//! (docs/SAIGE_NOTES.md, section 9).
 use super::num::{lchoose, mean};
 use fast_libm::{exp, log};
 
-/// The largest number of carriers the enumeration is ported for (SAIGE counts the
-/// configurations with factorials in `int`, which overflow from 13 on).
+/// The largest number of carriers SAIGE 1.5.3 counts right (its factorials in `int` overflow
+/// from 13 on), and so the largest that `--exact` takes.
 pub const MAX_CARRIERS: usize = 12;
+
+/// The largest number of carriers whose 2^k configurations SAIGE enumerates (it resamples
+/// above two million), and so the largest the default mode takes.
+pub const MAX_CARRIERS_ENUM: usize = 20;
+
+/// The start of the refusal of `--exact` at a variant with more than 12 carriers.
+pub const ER_OVERFLOW: &str = "the exact test of this variant has more than 12 carriers";
+
+/// `n_choose_r(n, r)` of SAIGE where it does not overflow (n up to 12), computed exactly.
+fn choose(n: usize, r: usize) -> usize {
+    let r = r.min(n - r);
+    let mut c: u64 = 1;
+    for i in 0..r as u64 { c = c * (n as u64 - i) / (i + 1); }
+    c as usize
+}
 
 /// `HyperGeo::Run` and `Get_lprob`: the probability of each number of cases among the carriers.
 fn hypergeo(k: usize, ncase: i32, group: &[i32], weight: &[f64]) -> Vec<f64> {
@@ -49,17 +72,21 @@ fn hypergeo(k: usize, ncase: i32, group: &[i32], weight: &[f64]) -> Vec<f64> {
     kprob.iter().map(|&v| v / sum1).collect()
 }
 
-fn fact(n: i32) -> i32 { if n <= 1 { 1 } else { n.wrapping_mul(fact(n - 1)) } }
-
 /// `SKATExactBin_Work(Z, res, pi1, ncase, idx, idxCompVec, ...)` for one variant: `g` the
 /// genotypes of the carriers, `res` the residuals, `mu` the fitted probabilities, `idx` the carriers and
-/// `idx_comp` everyone else.
-pub fn exact_pvalue(g: &[f64], res: &[f64], mu: &[f64], ncase: usize, idx: &[usize], idx_comp: &[usize]) -> Result<f64, String> {
+/// `idx_comp` everyone else. `correct`: the default mode, which also takes 13 to 20 carriers;
+/// the second value says whether it did.
+pub fn exact_pvalue(g: &[f64], res: &[f64], mu: &[f64], ncase: usize, idx: &[usize], idx_comp: &[usize], correct: bool) -> Result<(f64, bool), String> {
     let n = res.len();
     let k = idx.len();
     // Armadillo's mean() of the probabilities of the carriers (a monomorphic conditioning marker)
     if k == 0 { return Err("mean(): object has no elements".to_string()); }
-    if k > MAX_CARRIERS { return Err(format!("the exact test of a variant with {k} carriers is not ported (at most {MAX_CARRIERS}): lower --max_MAC_for_ER")); }
+    if k > MAX_CARRIERS && !correct {
+        return Err(format!("{ER_OVERFLOW} ({k}): SAIGE 1.5.3 counts its configurations with factorials in int, which overflow from 13 carriers on, and then stops with an error such as vector::_M_range_check or crashes (saigegit/SAIGE#133), so there is nothing to reproduce. Stopped because of --exact; without it the test is computed"));
+    }
+    if k > MAX_CARRIERS_ENUM {
+        return Err(format!("the exact test of a variant with {k} carriers needs SAIGE's random resampling (more than two million configurations), which is not ported: lower --max_MAC_for_ER, or keep --dosage_zerod_cutoff at its default of 0.2"));
+    }
     let p1: Vec<f64> = idx.iter().map(|&i| mu[i]).collect();
     let p2: Vec<f64> = idx_comp.iter().map(|&i| mu[i]).collect();
     // SKATExactBin_ComputeProb_Group: the carriers in ten groups by their probability
@@ -83,7 +110,7 @@ pub fn exact_pvalue(g: &[f64], res: &[f64], mu: &[f64], ncase: usize, idx: &[usi
     group.push((n - k) as i32);
     let prob = hypergeo(k, ncase as i32, &group, &weight);
     // every number of cases is enumerated: C(k, i) configurations
-    let total_k: Vec<usize> = (0..=k as i32).map(|i| (fact(k as i32) / (fact(i) * fact(k as i32 - i))) as usize).collect();
+    let total_k: Vec<usize> = (0..=k).map(|i| choose(k, i)).collect();
     let total: usize = total_k.iter().sum();
     // Z0 = Z * (0 - p), Z1 = Z * (1 - p) for the carriers
     let z0: Vec<f64> = (0..k).map(|i| g[i] * -p1[i]).collect();
@@ -143,5 +170,27 @@ pub fn exact_pvalue(g: &[f64], res: &[f64], mu: &[f64], ncase: usize, idx: &[usi
             if temp1 == 0.0 { n_same += fprob[i]; }
         }
     }
-    Ok(n_num - n_same / 2.0)
+    Ok((n_num - n_same / 2.0, k > MAX_CARRIERS))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Up to 12 carriers the count is the one of SAIGE's factorials in `int`, which are exact
+    /// there; above, it is the binomial coefficient, and the counts of k carriers add up to 2^k.
+    #[test]
+    fn the_count_is_saiges_up_to_12_carriers_and_exact_above() {
+        fn fact(n: i32) -> i32 { (1..=n).fold(1i32, |a, b| a.wrapping_mul(b)) }
+        for k in 0..=MAX_CARRIERS {
+            for i in 0..=k {
+                let saige = fact(k as i32) / (fact(i as i32) * fact((k - i) as i32));
+                assert_eq!(choose(k, i), saige as usize, "C({k}, {i})");
+            }
+        }
+        for k in 0..=MAX_CARRIERS_ENUM { assert_eq!((0..=k).map(|i| choose(k, i)).sum::<usize>(), 1usize << k, "k = {k}"); }
+        assert_eq!(choose(20, 10), 184_756);
+        // SAIGE's int factorials are wrong from 13 on: 13! does not fit in an int
+        assert_ne!(fact(13) / (fact(6) * fact(7)), choose(13, 6) as i32);
+    }
 }

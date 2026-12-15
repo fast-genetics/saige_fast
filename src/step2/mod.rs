@@ -476,7 +476,7 @@ pub(crate) fn marker_order(bim: &[BimLine], o: &Opts) -> Result<Vec<(String, Vec
 
 /// What the tests of one marker write, and whether the Firth estimate was made for it (and
 /// ended by its rule).
-pub struct Line { pub text: String, pub firth: Option<bool>, pub corrected: Option<String> }
+pub struct Line { pub text: String, pub firth: Option<bool>, pub corrected: Option<String>, pub er: Option<(String, usize)> }
 
 /// The line `Note:` of a marker whose conditional saddlepoint approximation is corrected
 /// (`cond::block`), on standard error in the order of the markers, and the count at the end.
@@ -540,6 +540,17 @@ pub(crate) fn corrected_count_skato(k: [usize; 3]) {
     if k[0] > 0 { eprintln!("Note: {} SKAT-O test{} got the weight 1 for the pseudo-marker of the ultra-rare markers in the conditioning (docs/SAIGE_NOTES.md, section 14)", k[0], s(k[0])); }
     if k[1] > 0 { eprintln!("Note: {} conditional SKAT-O test{} of one marker got BETA_Burden_cond and SE_Burden_cond from Score/Phi (docs/SAIGE_NOTES.md, section 14)", k[1], s(k[1])); }
     if k[2] > 0 { eprintln!("Note: {} Cauchy line{} of SKAT-O combine{} tests with that weight (docs/SAIGE_NOTES.md, section 14)", k[2], s(k[2]), if k[2] == 1 { "s" } else { "" }); }
+}
+
+/// The line `Note:` of an exact test of 13 to 20 carriers, which SAIGE 1.5.3 cannot count
+/// (docs/SAIGE_NOTES.md, section 9); `what` names the marker or the BURDEN test.
+pub(crate) fn er_note(what: &str, k: usize) {
+    eprintln!("Note: {what}: the exact test of {k} carriers enumerates its 2^{k} configurations, where SAIGE 1.5.3 counts them with factorials in int, which overflow from 13 carriers on, and stops or crashes (saigegit/SAIGE#133; --exact stops here instead)");
+}
+
+/// The count of `er_note` at the end of a run.
+pub(crate) fn er_count(k: usize) {
+    if k > 0 { eprintln!("Note: {k} exact test{} of more than 12 carriers computed (docs/SAIGE_NOTES.md, section 9)", if k == 1 { "" } else { "s" }); }
 }
 
 pub(crate) fn corrected_count(k: usize) {
@@ -641,7 +652,7 @@ struct Score { beta: f64, se: f64, pval_str: String, pval: f64, islog: bool, tst
 /// What `getMarkerPval` hands back: the score test, the p-value as text, the one without the
 /// saddlepoint approximation, whether the approximation (or the exact test) gave the p-value,
 /// and whether the Firth estimate replaced BETA and SE (with whether it ended by its rule).
-pub(crate) struct Pv { sc: Score, text: String, nospa: String, converged: bool, firth: Option<bool>, cond: Option<cond::CondOut> }
+pub(crate) struct Pv { sc: Score, text: String, nospa: String, converged: bool, firth: Option<bool>, cond: Option<cond::CondOut>, er: Option<usize> }
 
 /// The refusal of the conditional saddlepoint approximation that reads what was never set.
 pub(crate) const COND_SPA_UNSET: &str = "the conditional test statistic is above SPAcutoff^2 while the unconditional test of this binary trait ran no saddlepoint approximation (its statistic at most --SPAcutoff, or the exact test): SAIGE 1.5.3 then computes the conditional saddlepoint approximation from values that were never set for this marker (left in memory by earlier ones), so there is nothing to reproduce. Stopped because of --exact; without it the approximation is made with this marker's own values";
@@ -958,6 +969,7 @@ impl Ctx<'_> {
         let mut converged = false;
         let mut pval_text = pval_nospa.clone();
         let is_er = (std_stat > o.spa_cutoff || std_stat.is_nan()) && m.binary && er_allowed;
+        let mut er_k: Option<usize> = None;
         // the quantile of the Firth estimate's SE, where the estimate is made
         let mut firth_q: Option<f64> = None;
         // whether work.adj holds the adjusted genotypes of this marker (is_gtilde)
@@ -1012,7 +1024,8 @@ impl Ctx<'_> {
             }
         } else {
             let zero = zero();
-            let p_er = er::exact_pvalue(g1, &m.res, &m.mu, m.case_idx.len(), nonzero, &zero)?;
+            let (p_er, er_corr) = er::exact_pvalue(g1, &m.res, &m.mu, m.case_idx.len(), nonzero, &zero, !o.exact)?;
+            if er_corr { er_k = Some(nonzero.len()); }
             pval_text = fmt_e6(p_er);
             let q_er;
             if p_er / 2.0 > 0.0 {
@@ -1060,7 +1073,7 @@ impl Ctx<'_> {
             (work.prod, work.adj) = (prod, gt);
             cond_out = Some(r.map_err(|e| e.unwrap_or_else(|| COND_SPA_UNSET.to_string()))?);
         }
-        Ok(Pv { sc, text: pval_text, nospa: pval_nospa, converged, firth, cond: cond_out })
+        Ok(Pv { sc, text: pval_text, nospa: pval_nospa, converged, firth, cond: cond_out, er: er_k })
     }
 
     /// The tests of one marker and its line (`getMarkerPval` and what `mainMarkerInCPP` writes):
@@ -1074,7 +1087,7 @@ impl Ctx<'_> {
         let sparse_cur = has_sigma && !self.fast;
         let er_allowed = mac <= o.max_mac_er && m.binary;
         let ratio = self.var_ratio(mac, sparse_cur, o.noadj)?;
-        let mut pv = self.marker_pval(g1, nonzero, zero, er_allowed, o.noadj, sparse_cur, ratio, work).map_err(|e| if self.cond.is_some() && e == COND_SPA_UNSET { format!("marker {}: {e}", meta.id) } else { e })?;
+        let mut pv = self.marker_pval(g1, nonzero, zero, er_allowed, o.noadj, sparse_cur, ratio, work).map_err(|e| if (self.cond.is_some() && e == COND_SPA_UNSET) || e.starts_with(er::ER_OVERFLOW) { format!("marker {}: {e}", meta.id) } else { e })?;
         if self.fast && !er_allowed && stod(&pv.text) < o.pval_cutoff {
             // the test again, with the covariates and, for the rarer markers, with the matrix
             let sparse_cur = has_sigma && !(mac > o.cate_min.last().copied().unwrap_or(f64::NAN));
@@ -1083,8 +1096,9 @@ impl Ctx<'_> {
         }
         #[cfg(feature = "cond_dump")]
         if let Some(c) = &pv.cond { if c.corrected { cond::dump(meta.id, &work.adj, &m.mu, c, pv.sc.var2, nonzero); } }
-        let Pv { sc, text: pval_text, nospa: pval_nospa, converged, firth, cond: cond_out } = pv;
+        let Pv { sc, text: pval_text, nospa: pval_nospa, converged, firth, cond: cond_out, er: er_k } = pv;
         let corrected = cond_out.as_ref().filter(|c| c.corrected).map(|_| meta.id.to_string());
+        let er = er_k.map(|k| (format!("marker {}", meta.id), k));
         let sgn = if flip { -1.0 } else { 1.0 };
         let mut t = String::with_capacity(160);
         let mut put = |s: &str| { if !t.is_empty() { t.push('\t'); } t.push_str(s); };
@@ -1115,7 +1129,7 @@ impl Ctx<'_> {
             put(&n.to_string());
         }
         t.push('\n');
-        Ok(Some(Line { text: t, firth, corrected }))
+        Ok(Some(Line { text: t, firth, corrected, er }))
     }
 }
 
@@ -1173,7 +1187,9 @@ pub fn run(a: HashMap<String, String>) -> Result<(), String> {
     let t0 = std::time::Instant::now();
     let m = Model::load(&o.model_file, &o.chrom, o.loco, o.firth)?;
     if o.firth && m.binary && m.n <= 2 { return Err("--is_Firth_beta=TRUE with a model of at most two samples is not ported (Armadillo takes another QR route there)".to_string()); }
-    if m.binary && o.max_mac_er > er::MAX_CARRIERS as f64 { return Err(format!("--max_MAC_for_ER above {} is not ported (SAIGE itself warns above 4)", er::MAX_CARRIERS)); }
+    // above 20 carriers SAIGE resamples at random (er.rs); 13 to 20 are counted in the default
+    // mode, and stop --exact at the marker, where SAIGE 1.5.3 stops or crashes
+    if m.binary && o.max_mac_er > er::MAX_CARRIERS_ENUM as f64 { return Err(format!("--max_MAC_for_ER above {} is not ported: SAIGE draws the exact test of more than {} carriers at random (SAIGE itself warns above 4)", er::MAX_CARRIERS_ENUM, er::MAX_CARRIERS_ENUM)); }
     // setSparseSigma_new(), before the variance ratios are read
     let sigma = if o.sparse_grm.is_empty() { None } else { Some(sigma::Sigma::load(&o.sparse_grm, &o.sparse_ids, o.relatedness_cutoff, &m)?) };
     let ratios = read_ratios(&o.vr_file, sigma.is_some())?;
@@ -1236,7 +1252,7 @@ pub fn run(a: HashMap<String, String>) -> Result<(), String> {
         out.flush().map_err(|e| e.to_string())?;
         return Err(format!("No markers on chrom {} are found\n", o.chrom));
     }
-    let (mut tested, mut written, mut n_corrected) = (0usize, 0usize, 0usize);
+    let (mut tested, mut written, mut n_corrected, mut n_er) = (0usize, 0usize, 0usize, 0usize);
     const BATCH: usize = 2048;
     type Lines = Vec<Result<Option<Line>, String>>;
     /// A part of a batch for a thread: the bytes of the markers of the batch, the markers, which of them.
@@ -1302,6 +1318,7 @@ pub fn run(a: HashMap<String, String>) -> Result<(), String> {
                         if let Some(l) = l? {
                             if let Some(c) = l.firth { applied += 1; conv += c as usize; }
                             if let Some(id) = &l.corrected { corrected_note(id); n_corrected += 1; }
+                            if let Some((w, k)) = &l.er { er_note(w, *k); n_er += 1; }
                             pending.push_str(&l.text);
                             written += 1;
                         }
@@ -1316,6 +1333,7 @@ pub fn run(a: HashMap<String, String>) -> Result<(), String> {
     })?;
     out.flush().map_err(|e| e.to_string())?;
     corrected_count(n_corrected);
+    er_count(n_er);
     eprintln!("saige_fast {}: {} samples, {} markers read, {} pass the filters and are written, {} thread{}, {:.1} s", env!("CARGO_PKG_VERSION"), m.n, tested, written, o.threads, if o.threads == 1 { "" } else { "s" }, t0.elapsed().as_secs_f64());
     eprintln!("Wrote {}", o.out);
     Ok(())

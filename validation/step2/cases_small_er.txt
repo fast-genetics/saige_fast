@@ -1,0 +1,12 @@
+# Exact tests of 13 to 20 carriers (docs/SAIGE_NOTES.md, section 9): a name, the step 1 case
+# whose model is used, the marker --exact stops at, then the options ($ER: tests/key/step12/er,
+# made by make_small_er.py; $K: tests/key/step12). The expected files in tests/key/step12/er:
+# <name>.txt and its .index from SAIGE 1.5.3 with saige_er_count.diff applied (the default
+# mode), <name>_exact.txt and its .index from SAIGE 1.5.3 unchanged, which stops at that
+# marker (ds: vector::_M_range_check, __n 2538, in the first chunk; pl: __n 5, in the ninth).
+# Made with step2_SPAtests.R of SAIGE 1.5.3 built from its tag (and once more with the patch),
+# with the options above and --GMMATmodelFile, --varianceRatioFile of the case's model in
+# tests/key/step12/s1; not in the image of container/original. The single-variant files of
+# that build are the bytes of the image's on the other cases of this key.
+ds	sb_noloco_nocov	er13	--vcfFile=$ER/d_er.vcf.gz --vcfFileIndex=$ER/d_er.vcf.gz.csi --vcfField=DS --chrom=1 --LOCO=FALSE --minMAF=0 --minMAC=0.5
+pl	sb_noloco_nocov	rs9_12	--bedFile=$K/small.bed --bimFile=$K/small.bim --famFile=$K/small.fam --LOCO=FALSE --AlleleOrder=alt-first --minMAF=0 --minMAC=0.5 --max_MAC_for_ER=20
