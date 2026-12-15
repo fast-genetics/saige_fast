@@ -8,7 +8,9 @@ saige_fast announces the tests (its lines Note:, which follow SAIGE's order of w
 run_cases.sh (CORR) and the tests. The id is the MarkerID of a single-variant row, "burden
 <region> <group> <cut-off>" for a BURDEN test, "skato ..." for a SKAT-O test whose conditioning
 holds the ultra-rare markers' pseudo-marker with the weights of the group file, "skatobeta ..."
-for a conditional SKAT-O test of one marker of a quantitative trait (its BURDEN effect), and
+for a conditional SKAT-O test of one marker of a quantitative trait (its BURDEN effect),
+"skatophi ..." for a conditional SKAT-O test of more than one marker of a binary trait (Phi_cond
+as SAIGE 1.5.4 computes it; a line can be named both "skato" and "skatophi"), and
 "burdencauchy <region>" and "skatocauchy <region>" for the Cauchy line of a region that combines
 a corrected BURDEN or SKAT-O test. Every line saige_fast changes is named by a line Note: of its
 own: a cell that repeats a corrected test (R and SAIGE's C++ code fill a cut-off above the largest
@@ -24,11 +26,13 @@ Checked against SAIGE's own files, independently of saige_fast:
 * a SKAT-O test must hold ultra-rare markers (Number_ultra_rare > 0) and the case a group file with
   weights (or --is_no_weight_in_groupTest=TRUE);
 * a "skatobeta" test must be of one marker (Number_rare plus 1 for ultra-rare markers is 1);
+* a "skatophi" test must be of a binary trait and of more than one marker;
 * and the other way round, from SAIGE's region file alone: with weights from the group file every
   SKAT-O cell with ultra-rare markers must be named "skato" (weights that are not all 0: with
   weights all 0 SAIGE takes the beta weights, and sets the weight it otherwise leaves unset), and the Cauchy line of its region
   "skatocauchy"; for a quantitative trait every SKAT-O cell of one marker must be named
-  "skatobeta"; the Cauchy line of a region with a named BURDEN test must be named "burdencauchy",
+  "skatobeta"; for a binary trait every SKAT-O cell of more than one marker must be named
+  "skatophi", and the Cauchy line of its region "skatocauchy"; the Cauchy line of a region with a named BURDEN test must be named "burdencauchy",
   and so must every cell of the region that repeats that test (the same conditional columns, the
   same group, after it).
 The BURDEN tests cannot be: SAIGE's region file holds no statistic of the unconditional test; they
@@ -91,6 +95,10 @@ def notes_of(log):
         m = re.match(r'Note: the SKAT-O test of (.*): BETA_Burden_cond and SE_Burden_cond are Score/Phi', ln)
         if m:
             out.append('skatobeta ' + m.group(1))
+            continue
+        m = re.match(r'Note: the SKAT-O test of (.*): Phi_cond is Phi minus the whole matrix', ln)
+        if m:
+            out.append('skatophi ' + m.group(1))
     return out
 
 
@@ -170,7 +178,7 @@ def main():
                     bad += 1
                     continue
                 out.append((hit[0] + 2, nt, 'txt'))
-            elif kind in ('burden', 'skato', 'skatobeta'):
+            elif kind in ('burden', 'skato', 'skatobeta', 'skatophi'):
                 what = nt.split(' ', 1)[1]
                 reg, grp, cutoff = what.split(' ')
                 # the cut-off exactly as the region file prints it
@@ -185,6 +193,9 @@ def main():
                     bad += 1
                 if kind == 'skatobeta' and float(krows[k][ix['Number_rare']]) + (float(krows[k][ix['Number_ultra_rare']]) > 0) != 1:
                     print(f'{name}: {nt}: not a test of one marker in SAIGE\'s line', file=sys.stderr)
+                    bad += 1
+                if kind == 'skatophi' and ('MAC_case' not in rh or float(krows[k][ix['Number_rare']]) + (float(krows[k][ix['Number_ultra_rare']]) > 0) < 2):
+                    print(f'{name}: {nt}: not a binary test of more than one marker in SAIGE\'s line', file=sys.stderr)
                     bad += 1
                 out.append((k + 2, nt, 'txt'))
             else:
@@ -213,10 +224,13 @@ def main():
                 if custom and ur > 0 and (k + 2, 'skato') not in named:
                     print(f'{name}: line {k + 2} of the region file: a SKAT-O test with ultra-rare markers and weights, not named', file=sys.stderr)
                     bad += 1
+                if not quant and nr + (ur > 0) > 1 and (k + 2, 'skatophi') not in named:
+                    print(f'{name}: line {k + 2} of the region file: a binary SKAT-O test of more than one marker, not named', file=sys.stderr)
+                    bad += 1
                 if quant and nr + (ur > 0) == 1 and (k + 2, 'skatobeta') not in named:
                     print(f'{name}: line {k + 2} of the region file: a quantitative SKAT-O test of one marker, not named', file=sys.stderr)
                     bad += 1
-            for kind, cell in (('skatocauchy', 'skato'), ('burdencauchy', 'burden')):
+            for kind, cell in (('skatocauchy', 'skato'), ('skatocauchy', 'skatophi'), ('burdencauchy', 'burden')):
                 for reg in {krows[ln - 2][0] for ln, kk in named if kk == cell}:
                     for k, v in enumerate(krows):
                         if v[0] == reg and v[1] == 'Cauchy' and (k + 2, kind) not in named:

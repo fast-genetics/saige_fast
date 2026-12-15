@@ -809,12 +809,13 @@ thread with OpenBLAS's Haswell kernels, as in sections 9 and 10. Compared: every
 leaves (the region file, `.singleAssoc.txt`, `.markerList.txt`, `.index`), the exit status,
 at a stop the lines written. What SAIGE does, and what is copied: SAIGE_NOTES.md, section 14.3.
 
-**The corrected tests are not SAIGE's.** The default mode corrects three errors of SAIGE
+**The corrected tests are not SAIGE's.** The default mode corrects four errors of SAIGE
 (SAIGE_NOTES.md, 14.3), each named by a line `Note:`: the conditional saddlepoint
 approximation from values never set, in the rows of `.singleAssoc.txt` and in the BURDEN
 tests of a binary trait; the weight of the ultra-rare markers' pseudo-marker in the
-conditioning of SKAT-O with the weights of a group file; and the BURDEN effect of a
-quantitative SKAT-O test of one marker. Every line the default mode changes has a line `Note:`
+conditioning of SKAT-O with the weights of a group file; the BURDEN effect of a
+quantitative SKAT-O test of one marker; and, from 0.11.0, `Phi_cond` of a binary SKAT-O
+test of more than one marker, which SAIGE 1.5.4 computes as `Phi - VarMatAdjCond`. Every line the default mode changes has a line `Note:`
 of its own: a cell that repeats a corrected test (R, and SAIGE's C++ code for BURDEN, fill a
 cut-off above the largest frequency of an annotation with the result of the cell before) has
 the Note of that test, and the Cauchy line of a region that combines a corrected test has one
@@ -825,7 +826,8 @@ named lines and checks them against SAIGE's files in both directions: the rows o
 when its weight is 1); every SKAT-O cell with ultra-rare markers of a group file whose weights
 are not all 0 (SAIGE's `isWeightCustomized`), and the Cauchy line of its region; every
 quantitative SKAT-O cell of one marker (`Number_rare` plus one if it has ultra-rare markers,
-equal to 1); the Cauchy line of a region with a corrected BURDEN test, and every cell that
+equal to 1); every binary SKAT-O cell of more than one marker, and the Cauchy line of its
+region; the Cauchy line of a region with a corrected BURDEN test, and every cell that
 repeats that test. The BURDEN tests themselves cannot be found from SAIGE's files (the region
 file has no statistic of the unconditional BURDEN test); they are those saige_fast names. The
 tests require exactly the list: every other line of every file SAIGE's, the lines `Note:`
@@ -842,9 +844,9 @@ files above run in both directions.
 
 | What | Cases | The same bytes | The same bytes except the corrected tests | SAIGE stops, saige_fast too | `--exact`: stops at the first corrected marker or BURDEN test | Different |
 |---|---:|---:|---:|---:|---:|---:|
-| SAIGE's example data (`validation/step2/cases_sets_cond.txt`): binary and quantitative, BURDEN and SKAT-O, conditioning markers inside and outside the genes, 1 to 25 of them, `.singleAssoc.txt` and the list of markers, three annotations by three cut-offs, `--weights_for_condition`, `--weights.beta`, group files with weights and `--is_no_weight_in_groupTest`, chunks of markers and of groups, ultra-rare markers collapsed, regions of one marker, the fast test, no covariates, `r.corr` between 0 and 1, the five formats, binary cells of three markers and more, the Firth estimate, the sparse matrix, the stops; on 1 and on 8 threads | 86 | 36 (7 of them `--exact`: 5 where only SKAT-O tests are corrected, 2 without a corrected test) | 43 (2,249 named lines: 88 rows of `.singleAssoc.txt`, 10 BURDEN tests and their 10 Cauchy lines, 854 SKAT-O tests for the weight and 188 Cauchy lines, 1,099 SKAT-O tests for the effect of one marker; 2,089 of them differ from SAIGE's) | 4 | 3 | **0** |
-| The bundled key (`validation/step2/cases_small_sets_cond.txt`, `tests/key/step12/s2gc`, in `cargo test`): binary and quantitative, BURDEN and SKAT-O, weights of the group file and of the conditioning, the sparse matrix with the fast test, the Firth estimate, PLINK 2; each in both modes, on 1 and on 3 threads | 9 | 2 | 7 (97 named lines) | 0 | 3 | **0** |
-| *Simulated cohorts with a sequencing spectrum* (BENCHMARKS.md, section 8): 400,000 and 800,000 people, 484 genes, BURDEN and SKAT-O, binary and quantitative, 1 and 5 conditioning markers (at 800,000 people 5); saige_fast on 1 and on 32 threads against SAIGE on one; quantitative SKAT-O on a group file without the regions whose cells of one marker SAIGE cannot allocate | 12 runs of SAIGE | 4 | 8 (BURDEN, binary: 1 corrected test in each of 2 runs; SKAT-O, binary: the region file the same bytes, 81 corrected rows of `.singleAssoc.txt`; SKAT-O, quantitative: 432 corrected tests) | 0 | 3 (and 4 runs of `--exact` that give SAIGE's files: the 3 of quantitative SKAT-O and one without a corrected test) | **0** |
+| SAIGE's example data (`validation/step2/cases_sets_cond.txt`): binary and quantitative, BURDEN and SKAT-O, conditioning markers inside and outside the genes, 1 to 25 of them, `.singleAssoc.txt` and the list of markers, three annotations by three cut-offs, `--weights_for_condition`, `--weights.beta`, group files with weights and `--is_no_weight_in_groupTest`, chunks of markers and of groups, ultra-rare markers collapsed, regions of one marker, the fast test, no covariates, `r.corr` between 0 and 1, the five formats, binary cells of three markers and more, the Firth estimate, the sparse matrix, the stops; on 1 and on 8 threads | 86 | 24 (7 of them `--exact`: 5 where only SKAT-O tests are corrected, 2 without a corrected test) | 55 (4,281 named lines: 88 rows of `.singleAssoc.txt`, 10 BURDEN tests and their 10 Cauchy lines, 854 SKAT-O tests for the weight and 188 Cauchy lines, 1,099 SKAT-O tests for the effect of one marker, 1,600 SKAT-O tests for `Phi_cond` and 432 Cauchy lines; 3,810 of them differ from SAIGE's) | 4 | 3 | **0** |
+| The bundled key (`validation/step2/cases_small_sets_cond.txt`, `tests/key/step12/s2gc`, in `cargo test`): binary and quantitative, BURDEN and SKAT-O, weights of the group file and of the conditioning, the sparse matrix with the fast test, the Firth estimate, PLINK 2; each in both modes, on 1 and on 3 threads | 9 | 2 | 7 (215 named lines, 118 of them for `Phi_cond`: 89 SKAT-O tests and 29 Cauchy lines) | 0 | 3 | **0** |
+| *Simulated cohorts with a sequencing spectrum* (BENCHMARKS.md, section 8): 400,000 and 800,000 people, 484 genes, BURDEN and SKAT-O, binary and quantitative, 1 and 5 conditioning markers (at 800,000 people 5); saige_fast on 1 and on 32 threads against SAIGE on one; quantitative SKAT-O on a group file without the regions whose cells of one marker SAIGE cannot allocate | 12 runs of SAIGE | 4 | 8 (BURDEN, binary: 1 corrected test in each of 2 runs; SKAT-O, binary: the region file the same bytes up to 0.10.0 (from 0.11.0 the tests of `Phi_cond` differ, not rerun), 81 corrected rows of `.singleAssoc.txt`; SKAT-O, quantitative: 432 corrected tests) | 0 | 3 (and 4 runs of `--exact` that give SAIGE's files: the 3 of quantitative SKAT-O and one without a corrected test) | **0** |
 
 All 86 cases gave the same files on 1 thread and on 8. The stops are SAIGE's: a conditioning
 marker not found, `--weights_for_condition` of the wrong length, BGEN, and a conditioning
@@ -864,6 +866,33 @@ biobank data the matrix is the problem: see the last row of the table and SAIGE_
 14.3. saige_fast also ran quantitative SKAT-O on the full group files of the simulated
 cohorts, which SAIGE cannot (on 32 threads: 378 and 359 corrected tests, one in each cell of one marker); with `--exact` it stops at the first cell whose matrix would need more than
 64 GiB (`cannot allocate vector of size 586.6 Gb` at 400,000 people, `868.0 Gb` at 800,000).
+
+**`Phi_cond` against SAIGE 1.5.4's form.** The reference is SAIGE 1.5.3 with only the change
+of saigegit/SAIGE#219 applied to its R code (`Phi_cond = get_Phi_cond(re_phi$val,
+VarMatAdjCond)`, that is `Phi - VarMatAdjCond`), built in the same environment as an
+unchanged SAIGE 1.5.3, and run with it, saige_fast 0.10.0 and 0.11.0 on the 38 binary SKAT-O
+cases of `cases_sets_cond.txt` (33 with a region file) and on the bundled key. In every case
+the lines that the patch changes in SAIGE's region file are exactly the lines that 0.11.0
+changes against 0.10.0, and these are the lines named (2,148 in SAIGE's example data, 553 of
+them Cauchy lines; 121 in the bundled key, 32 of them Cauchy lines), with two kinds of
+exceptions: 7 lines (3 cells and their Cauchy line in `g05_sk_b_w` and its repetition
+`g05_sk_b_w_again`, one cell in `g05_sk_b_noweight`) that the patch cannot change in SAIGE,
+because SAIGE's weight of 0 for the ultra-rare markers leaves the conditioning of those cells
+degenerate (`SE_Burden_cond` is `Inf`), and that change in saige_fast, which gives that weight
+1; and named lines whose conditional columns are `NA` in both forms. Region files of this
+build of SAIGE differ from those of SAIGE's image in the last digits even unchanged, so the
+values are compared to a tolerance: against the patched SAIGE, 0.11.0 agrees to a relative
+1.9e-9 in every column but the combined SKAT-O p-values (`Pvalue`, `Pvalue_cond`), and to
+9.0e-7 in those, which come from R's numerical integration; 0.10.0 against the unchanged
+SAIGE of the same build shows exactly the same two bounds (the 9.0e-7 is an unconditional
+`Pvalue`, which the correction does not touch). Cases with the weights of a group file are
+left out of this comparison, because the correction of the weight changes their values too.
+The 38 cases gave the same files on 1 thread and on 8. Not rerun for this correction: the held-out
+set below (its comparison lets a line differ from SAIGE where saige_fast names it, but the
+reviewer's prediction of the named tests predates the correction, so the binary SKAT-O tests of
+more than one marker are now named and not predicted; the set is not changed) and the simulated
+cohorts of the last row of the table, whose binary SKAT-O region files were SAIGE's bytes up to
+0.10.0 and now differ from SAIGE 1.5.3 in the tests this correction names.
 
 **The corrected approximations against an independent computation.** The rows of
 `.singleAssoc.txt` and the BURDEN tests use the code of section 10; their dumps

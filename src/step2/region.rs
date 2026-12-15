@@ -775,9 +775,11 @@ enum Note { Marker(String), Burden(String), BurdenCauchy(String), Er(String, usi
 pub(crate) const DIAG_LIMIT_BYTES: f64 = 68719476736.0;
 
 /// A corrected SKAT-O test: the weight of the ultra-rare markers' pseudo-marker in the
-/// conditioning, or the BURDEN effect of a conditional test of one marker (quantitative trait).
+/// conditioning, the BURDEN effect of a conditional test of one marker (quantitative trait),
+/// the Cauchy line of a region that combines corrected tests, or `Phi_cond` of a conditional
+/// test of more than one marker (binary trait). The order gives the index of the counts.
 #[derive(Clone, Copy, PartialEq)]
-pub(crate) enum SkFix { UrWeight, Beta1, Cauchy }
+pub(crate) enum SkFix { UrWeight, Beta1, Cauchy, PhiCond }
 
 /// `CCT_cpp()`.
 fn cct_cpp(p: &[f64]) -> Result<f64, String> {
@@ -1839,7 +1841,7 @@ fn skato(t: &Tester, reg: &Region, out: &RegionOut, weight: &[f64], threads: usi
             }
         }
     }
-    type Res = (SkP, Option<SkP>, Option<SkFix>, bool);
+    type Res = (SkP, Option<SkP>, Vec<SkFix>, bool);
     let name_of = |jm: usize| format!("{} {} {}", reg.name, reg.annos[jm / q_maf], to_string_stripped(t.max_maf[jm % q_maf]));
     let cell = |jm: usize, pos: &[usize]| -> Result<Res, String> {
         let kk = pos.len();
@@ -1855,11 +1857,14 @@ fn skato(t: &Tester, reg: &Region, out: &RegionOut, weight: &[f64], threads: usi
             sf = new_phi(m, t.ctx.tol1, q_sum, &out.geno_sum[jm], &p_new, &score, &mut phi)?;
         }
         let un = skat_pvalue(&score, &phi, None)?;
-        let Some(sc) = &t.cond else { return Ok((un, None, None, false)) };
+        let Some(sc) = &t.cond else { return Ok((un, None, Vec::new(), false)) };
         let mut beta1 = false;
+        let mut phi_fix = false;
         let cond = if let Some(b) = &sc.bin {
-            // G1tilde_P_G2tilde_Mat_scaled, adjCondTemp, VarMatAdjCond and TstatAdjCond of R; Phi_cond
-            // = re_phi$val - diag(VarMatAdjCond), the vector recycled down the columns
+            // G1tilde_P_G2tilde_Mat_scaled, adjCondTemp, VarMatAdjCond and TstatAdjCond of R. Phi_cond
+            // is SAIGE 1.5.3's re_phi$val - diag(VarMatAdjCond), the vector recycled down the columns,
+            // with --exact; else re_phi$val - VarMatAdjCond, as SAIGE 1.5.4 (saigegit/SAIGE#219,
+            // docs/SAIGE_NOTES.md 14.3). The two differ only for a test of more than one marker.
             let qc = sc.qc;
             let mut scaled = vec![0.0f64; kk * qc];
             for c in 0..qc { for (a, &pa) in pos.iter().enumerate() { scaled[a + c * kk] = (out.g1w[idx[pa] + c * q] * sf[a].sqrt()) * b.sf_sqrt[c]; } }
@@ -1867,7 +1872,7 @@ fn skato(t: &Tester, reg: &Region, out: &RegionOut, weight: &[f64], threads: usi
             let adj_t = fast_r_openblas::matprod(&sm, &b.var_inv)?;
             let vma = fast_r_openblas::matprod(&adj_t, &fast_r_openblas::t(&sm))?;
             let tac = fast_r_openblas::matprod(&adj_t, &b.tw)?;
-            let phi_c: Vec<f64> = (0..kk * kk).map(|x| phi[x] - vma.data[(x % kk) * (kk + 1)]).collect();
+            let phi_c: Vec<f64> = if exact { (0..kk * kk).map(|x| phi[x] - vma.data[(x % kk) * (kk + 1)]).collect() } else { phi_fix = kk > 1; (0..kk * kk).map(|x| phi[x] - vma.data[x]).collect() };
             let score_c: Vec<f64> = (0..kk).map(|a| score[a] - tac.data[a]).collect();
             skat_pvalue(&score_c, &phi_c, None)?
         } else {
@@ -1878,7 +1883,10 @@ fn skato(t: &Tester, reg: &Region, out: &RegionOut, weight: &[f64], threads: usi
             let d = if kk == 1 { beta1 = !exact; Some(diag_one(phi_c[0], exact, &|| name_of(jm))?) } else { None };
             skat_pvalue(&score_c, &phi_c, d)?
         };
-        Ok((un, Some(cond), if ur_unset { Some(SkFix::UrWeight) } else { None }, beta1))
+        let mut fixes = Vec::new();
+        if ur_unset { fixes.push(SkFix::UrWeight); }
+        if phi_fix { fixes.push(SkFix::PhiCond); }
+        Ok((un, Some(cond), fixes, beta1))
     };
     // the tests of the cells, each on its own, shared among the threads
     let jobs: Vec<usize> = (0..plan.len()).filter(|&c| plan[c].2.is_some()).collect();
@@ -1909,11 +1917,11 @@ fn skato(t: &Tester, reg: &Region, out: &RegionOut, weight: &[f64], threads: usi
     let mut corrected = Vec::new();
     for (c, (j, mm, _)) in plan.iter().enumerate() {
         let res = match done[c].take() {
-            Some(r) => { let r = r?; last = Some(r); r }
-            None => { let Some(r) = last else { return Err("object 'resultDF' not found".to_string()) }; r }
+            Some(r) => { let r = r?; last = Some(r.clone()); r }
+            None => { let Some(r) = last.clone() else { return Err("object 'resultDF' not found".to_string()) }; r }
         };
         // the cell's own test, or the test before it that R repeats in it: named either way
-        if let Some(f) = res.2 { corrected.push((f, rows.len())); }
+        for &f in &res.2 { corrected.push((f, rows.len())); }
         if res.3 { corrected.push((SkFix::Beta1, rows.len())); }
         cells.push(j * q_maf + mm);
         let ((p, beta, se), cond, _, _) = res;
@@ -1941,7 +1949,7 @@ fn skato(t: &Tester, reg: &Region, out: &RegionOut, weight: &[f64], threads: usi
             cond = Some([p_skato, p_burden, p_skat]);
         }
         // the Cauchy line combines the conditional p-values a corrected weight changed
-        if corrected.iter().any(|c: &(SkFix, usize)| c.0 == SkFix::UrWeight) { corrected.push((SkFix::Cauchy, rows.len())); }
+        if corrected.iter().any(|c: &(SkFix, usize)| matches!(c.0, SkFix::UrWeight | SkFix::PhiCond)) { corrected.push((SkFix::Cauchy, rows.len())); }
         rows.push(SkRow::Cauchy { p: [cct, p_burden, p_skat], cond });
         text = true;
     }
@@ -1962,7 +1970,7 @@ fn sk_num(x: f64, text: bool) -> String {
 /// The corrected tests of a chunk of SKAT-O regions, announced as their lines are written: the
 /// region, the group and the cut-off as the region file prints them ("Cauchy NA" for the
 /// Cauchy line). Returns the counts by kind.
-fn sk_notes(regions: &[SkRegion], counts: &mut [usize; 3]) {
+fn sk_notes(regions: &[SkRegion], counts: &mut [usize; 4]) {
     let text = regions.iter().any(|r| r.text);
     for r in regions {
         for &(f, k) in &r.corrected {
@@ -2159,7 +2167,7 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Opti
     let mut temp: Option<String> = None;
     let mut list: Option<Vec<Region>> = None;
     let mut line_at = 0usize;
-    let (mut n_done, mut n_markers, mut n_corrected, mut n_corrected_sk) = (0usize, 0usize, 0usize, [0usize; 3]);
+    let (mut n_done, mut n_markers, mut n_corrected, mut n_corrected_sk) = (0usize, 0usize, 0usize, [0usize; 4]);
     let n_er = std::cell::Cell::new(0usize);
     // SKAT-O without the fast test, on several threads: the regions are read and their markers
     // tested one after the other, and the SKAT-O part of a few regions (`skato()`) runs side by

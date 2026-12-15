@@ -42,7 +42,7 @@ Already reported by others, or fixed upstream:
 | `--idstoIncludeFile` with a PLINK 2 fileset selects nothing (10.2) | already reported by others: saigegit/SAIGE#215 |
 | A buffer read before it is written: values of the first samples changed between runs (3.3, 9) | fixed upstream in 1.5.3 (saigegit/SAIGE#208) |
 | `--is_fastTest` switched off without a message (11) | fixed upstream in 1.5.4: it is switched on only when it can run, with a message |
-| `Phi_cond = Phi - diag(VarMatAdjCond)` of the binary conditional SKAT-O test (14.3) | fixed upstream in 1.5.4 (pull request saigegit/SAIGE#219) |
+| `Phi_cond = Phi - diag(VarMatAdjCond)` of the binary conditional SKAT-O test (14.3) | fixed upstream in 1.5.4 (pull request saigegit/SAIGE#219); corrected in the default mode here from 0.11.0 |
 
 Not reported: `--nThreads` that does not hold the threads, and step 1 results that change with
 the threads in the seventh digit (3.2, 9: time and last digits, no discrete result); a second
@@ -971,9 +971,9 @@ tests, `SAIGE.Region()` (R/SAIGE_SPATest_Region.R) for SKAT-O. Reproduced, in SA
   `pinv()` (`VarInvMat_G2_cond_scaled`, through `dgesdd`, fast_core 0.23.0), and
   `Phi_cond = re_phi$val - diag(VarMatAdjCond)`: R recycles the vector down the columns, so
   every element of row `a` loses the `a`-th diagonal element of `VarMatAdjCond`, not only the
-  diagonal. Reproduced as R computes it. **Upstream:** fixed upstream in 1.5.4 (pull request
-  saigegit/SAIGE#219, 10 December 2026: `Phi_cond = Phi - VarMatAdjCond`); not yet corrected
-  in the default mode here.
+  diagonal. `--exact` reproduces it as R computes it; the default mode corrects it (below).
+  **Upstream:** fixed upstream in 1.5.4 (pull request saigegit/SAIGE#219, 10 December 2026:
+  `Phi_cond = Phi - VarMatAdjCond`).
 * `--is_fastTest=TRUE` is switched off with SAIGE's message, as for the single-variant tests.
   `--weights_for_condition` weights the conditioning markers here, and only here.
 
@@ -1024,6 +1024,20 @@ matched to its line as a string.
   that cohort (378 at 400,000 people, 359 at 800,000) 134 and 156 need more than 16 GB and 50 and
   72 more than 1 TB (the largest 173 TB and 1.1 PB). SAIGE cannot run quantitative SKAT-O with
   conditioning on such data; saige_fast can.
+* **`Phi_cond` of a conditional SKAT-O test of a binary trait** (from 0.11.0). The default mode
+  subtracts the whole matrix, `Phi_cond = Phi - VarMatAdjCond`, as SAIGE 1.5.4 does
+  (saigegit/SAIGE#219, the helper `get_Phi_cond()`); every other operation stays in SAIGE
+  1.5.3's order. For a cell of one marker the two forms are the same number, so only cells of
+  more than one marker (`Number_rare`, plus one if the cell has ultra-rare markers) change:
+  `Note: the SKAT-O test of <region> <group> <cut-off>: Phi_cond is Phi minus the whole matrix
+  VarMatAdjCond, ...` for every such test, for a cell that repeats it and for the Cauchy line of
+  its region. It changes the SKAT-O columns `_cond` (the p-values, `BETA_Burden_cond`,
+  `SE_Burden_cond`) and that Cauchy line only; the quantitative test never had the error.
+  `--exact` gives SAIGE 1.5.3's values. A test can carry this Note and that of the weight `w0`.
+  Checked against SAIGE 1.5.3 with only the change of #219 applied (docs/VALIDATION.md,
+  section 11): the lines it changes are exactly the lines named, and the values agree to a
+  relative 1.9e-9 (9.0e-7 in the combined SKAT-O p-values, which come from R's numerical
+  integration: the same bounds as between 0.10.0 and the unchanged SAIGE of the same build).
 
 **Upstream:** the weight `w0`: reported, saigegit/SAIGE#225; the BURDEN effect of one marker: reported, saigegit/SAIGE#226 (both 15 December 2026). Both are
-unchanged on the head of SAIGE, which fixed the binary `Phi_cond` beside them but not these. The conditional saddlepoint approximation: as in 14.2.
+unchanged on the head of SAIGE, which fixed the binary `Phi_cond` beside them but not these. The conditional saddlepoint approximation: as in 14.2. `Phi_cond`: fixed upstream in 1.5.4, not reported.

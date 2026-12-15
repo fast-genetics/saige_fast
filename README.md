@@ -236,7 +236,7 @@ before written ([docs/SAIGE_NOTES.md](docs/SAIGE_NOTES.md), 14.2).
 
 **The set tests with `--condition`.** The same correction reaches the rows of
 `.singleAssoc.txt` and the conditional BURDEN tests of a binary trait (`Note: the BURDEN test
-of <region> <group> <cut-off>: ...`). Two more errors of SAIGE are in the conditional SKAT-O
+of <region> <group> <cut-off>: ...`). Three more errors of SAIGE are in the conditional SKAT-O
 test, each corrected with a line `Note:` per test, and per line that changes with it: a cell that
 repeats it at a higher cut-off, the Cauchy line of the region ([docs/SAIGE_NOTES.md](docs/SAIGE_NOTES.md), 14.3):
 
@@ -253,8 +253,12 @@ repeats it at a higher cut-off, the Cauchy line of the region ([docs/SAIGE_NOTES
   regions, which needed 630 GB, and 50 of the 378 such tests would need more than 1 TB.
   saige_fast divides by `Phi`, as the test without conditioning does. The p-values are not
   affected.
+* For a binary trait SAIGE 1.5.3 computes `Phi_cond = Phi - diag(VarMatAdjCond)`: R recycles
+  the diagonal down the columns, so every element of a row loses that row's diagonal element.
+  SAIGE fixed it in 1.5.4 (saigegit/SAIGE#219); saige_fast subtracts the whole matrix, as 1.5.4
+  does. Every SKAT-O test of more than one marker of a binary trait is affected.
 
-`--exact` gives SAIGE's values for both, and stops with R's message `cannot allocate vector
+`--exact` gives SAIGE 1.5.3's values for all three, and stops with R's message `cannot allocate vector
 of size ... Gb` where SAIGE's identity matrix would need more than 64 GiB (SAIGE's own limit
 is the memory of its machine).
 
