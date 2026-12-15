@@ -1,0 +1,4 @@
+#!/bin/bash
+set -eu
+root="$1"; shift
+exec bwrap --unshare-all --die-with-parent --ro-bind /usr /usr --symlink usr/lib /lib --symlink usr/lib64 /lib64 --symlink usr/bin /bin --dev /dev --proc /proc --tmpfs /tmp --dir /review --ro-bind "$PWD/../saige_fast-0.11.0" /review/saige_fast --ro-bind "$PWD/in" /review/in --ro-bind "$PWD/ref" /review/ref --bind "$PWD/$root" "/review/$root" --chdir /review --clearenv --setenv PATH /review:/usr/local/bin:/usr/bin:/bin --setenv LC_ALL C.UTF-8 --setenv HOME /tmp /review/saige_fast "$@"

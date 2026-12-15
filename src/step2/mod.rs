@@ -35,6 +35,7 @@ pub const HELP: &str = "  saige_fast SPAtests <genotype file> --GMMATmodelFile=<
       --bgenFile=<.bgen> --bgenFileIndex=<.bgen.bgi> [--sampleFile] BGEN with the index of bgenix
       --vcfFile=<.vcf.gz> --vcfFileIndex=<.vcf.gz.csi> --vcfField=GT|DS (DS)   a bgzip-compressed VCF with a CSI index; needs --chrom
       --savFile=<.sav> --savFileIndex=<.sav.s1r> --vcfField=GT|DS (DS)         a SAV file with its S1R index; needs --chrom
+      With several inputs, SAIGE uses the first in this order: BGEN, VCF, SAV, BED, PGEN.
       The other options have SAIGE's names and defaults:
       --AlleleOrder=alt-first|ref-first (alt-first), --chrom, --LOCO (TRUE), --minMAF (0), --minMAC (0.5),
       --maxMissing (0.15), --minInfo (0), --impute_method=best_guess|mean|minor, --SPAcutoff (2),
@@ -317,6 +318,19 @@ pub struct Opts {
     pub exact: bool,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Input { Bgen, Vcf, Bed, Pgen }
+
+impl Opts {
+    /// `checkGenoInput()` in Geno.R. VCF and SAV share a reader, which tries VCF first.
+    fn input(&self) -> Input {
+        if !self.bgen.is_empty() { Input::Bgen }
+        else if !self.vcf.is_empty() || !self.sav.is_empty() { Input::Vcf }
+        else if !self.bed.is_empty() { Input::Bed }
+        else { Input::Pgen }
+    }
+}
+
 fn logical(v: &str, name: &str) -> Result<bool, String> {
     match v { "TRUE" | "T" | "true" | "True" => Ok(true), "FALSE" | "F" | "false" | "False" => Ok(false), _ => Err(format!("--{name}={v}: TRUE or FALSE is needed")) }
 }
@@ -442,36 +456,118 @@ fn read_bim(path: &str) -> Result<Vec<BimLine>, String> {
     Ok(v)
 }
 
-/// The markers to test in SAIGE's order: `setGenoInput()` sorts the table by the marker ID
-/// and `SPAGMMATtest()` then by chromosome and position (ties keep the order of the IDs);
-/// chromosomes are compared as numbers when every one is a whole number, as text otherwise.
-pub(crate) fn marker_order(bim: &[BimLine], o: &Opts) -> Result<Vec<(String, Vec<usize>)>, String> {
+struct PlinkFiles {
+    file: std::fs::File,
+    size: u64,
+    bpm: usize,
+    bim: Vec<BimLine>,
+    n_fam: usize,
+    pos_in_fam: Vec<usize>,
+}
+
+/// Open and check the fileset before any markers are read, including conditioning markers.
+fn open_plink(o: &Opts, m: &Model) -> Result<PlinkFiles, String> {
+    let bim = read_bim(&o.bim)?;
+    let fam_text = std::fs::read_to_string(&o.fam).map_err(|e| format!("cannot read {}: {e}", o.fam))?;
+    let fam_ids: Vec<&str> = fam_text.lines().filter(|l| !l.is_empty()).map(|l| l.split(['\t', ' ']).nth(1).unwrap_or("")).collect();
+    let n_fam = fam_ids.len();
+    let bpm = n_fam.div_ceil(4);
+    let mut file = std::fs::File::open(&o.bed).map_err(|e| format!("cannot read {}: {e}", o.bed))?;
+    let size = file.metadata().map_err(|e| e.to_string())?.len();
+    // A sample-major file can have exactly the expected size. PLINK.cpp checks byte three;
+    // as in step 1, also require the PLINK magic bytes.
+    let mut magic = [0u8; 3];
+    file.read_exact(&mut magic).map_err(|e| format!("cannot read PLINK BED header of {}: {e}", o.bed))?;
+    if magic[..2] != [0x6c, 0x1b] { return Err(format!("{}: invalid PLINK BED header", o.bed)); }
+    if magic[2] != 1 { return Err("The third magic number of the plink bed file is not 00000001. Please use SNP-major plink (plink version >= 1.9) files.".to_string()); }
+    if size != 3 + bpm as u64 * bim.len() as u64 { return Err(format!("{}: its size does not fit {n_fam} samples and {} markers", o.bed, bim.len())); }
+    let mut first: HashMap<&str, usize> = HashMap::with_capacity(n_fam);
+    for (i, id) in fam_ids.iter().enumerate() { first.entry(id).or_insert(i); }
+    let pos_in_fam = m.sample_ids.iter().map(|s| first.get(s.as_str()).copied().ok_or_else(|| "At least one subject requested is not in Plink file.".to_string())).collect::<Result<_, _>>()?;
+    Ok(PlinkFiles { file, size, bpm, bim, n_fam, pos_in_fam })
+}
+
+/// `setGenoInput()` reads a single character column with fread. A double-quoted ID
+/// loses its outer quotes, keeping spaces, separators and doubled quotes inside.
+pub(crate) fn read_marker_ids(path: &str) -> Result<Vec<String>, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("cannot read {path}: {e}"))?;
+    let mut ids = Vec::new();
+    let columns = || format!("'idstoIncludeFile' of {path} should only include one column.");
+    for line in text.trim_start_matches('\u{feff}').lines() {
+        let field = line.trim_matches(' ');
+        if field.is_empty() && ids.is_empty() { continue; }
+        let id = if let Some(quoted) = field.strip_prefix('"') {
+            let inner = quoted.strip_suffix('"').ok_or_else(|| format!("{path}: unterminated quote in idstoIncludeFile"))?;
+            if inner.contains('"') && inner.replace("\"\"", "").replace("\\\"", "").contains('"') { return Err(columns()); }
+            inner
+        } else {
+            if field.contains([' ', '\t', ',', ';', '|']) { return Err(columns()); }
+            field
+        };
+        ids.push(id.to_string());
+    }
+    if ids.is_empty() { return Err(columns()); }
+    Ok(ids)
+}
+
+/// The rows of PLINK's `markerInfo`, keyed by ID. Geno.R reads and checks a range
+/// file but adds no PLINK markers from it. Any markers selected by ID remain.
+fn plink_indices(bim: &[BimLine], o: &Opts) -> Result<(bool, Vec<usize>), String> {
     let numeric = bim.iter().all(|b| !b.chr.is_empty() && b.chr.len() <= 9 && b.chr.bytes().all(|c| c.is_ascii_digit()));
-    let chr_text = |b: &BimLine| -> String { if numeric { b.chr.parse::<u64>().unwrap().to_string() } else { b.chr.clone() } };
     let mut idx: Vec<usize> = (0..bim.len()).collect();
-    if !o.chrom.is_empty() { idx.retain(|&i| chr_text(&bim[i]) == o.chrom); }
-    idx.sort_by(|&a, &b| bim[a].id.as_bytes().cmp(bim[b].id.as_bytes()));
-    if !o.ranges_file.is_empty() {
-        // SAIGE applies ranges to VCF input only and is left without markers for a PLINK fileset
-        idx.clear();
-    } else if !o.ids_file.is_empty() {
-        let text = std::fs::read_to_string(&o.ids_file).map_err(|e| format!("cannot read {}: {e}", o.ids_file))?;
-        let want: std::collections::HashSet<&str> = text.lines().map(|l| l.trim()).filter(|l| !l.is_empty()).collect();
+    if !o.chrom.is_empty() { idx.retain(|&i| bim[i].chrom(numeric) == o.chrom); }
+    if !o.ids_file.is_empty() {
+        let want: std::collections::HashSet<String> = read_marker_ids(&o.ids_file)?.into_iter().collect();
         idx.retain(|&i| want.contains(bim[i].id.as_str()));
     }
+    if !o.ranges_file.is_empty() {
+        let text = std::fs::read_to_string(&o.ranges_file).map_err(|e| format!("cannot read {}: {e}", o.ranges_file))?;
+        let first = text.lines().find(|l| !l.trim().is_empty()).unwrap_or("");
+        let cols = if first.contains(['\t', ',', ';', '|']) { first.split(['\t', ',', ';', '|']).count() } else { first.split_whitespace().count() };
+        if cols != 3 { return Err("rangestoIncludeFile should only include three columns.".to_string()); }
+        if o.ids_file.is_empty() { idx.clear(); }
+    }
+    idx.sort_by(|&a, &b| bim[a].id.as_bytes().cmp(bim[b].id.as_bytes()));
+    Ok((numeric, idx))
+}
+
+impl BimLine {
+    fn chrom(&self, numeric: bool) -> String {
+        if numeric { self.chr.parse::<u64>().unwrap().to_string() } else { self.chr.clone() }
+    }
+}
+
+/// Both kinds of test look up conditioning markers in the same filtered table as the tests.
+fn lookup_plink(bim: &[BimLine], o: &Opts, indices: impl Iterator<Item = usize>) -> Result<Vec<u64>, String> {
+    if bim.iter().all(|b| !b.id.is_empty() && b.id.bytes().all(|c| c.is_ascii_digit() || c == b'.' || c == b'-')) {
+        return Err("--condition with a PLINK fileset whose marker IDs are all numbers is not ported: R reads them as numbers, and the merge with the names of --condition is not the one of text".to_string());
+    }
+    cond::lookup(&o.condition, indices.map(|i| (bim[i].id.as_str(), i as u64)))
+}
+
+/// The PLINK 2 reader also uses the order of the single-marker tests.
+pub(crate) fn marker_order(bim: &[BimLine], o: &Opts) -> Result<Vec<(String, Vec<usize>)>, String> {
+    let (numeric, idx) = plink_indices(bim, o)?;
+    Ok(by_position(bim, o, numeric, idx))
+}
+
+/// `SPAGMMATtest()` sorts by chromosome and position after the conditioning lookup.
+/// Ties keep the order of the IDs. Chromosomes are compared as numbers when every
+/// one is a whole number, as text otherwise.
+fn by_position(bim: &[BimLine], o: &Opts, numeric: bool, mut idx: Vec<usize>) -> Vec<(String, Vec<usize>)> {
     if numeric {
         idx.sort_by(|&a, &b| (bim[a].chr.parse::<u64>().unwrap(), bim[a].pos).cmp(&(bim[b].chr.parse::<u64>().unwrap(), bim[b].pos)));
     } else {
         idx.sort_by(|&a, &b| (bim[a].chr.as_bytes(), bim[a].pos).cmp(&(bim[b].chr.as_bytes(), bim[b].pos)));
     }
-    if o.loco { idx.retain(|&i| chr_text(&bim[i]) == o.chrom); }
+    if o.loco { idx.retain(|&i| bim[i].chrom(numeric) == o.chrom); }
     // splitMarker: chunks within each chromosome, the chromosomes in their order of first appearance
     let mut groups: Vec<(String, Vec<usize>)> = Vec::new();
     for &i in &idx {
-        let c = chr_text(&bim[i]);
+        let c = bim[i].chrom(numeric);
         match groups.iter_mut().find(|g| g.0 == c) { Some(g) => g.1.push(i), None => groups.push((c, vec![i])) }
     }
-    Ok(groups)
+    groups
 }
 
 /// What the tests of one marker write, and whether the Firth estimate was made for it (and
@@ -1217,26 +1313,16 @@ pub fn run(a: HashMap<String, String>) -> Result<(), String> {
     // SPAGMMATtest(): conditioning switches the fast test off
     let fast_off = !o.condition.is_empty() && fast;
     if fast_off { fast = false; }
-    if o.bed.is_empty() { return source::run(&o, &m, &ratios, cate_max, sigma.as_ref(), fast, fast_off, t0); }
-    let bim = read_bim(&o.bim)?;
-    // the samples of the model in the fileset
-    let fam_text = std::fs::read_to_string(&o.fam).map_err(|e| format!("cannot read {}: {e}", o.fam))?;
-    let fam_ids: Vec<&str> = fam_text.lines().filter(|l| !l.is_empty()).map(|l| l.split(['\t', ' ']).nth(1).unwrap_or("")).collect();
-    let mut first: HashMap<&str, usize> = HashMap::with_capacity(fam_ids.len());
-    for (i, id) in fam_ids.iter().enumerate() { first.entry(id).or_insert(i); }
-    let pos_in_fam: Vec<usize> = m.sample_ids.iter().map(|s| first.get(s.as_str()).copied().ok_or_else(|| "At least one subject requested is not in Plink file.".to_string())).collect::<Result<_, _>>()?;
-    let bpm = (fam_ids.len() + 3) / 4;
-    let groups = marker_order(&bim, &o)?;
-    let mut bed = std::fs::File::open(&o.bed).map_err(|e| format!("cannot read {}: {e}", o.bed))?;
-    let size = bed.metadata().map_err(|e| e.to_string())?.len();
-    if size != 3 + (bpm as u64) * (bim.len() as u64) { return Err(format!("{}: its size does not fit {} samples and {} markers", o.bed, fam_ids.len(), bim.len())); }
+    if o.input() != Input::Bed { return source::run(&o, &m, &ratios, cate_max, sigma.as_ref(), fast, fast_off, t0); }
+    let PlinkFiles { file: mut bed, size, bpm, bim, pos_in_fam, .. } = open_plink(&o, &m)?;
+    let (numeric, indices) = plink_indices(&bim, &o)?;
     let group: Vec<u8> = (0..m.n).map(|i| if !m.binary { 0 } else if m.y[i] == 1.0 { 1 } else if m.y[i] == 0.0 { 0 } else { 2 }).collect();
     // SAIGE's place in the file: it starts after the three leading bytes and moves as PLINK.cpp
     // seeks, through the conditioning markers first and then the markers tested
     let mut at: u64 = 3;
     let cond = if o.condition.is_empty() { None } else {
         cond::announce(fast_off);
-        let gis = cond::lookup_plink(&bim, &o)?;
+        let gis = lookup_plink(&bim, &o, indices.iter().copied())?;
         cond::check_weights(&o, gis.len())?;
         let mut raw = vec![0u8; bpm];
         let mut vars = Vec::with_capacity(gis.len());
@@ -1248,6 +1334,7 @@ pub fn run(a: HashMap<String, String>) -> Result<(), String> {
         let ctx0 = Ctx { m: &m, o: &o, ratios: &ratios, cate_max: cate_max.clone(), pos_in_fam: &pos_in_fam, group: &group, tol1: fast_libm::pow(f64::EPSILON, 0.25), sigma: sigma.as_ref(), fast, cond: None };
         Some(cond::build(&ctx0, vars, gis.len())?)
     };
+    let groups = by_position(&bim, &o, numeric, indices);
     let ctx = Ctx { m: &m, o: &o, ratios: &ratios, cate_max, pos_in_fam: &pos_in_fam, group: &group, tol1: fast_libm::pow(f64::EPSILON, 0.25), sigma: sigma.as_ref(), fast, cond: cond.as_ref() };
     let file = std::fs::File::create(&o.out).map_err(|_| format!("Output file {} can't be opened\n", o.out))?;
     let mut out = std::io::BufWriter::with_capacity(1 << 20, file);

@@ -2,7 +2,7 @@
 //! Step 2 on genotype files that hold dosages (PGEN, BGEN, VCF, SAV): a reader hands over one
 //! marker after the other, as SAIGE's `Unified_getOneMarker` does, and the tests are those of
 //! the PLINK path (`Ctx::marker_dosage`).
-use super::{header, Ctx, Line, Model, Opts, Ratios, Variant, Work};
+use super::{header, Ctx, Input, Line, Model, Opts, Ratios, Variant, Work};
 use std::io::Write;
 
 /// A genotype file opened as SAIGE's `setGenoInput()` opens it.
@@ -52,10 +52,12 @@ fn keep_values(g: Vec<f64>) { SPARE.with(|s| *s.borrow_mut() = g); }
 
 /// `setGenoInput()` for the formats other than PLINK: which reader, with SAIGE's checks.
 pub fn open(o: &Opts, m: &Model) -> Result<Box<dyn Source>, String> {
-    if !o.pgen.is_empty() { return super::pgen::open(o, &m.sample_ids); }
-    if !o.bgen.is_empty() { return super::bgen::open(o, &m.sample_ids); }
-    if !o.vcf.is_empty() || !o.sav.is_empty() { return super::vcf::open(o, &m.sample_ids); }
-    Err("a genotype file is required: --bedFile, --pgenPrefix, --bgenFile, --vcfFile or --savFile".to_string())
+    match o.input() {
+        Input::Bgen => super::bgen::open(o, &m.sample_ids),
+        Input::Vcf => super::vcf::open(o, &m.sample_ids),
+        Input::Pgen => super::pgen::open(o, &m.sample_ids),
+        Input::Bed => Err("a PLINK 1 fileset requires the BED reader".to_string()),
+    }
 }
 
 /// The tests over a source of dosages, written as SAIGE writes its result file.
@@ -68,7 +70,7 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Opti
     // the conditioning markers, before the result file is opened
     let cond = if o.condition.is_empty() { None } else {
         super::cond::announce(fast_off);
-        if !o.bgen.is_empty() { return Err(super::cond::BGEN_FAILS.to_string()); }
+        if o.input() == Input::Bgen { return Err(super::cond::BGEN_FAILS.to_string()); }
         let q = src.cond_lookup(o)?;
         super::cond::check_weights(o, q)?;
         let vars = src.cond_read(o, q)?;

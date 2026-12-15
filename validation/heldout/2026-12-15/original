@@ -1,0 +1,4 @@
+#!/bin/bash
+set -eu
+v="$1"; shift
+exec bwrap --unshare-all --die-with-parent --ro-bind "$PWD/../root$v" / --proc /proc --dev /dev --tmpfs /tmp --bind "$PWD" /review --chdir /review --clearenv --setenv PATH /app/.pixi/envs/default/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin --setenv LC_ALL C.UTF-8 --setenv LANG C.UTF-8 --setenv HOME /tmp --setenv R_LIBS_USER /nonexistent --setenv OMP_NUM_THREADS 1 --setenv OPENBLAS_NUM_THREADS 1 --setenv MKL_NUM_THREADS 1 --setenv CONDA_PREFIX /app/.pixi/envs/default "$@"

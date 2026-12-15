@@ -1,0 +1,32 @@
+Review of the Linux x86_64 release at f24cc10800db4e2d527f795701cedb8c85211c63
+Use the CLI commands named by the scope and the reference API adapter scripts/api.R.
+@ is the root for the original reference runs. Replace MODE in port_args by exact or default.
+Calls run in order. Step 1 consumes the matrix generated in the same mode. A/L/S/V/P and
+Textreme association chains use the corresponding fit in that mode. The other step 2
+calls consume the frozen original models so that a fit error cannot contaminate them.
+Run once per mode. Use --exact on commands supporting the switch, and the sole
+implementation for commands without an exact switch. No workarounds after a failed call.
+The comparison order is exit status, output filenames and bytes, then messages.
+All permanent outputs, including empty files, sample IDs, .index, marker lists, .singleAssoc.txt,
+variance ratios, and .rda, count. Only SAIGE temporary P1Mat and P2Mat chunks and .singleAssoc.txt_temp
+are excluded. Report raw .rda differences, then also check deserialized values, attributes,
+and binary representations of numbers in R to separate storage differences from result errors.
+Additional exports are checked against the original matrix by index or ID, ignoring
+triangle and print layout, with exact float values, all IDs and all stored entries required.
+GCTA uses zero-based indices and FID/IID. GRAB uses ID1, ID2, Value. Rread uses the
+original .mtx read with Matrix and matching dimnames. Rgrm compares against the original
+1.5.1 seeded Gbase files and their returned numeric values and IDs. Rfit calls also
+compare the final .Random.seed and the return type. R tests use the same pinned R runtime.
+Record the complete first differing result in each case as file, line and column or
+first unequal byte (one-based). No numeric tolerances. Also compare default directly
+to exact. Documented corrections or refusal in exact mode still count as raw differences.
+Check each change for the required Note: diagnostics, including counts where promised.
+Compare error text even on exit zero, without R stack frames, startup and package messages, or
+whitespace wrapping. Normalize the output root. Compare the Firth completion lines on
+stdout and the conditional fast-test diagnostic. Check the GRM progress counts on stderr
+(samples, markers, passing markers, candidates and retained pairs) against the original.
+Ignore unpromised R progress, warnings, in-session prints, timestamps, timings and paths.
+Inputs include raw and prepared public and simulated data. The expected outputs of each
+upstream call also serve as the hashed inputs of each dependent call. SHA-256 is used
+throughout. Source script digests identify this review only. The manifest is fixed in
+chat before inspection of any port implementation or test evidence.

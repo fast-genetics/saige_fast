@@ -384,11 +384,12 @@ sizes bracket the true ratio.
 | 800,000 | 32 | quantitative | 80.8 h | 2 h 52 min | 24.2 GB | 24.5 h | 58 min | 39.4 GB | 3.3 * |
 | 800,000 | 32 | binary | 56.8 h | 2 h 6 min | 24.3 GB | 15.9 h | 37 min | 39.4 GB | 3.6 * |
 
-\* Different processors, see "Machines". At 5,000 people all files of both programs (two
-models, two variance ratio files) are the same bytes. Beyond that the models are not
-compared: SAIGE's model on several threads differs from its model on one thread, which is
-what saige_fast gives. With 8 threads at 5,000 people saige_fast needs 38 s and 12 s of wall
-time with the same files.
+\* Different processors, see "Machines". At 5,000 people the uncompressed model streams
+and both variance ratio files matched. With 8 threads at 5,000 people saige_fast took 38 s
+and 12 s of wall time with the same files. For the larger cohorts SAIGE used several
+threads and the full-matrix models were left out of the comparison. At 50,000 people
+one variance ratio was 1.28226735 in SAIGE with 8 threads and 1.28226734 in saige_fast
+([validation, section 6](VALIDATION.md#6-steps-1-and-2-saige-153)).
 
 **Memory.** saige_fast on several threads holds a second copy of the packed genotypes (one
 piece per thread), so it needs more memory than SAIGE at scale: about 1.6 times as much at
@@ -733,6 +734,8 @@ at 800,000 people only the 5 markers. Each program in a container of its own, un
 `/usr/bin/time`, with the fileset copied to local disk first: SAIGE and saige_fast on one
 thread in containers of 2 cores, saige_fast on 32 threads in containers of 32 cores. CPU is
 user plus system time. saige_fast 0.9.0, AMD Zen 3 (family 25, model 1).
+These simulated runs predate the `Phi_cond` correction of 0.11.0. The binary SKAT-O
+comparisons below apply to 0.9.0.
 
 SAIGE cannot run the quantitative SKAT-O test with conditioning on these group files: for a
 cell of one marker it builds an identity matrix of order `Phi` (SAIGE_NOTES.md, 14.3), and 50
@@ -786,11 +789,10 @@ SAIGE's CPU time on one thread, and 1.5 to 3 minutes on 32 threads where SAIGE n
 
 * **Step 1** is where the time of an analysis goes, and it grows with people times markers
   times iterations. saige_fast needs about 4.5 to 5 times less CPU time where the two ran on
-  one machine, and between 3.3 and 6.2 times at 400,000 and 800,000 people where they did
-  not, with every number of the result unchanged. Not more, because the result is held to
-  SAIGE's single-precision sums in SAIGE's order: every pass still visits every genotype
-  twice. At 800,000 people with 32 threads: 58 minutes against SAIGE's 2 hours 52 for a
-  quantitative trait, 37 minutes against 2 hours 6 for a binary one.
+  one machine, and between 3.3 and 6.2 times at 400,000 and 800,000 simulated people on
+  different processors. The full-matrix model comparison covered 5,000 people only.
+  At 800,000 people with 32 threads, saige_fast took 58 minutes against SAIGE's 2 hours 52
+  for a quantitative trait, and 37 minutes against 2 hours 6 for a binary one.
 * **Step 2** costs on one thread nearly what SAIGE's costs once the cohort is large (1.2
   times less CPU at 50,000 people): both programs spend the time on the same sums over the
   carriers of each marker, and SAIGE's C++ does that well. What saige_fast adds is that the

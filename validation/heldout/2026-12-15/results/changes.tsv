@@ -1,0 +1,9 @@
+mode	case	changes
+exact	Mnotfound	exit 101 -> 1 | changed error
+exact	Mconstant	exit 0 -> 1 | out.rda byte 1: 1f8b080000000000 -> EOF | out.varianceRatio.txt line 1 field 1 byte 1: '0.999953459776895 null 1' -> EOF | changed error
+exact	Hcutvcf	changed error
+exact	Rfast	changed firth
+default	Mnotfound	exit 101 -> 1 | changed error
+default	Mconstant	exit 0 -> 1 | out.rda byte 1: 1f8b080000000000 -> EOF | out.varianceRatio.txt line 1 field 1 byte 1: '0.999953459776895 null 1' -> EOF | changed error
+default	Hcutvcf	changed error
+default	Rfast	changed firth

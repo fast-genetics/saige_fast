@@ -219,11 +219,6 @@ fn one_column(path: &str, what: &str) -> Result<Option<Vec<String>>, String> {
     Ok(Some(lines.into_iter().map(|l| l.to_string()).collect()))
 }
 
-/// The IDs of `--idstoIncludeFile`.
-fn read_ids(path: &str) -> Result<Vec<String>, String> {
-    one_column(path, "idstoIncludeFile")?.ok_or_else(|| format!("'idstoIncludeFile' of {path} should only include one column."))
-}
-
 /// The first line of `--rangestoIncludeFile`: SAIGE uses no other for BGEN.
 fn read_range(path: &str) -> Result<(String, f64, f64), String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("rangestoIncludeFile {path} cannot be read ({e})"))?;
@@ -373,7 +368,7 @@ pub(crate) fn open_bgen(o: &Opts, model_ids: &[String]) -> Result<Bgen, String> 
     for (i, s) in model_ids.iter().enumerate() { in_model.entry(s.as_str()).or_insert(i as i64); }
     let pos_in_model: Vec<i64> = samples.iter().map(|s| in_model.get(s.as_str()).copied().unwrap_or(-1)).collect();
     // the include files, which setGenoInput reads after the genotype file is set
-    let ids = if o.ids_file.is_empty() { None } else { Some(read_ids(&o.ids_file)?) };
+    let ids = if o.ids_file.is_empty() { None } else { Some(super::read_marker_ids(&o.ids_file)?) };
     let range = if o.ranges_file.is_empty() { None } else { Some(read_range(&o.ranges_file)?) };
     let include = match (ids, range) {
         (Some(ids), _) => Include::Ids(ids.into_iter().map(String::into_bytes).collect()),

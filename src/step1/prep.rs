@@ -135,6 +135,17 @@ pub fn prepare(frame: &mut Frame, o: &PrepOpts, pheno_col: &str, log: &mut Vec<S
     };
     // modwitcov: the fit with the covariates
     let modwitcov = glm_fit(&full.m, &frame.y, None, None, family)?;
+    // glm accepts proportions. fitNULLGLMM also checks the sorted distinct outcomes
+    // in dataMerge_sort, after complete cases, sample selection and the genotype merge.
+    if o.binary {
+        if frame.y.iter().all(|&y| y == 0.0) {
+            // R's uniqPheno[2] is NA when the only value is zero.
+            return Err("missing value where TRUE/FALSE needed (binary phenotype has no cases)".to_string());
+        }
+        if !frame.y.contains(&0.0) || frame.y.iter().any(|&y| y != 0.0 && y != 1.0) {
+            return Err("ERROR! phenotype value needs to be 0 or 1 \n".to_string());
+        }
+    }
     let (x, xorig, offset, covoffset, fit0) = if is_covariate_offset {
         let p = full.names.len();
         let rest = Matrix::new(n, p - 1, full.m.data[n..].to_vec());

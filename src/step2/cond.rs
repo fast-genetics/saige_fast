@@ -5,7 +5,7 @@
 //! tested marker (the block `if(t_isCondition)` of `SAIGEClass::getMarkerPval()`), as SAIGE
 //! 1.5.3 computes them.
 use super::num::{boost_qnorm, chisq1_sf, fmt_e6, fmt_logp, gemv};
-use super::{spa, BimLine, Ctx, Opts, Score, Variant, Work};
+use super::{spa, Ctx, Opts, Score, Variant, Work};
 use fast_openblas::v0334 as ob;
 use fast_rlib::nmath::{pchisq, qnorm};
 use std::collections::HashMap;
@@ -61,47 +61,11 @@ pub struct FastParts { pub g_nb: Vec<f64>, pub mu_nb: Vec<f64>, pub na_mu: f64, 
 /// `unlist(strsplit(condition, ","))`.
 pub fn tokens(condition: &str) -> Vec<String> { super::region::rsplit(condition, &[','], false) }
 
-/// R's `as.numeric()` of a text (`R_strtod`, the whole text after the spaces around it), `None`
-/// where R warns (and the script then stops): an empty text is NA; decimal numbers (an
-/// exponent mark without digits counts as none), hexadecimal ones, Inf, infinity and NaN.
+/// `convertoNumeric` catches the warning from R's `as.numeric()`. Use the same
+/// `R_strtod` as the set tests, including fractional hexadecimal weights and binary exponents.
 fn r_as_numeric(s: &str) -> Option<f64> {
-    let t = s.trim_matches(|c: char| c == ' ' || ('\t'..='\r').contains(&c));
-    if t.is_empty() { return Some(f64::NAN); }
-    let (neg, body) = match t.as_bytes()[0] { b'-' => (true, &t[1..]), b'+' => (false, &t[1..]), _ => (false, t) };
-    let lower = body.to_ascii_lowercase();
-    let b = lower.as_bytes();
-    let digits = |i: &mut usize, hex: bool| -> usize { let s0 = *i; while *i < b.len() && (if hex { b[*i].is_ascii_hexdigit() } else { b[*i].is_ascii_digit() }) { *i += 1; } *i - s0 };
-    let v = if lower == "nan" { f64::NAN } else if lower == "inf" || lower == "infinity" { f64::INFINITY }
-    else if let Some(h) = lower.strip_prefix("0x") {
-        let mut i = 2;
-        let n_int = digits(&mut i, true);
-        let mut n_frac = 0;
-        if i < b.len() && b[i] == b'.' { i += 1; n_frac = digits(&mut i, true); }
-        if n_int + n_frac == 0 { return None; }
-        if i < b.len() && b[i] == b'p' { i += 1; if i < b.len() && (b[i] == b'+' || b[i] == b'-') { i += 1; } digits(&mut i, false); }
-        if i != b.len() { return None; }
-        let mut v = 0.0f64;
-        for c in h.bytes().take_while(|c| c.is_ascii_hexdigit()) { v = v * 16.0 + (c as char).to_digit(16).unwrap() as f64; }
-        v
-    } else {
-        let mut i = 0;
-        let n_int = digits(&mut i, false);
-        let mut n_frac = 0;
-        if i < b.len() && b[i] == b'.' { i += 1; n_frac = digits(&mut i, false); }
-        if n_int + n_frac == 0 { return None; }
-        let mant = &lower[..i];
-        let mut exp = String::new();
-        if i < b.len() && b[i] == b'e' {
-            i += 1;
-            let s0 = i;
-            if i < b.len() && (b[i] == b'+' || b[i] == b'-') { i += 1; }
-            if digits(&mut i, false) > 0 { exp = lower[s0..i].to_string(); }
-        }
-        if i != b.len() { return None; }
-        let text = if exp.is_empty() { mant.to_string() } else { format!("{mant}e{exp}") };
-        text.parse::<f64>().unwrap_or(0.0)
-    };
-    Some(if neg { -v } else { v })
+    let (value, warning) = fast_rstats::text::as_numeric(s.as_bytes())?;
+    (!warning).then_some(value)
 }
 
 /// `convertoNumeric(strsplit(weights_for_condition, ",")[[1]], "weights_for_condition")`.
@@ -123,27 +87,6 @@ pub fn lookup<'a>(ids: &[String], rows: impl Iterator<Item = (&'a str, u64)>) ->
         return Err(format!("{} conditioning markers are not found in the geno file. Please Check.\n", ids.len() as i64 - gis.len() as i64));
     }
     Ok(gis)
-}
-
-/// The conditioning markers of a PLINK fileset: R's table (`fread` of the marker file, the
-/// markers of `--chrom`, those of `--idstoIncludeFile`, none with `--rangestoIncludeFile`).
-pub(crate) fn lookup_plink(bim: &[BimLine], o: &Opts) -> Result<Vec<u64>, String> {
-    if bim.iter().all(|b| !b.id.is_empty() && b.id.bytes().all(|c| c.is_ascii_digit() || c == b'.' || c == b'-')) {
-        return Err("--condition with a PLINK fileset whose marker IDs are all numbers is not ported: R reads them as numbers, and the merge with the names of --condition is not the one of text".to_string());
-    }
-    let numeric = bim.iter().all(|b| !b.chr.is_empty() && b.chr.len() <= 9 && b.chr.bytes().all(|c| c.is_ascii_digit()));
-    let want: Option<std::collections::HashSet<String>> = if o.ids_file.is_empty() { None } else {
-        let text = std::fs::read_to_string(&o.ids_file).map_err(|e| format!("cannot read {}: {e}", o.ids_file))?;
-        Some(text.lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect())
-    };
-    let ranges = !o.ranges_file.is_empty();
-    let rows = bim.iter().enumerate().filter(|(_, b)| {
-        if ranges { return false; }
-        let chr = if numeric { b.chr.parse::<u64>().unwrap().to_string() } else { b.chr.clone() };
-        if !o.chrom.is_empty() && chr != o.chrom { return false; }
-        want.as_ref().is_none_or(|w| w.contains(&b.id))
-    }).map(|(i, b)| (b.id.as_str(), i as u64));
-    lookup(&o.condition, rows)
 }
 
 /// `as.character()` of R for the position of the fake second marker: 15 significant digits,

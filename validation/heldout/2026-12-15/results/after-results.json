@@ -1,0 +1,19 @@
+{
+  "ledger_sha256": "3517f3ebf2e7a59b3713e90d002302a980d80c9774e2ea4ec65330871702ed85",
+  "calls": 1292,
+  "exact-vs-ref": {
+    "matches": 1063,
+    "files_or_status_differ": 218,
+    "messages_only_differ": 11
+  },
+  "default-vs-ref": {
+    "matches": 1062,
+    "files_or_status_differ": 223,
+    "messages_only_differ": 7
+  },
+  "default-vs-exact": {
+    "matches": 1247,
+    "files_or_status_differ": 45,
+    "messages_only_differ": 0
+  }
+}

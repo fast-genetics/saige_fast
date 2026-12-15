@@ -37,6 +37,9 @@
         msg <- if (length(at)) paste(sub("^Error: ", "", log[at[1L]:length(log)]), collapse = "\n") else paste(c("saige_fast failed:", log), collapse = "\n")
         stop(msg, call. = FALSE)
     }
+    # A malformed VCF can end a scan early with a successful exit status.
+    for (diagnostic in grep("^Error: ", log, value = TRUE)) warning(diagnostic, call. = FALSE)
+    for (line in grep("^Firth approx was applied to ", log, value = TRUE)) cat(line, "\n", sep = "")
     for (note in sub("^Note: ", "", grep("^Note: ", log, value = TRUE))) message("saige_fast: ", note)
     invisible(log)
 }
