@@ -605,3 +605,58 @@ fn conditioning_in_the_set_tests_gives_the_files_of_saige_except_the_corrected_t
     assert!(n_corrected > 0, "no corrected tests listed");
     assert!(bad.is_empty(), "different from SAIGE 1.5.3: {bad:?}");
 }
+
+/// The exact test of 13 to 20 carriers (validation/step2/cases_small_er.txt; docs/SAIGE_NOTES.md,
+/// section 9). SAIGE 1.5.3 counts the configurations with factorials in `int`, which overflow
+/// from 13 carriers on, and stops or crashes. The default mode gives the files of SAIGE 1.5.3
+/// with only that count corrected (validation/step2/saige_er_count.diff), names every such test
+/// in a `Note:` line and counts them; `--exact` leaves SAIGE 1.5.3's own files (the chunks it
+/// finished) and stops at the marker it stops at. On one and three threads, and on the plain path.
+#[test]
+fn the_exact_test_of_more_than_12_carriers_gives_the_files_of_saige_with_the_count_corrected() {
+    use std::process::Command;
+    let dir = scratch("er");
+    let mut bad = Vec::new();
+    for c in cases("step2/cases_small_er.txt") {
+        let (name, model, stop) = (&c[0], &c[1], &c[2]);
+        let words: Vec<String> = c[3..].iter().map(|w| w.replace("$ER", &format!("{KEY}/er")).replace("$K", KEY)).collect();
+        for exact in [false, true] {
+            let key = format!("{KEY}/er/{name}{}.txt", if exact { "_exact" } else { "" });
+            let want = bytes_of(&key);
+            // the markers SAIGE's fixed count gives a p-value for, of more than 12 carriers
+            let expected_notes: Vec<String> = if exact { vec![] } else {
+                match name.as_str() {
+                    "ds" => vec![("er13", 13), ("er16mix", 16), ("er19", 19)],
+                    "pl" => vec![("rs9_12", 16), ("rs15_120", 13), ("rs17_87", 13)],
+                    _ => panic!("no notes listed for {name}"),
+                }.into_iter().map(|(m, k)| format!("Note: marker {m}: the exact test of {k} carriers")).collect()
+            };
+            for (threads, plain) in [(1, false), (3, false), (1, true)] {
+                let out = format!("{dir}/{name}.txt");
+                let _ = std::fs::remove_file(&out);
+                let _ = std::fs::remove_file(format!("{out}.index"));
+                let run = Command::new(env!("CARGO_BIN_EXE_saige_fast")).arg("SPAtests").args(&words)
+                    .arg(format!("--GMMATmodelFile={KEY}/s1/{model}.rda"))
+                    .arg(format!("--varianceRatioFile={KEY}/s1/{model}.varianceRatio.txt"))
+                    .arg(format!("--nThreads={threads}")).arg(format!("--SAIGEOutputFile={out}"))
+                    .args(exact.then_some("--exact=TRUE"))
+                    .envs(plain.then_some(("SAIGE_FAST_PLAIN", "1"))).output().unwrap();
+                let err = String::from_utf8_lossy(&run.stderr);
+                let what = format!("{name}, {threads} thread(s){}{}", if plain { ", plain" } else { "" }, if exact { ", --exact" } else { "" });
+                if std::fs::read(&out).ok().as_deref() != Some(&want[..]) { bad.push(format!("{what}: the result file")); }
+                if !same_index(&key, &out) { bad.push(format!("{what}: the index file")); }
+                let notes: Vec<String> = err.lines().filter(|l| l.starts_with("Note: marker ")).map(|l| l.split(" carriers").next().unwrap().to_string() + " carriers").collect();
+                if notes != expected_notes { bad.push(format!("{what}: notes {notes:?}")); }
+                if exact {
+                    if run.status.code() != Some(1) || !err.contains(&format!("Error: marker {stop}: the exact test of this variant has more than 12 carriers")) {
+                        bad.push(format!("{what}: not the stop at {stop}: {err}"));
+                    }
+                } else if !run.status.success() || !err.contains(&format!("Note: {} exact tests of more than 12 carriers computed", expected_notes.len())) {
+                    bad.push(format!("{what}: {err}"));
+                }
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(bad.is_empty(), "different from SAIGE 1.5.3: {bad:?}");
+}

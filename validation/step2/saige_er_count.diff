@@ -1,0 +1,35 @@
+diff --git a/src/ER_binary_func.cpp b/src/ER_binary_func.cpp
+index c69c31d9..54018415 100644
+--- a/src/ER_binary_func.cpp
++++ b/src/ER_binary_func.cpp
+@@ -85,9 +85,14 @@ int fact(int n) {
+ }
+ 
+ int n_choose_r(int n, int r){
+-	int comb;
+-	comb = fact(n) / (fact(r) * fact(n-r));	
+-	return(comb);
++	// C(n, r) without factorials: exact in double up to 2^53. A count above INT_MAX is
++	// capped; such a count is above ExactMax and replaced by a resampling count.
++	double comb = 1;
++	for(int i = 1; i <= r; i++){
++		comb = comb * (n - r + i) / i;
++	}
++	comb = std::floor(comb + 0.5);
++	return (comb > 2147483647.0) ? 2147483647 : int(comb);
+ }
+ 
+ 
+@@ -116,10 +121,10 @@ void SKATExactBin_ComputProb_New(arma::uvec & idx, arma::uvec & idxCompVec, arma
+ 		
+ 	//Rcpp::List obj_total = Get_Total_K(k);
+ 	Get_Total_K(k, n_total_k);
+-	n_total = std::accumulate(n_total_k.begin(),n_total_k.end(),0);
++	long long n_total_all = std::accumulate(n_total_k.begin(),n_total_k.end(),0LL);
+ 	//std::vector<int> n_total_k = obj_total["n_total_k"];
+ 	Is_ExactP = true;
+-	if(n_total > NResampling){
++	if(n_total_all > NResampling){
+ 		for(int i = 0; i <= k; i++){
+ 			if(n_total_k[i] > ExactMax){
+ 				n_total_k[i] = int(ceil(NResampling * prob[i]));

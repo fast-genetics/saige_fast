@@ -29,7 +29,7 @@ Errors to report, most severe first, and what became of each:
 | 5 | `SE` from the halved logarithm of an underflowed p-value with `--is_Firth_beta=TRUE` (`R::qnorm(pval/2, 0, 1, false, true)`, line 718 of `src/SAIGE_test.cpp`) | 13 | already reported by others: saigegit/SAIGE#202 and #212 |
 | 6 | One pair of samples is never compared by `createSparseGRM` (`src/SAIGE_fitGLMM_fast.cpp`, line 1841) | 3.1 | reported: saigegit/SAIGE#228 (15 December 2026) |
 | 7 | `--rangestoIncludeFile` on a PLINK 1 or PLINK 2 fileset leaves no markers | 9, 10.2 | reported as a comment on saigegit/SAIGE#207 (15 December 2026): the same block of `R/Geno.R` as the VCF error there, and the fix proposed there would leave PLINK as it is |
-| 8 | The exact test counts with factorials in `int`, wrong from 13 carriers on (`--max_MAC_for_ER` above 12; `fact()` in `src/ER_binary_func.cpp`, line 79) | 9 | already reported by others: saigegit/SAIGE#133 and #139 (users met it with the default settings on dosage data, where the carriers can exceed the allele count) |
+| 8 | The exact test counts with factorials in `int`, wrong from 13 carriers on (`fact()` in `src/ER_binary_func.cpp`, line 79; corrected in the default mode from 0.10.0) | 9 | already reported by others: saigegit/SAIGE#133 and #139 (users met it with the default settings on dosage data, where the carriers can exceed the allele count) |
 
 Already reported by others, or fixed upstream:
 
@@ -334,9 +334,45 @@ written down so that users know.
   saige_fast follows the file position as SAIGE does and stops where SAIGE would read past
   the file. With `--condition` it does go wrong, in every run where the first marker is
   tested: section 14.1.
-* **The exact test counts its configurations with factorials in `int`**, which overflow from
-  13 carriers on. SAIGE's default (`--max_MAC_for_ER=4`) stays far below; saige_fast refuses
-  values above 12.
+* **The exact test counts its configurations with factorials in `int`, which overflow from
+  13 carriers on (corrected in the default mode).** For a binary trait, a marker whose minor
+  allele count is at most `--max_MAC_for_ER` (4) and whose statistic is above `--SPAcutoff`
+  gets SAIGE's exact test (`SKATExactBin_Work`), which goes through the 2^k ways the k
+  carriers can be cases or controls. It counts them by number of cases, C(k, i), as
+  `fact(k) / (fact(i) * fact(k - i))` with `int fact(int n)` (`src/ER_binary_func.cpp`,
+  lines 79 to 91). 13! does not fit in an `int`: from 13 carriers on the counts are wrong, the
+  arrays are made with the wrong sizes, and SAIGE stops with an error such as
+  `vector::_M_range_check: __n (which is 2538) >= this->size() (which is 2538)` or crashes.
+  It writes the chunks of markers it finished, and no line of the chunk with the marker.
+
+  With hard calls the carriers are at most the allele count, so the default stays far below.
+  With dosages they are not: a dosage of at most `--dosage_zerod_cutoff` (0.2) is set to 0
+  only where the allele count is at most `--dosage_zerod_MAC_cutoff` (10), and the allele
+  count is taken before that, so an allele count of 4 can be shared by up to 19 carriers
+  with dosages just above 0.2. That is how users met it at the default settings
+  (saigegit/SAIGE#133 and #139, with this message). On a VCF of dosages made from SAIGE's own
+  example samples SAIGE 1.5.3 and the head (1.5.4) stop the same way.
+
+  The default mode counts C(k, i) exactly and goes through the 2^k configurations up to 20
+  carriers; above 20 SAIGE replaces the enumeration by random resampling (it does from
+  2,000,000 configurations on, that is from 21 carriers), which is not ported, so
+  `--max_MAC_for_ER` above 20 is refused in both modes. Each such test is named by a line
+  `Note: marker <id>: the exact test of <k> carriers ...` on standard error (also a
+  conditioning marker, a pseudo-marker of ultra-rare markers or a BURDEN test of the set
+  tests), with a count at the end. Every value is the one SAIGE 1.5.3 gives with only the
+  count corrected (`validation/step2/saige_er_count.diff`, which computes C(n, r) in
+  double and compares the total in `long long`): on the bundled cases
+  (`validation/step2/cases_small_er.txt`: a VCF of dosages with 4, 12, 13, 16 and 19
+  carriers, and the PLINK fileset with `--max_MAC_for_ER=20`) the files are those bytes, on
+  1 and 3 threads and on the plain path. On SAIGE's example data (5,858 markers of the large
+  fileset with `--max_MAC_for_ER=20`, 7 tests of 13 to 20 carriers; a dosage VCF made from
+  its samples; the set tests with and without `--condition`, whose `.singleAssoc.txt` were
+  compared) every result file is that of the patched SAIGE. `--exact` stops at the first such
+  marker with SAIGE 1.5.3's files: the chunks it finished, and its index file.
+
+  How often: at the default settings only with dosages, for markers whose allele count of at
+  most 4 is spread over more than 12 people with dosages above 0.2. It was not counted on a
+  public imputed panel.
 * **The defaults of the R functions differ from those of the scripts** (`isCovariateOffset`
   is FALSE in `fitNULLGLMM()` and TRUE in `step1_fitNULLGLMM.R`; the count categories of the
   variance ratios start at 10 in step 1 and at 10.5 in `SPAGMMATtest()`). The commands follow

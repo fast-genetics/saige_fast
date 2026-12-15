@@ -353,12 +353,24 @@ PLINK 2, VCF and SAV. What to know (`docs/SAIGE_NOTES.md`, section 14):
   size ... Gb` where SAIGE's identity matrix would need more than 64 GiB; SAIGE's own limit is
   the memory of its machine.
 
+**The exact test of 13 to 20 carriers** (binary traits, `docs/SAIGE_NOTES.md`, section 9).
+SAIGE 1.5.3 counts the configurations of its exact test with factorials in `int`, which
+overflow from 13 carriers on, and stops (`vector::_M_range_check: __n (which is 2538) ...`)
+or crashes (saigegit/SAIGE#133). With dosages this happens at the default settings: a
+dosage of at most 0.2 is zeroed after the allele count is taken, so a count of 4 can have up
+to 19 carriers. The default mode counts them exactly, up to 20 carriers, and writes one line
+`Note: marker <id>: the exact test of <k> carriers ...` per such test (also for a conditioning
+marker, a pseudo-marker or a BURDEN test of the set tests) and a count at the end; the values
+are SAIGE 1.5.3's with only the count corrected. `--exact` stops at the first such marker with
+the chunks SAIGE finished before it. Tell the user when such Notes appear: SAIGE itself would
+not have finished that file.
+
 Refused with a message: BCF files, VCF files that are not compressed with bgzip, `--vcfFilters`,
 more than 25 conditioning markers, `--condition` on a
 PLINK 1 fileset whose marker IDs are all numbers or with `--weights.beta` of fewer than two
 values, `--subSampleFile`, the X chromosome rewrite for males,
 `--is_overwrite_output=FALSE` (no restart from SAIGE's `.index` file; the result file is
-always written anew), `--max_MAC_for_ER` above 12, with `--is_Firth_beta=TRUE` a model of at most
+always written anew), `--max_MAC_for_ER` above 20 (SAIGE resamples at random there), with `--is_Firth_beta=TRUE` a model of at most
 two people and a model without offset whose covariates are named in a way SAIGE's formula
 would read otherwise (not a syntactic R name, `y`, or a name given twice) or are collinear, files of the sparse matrix that R reads by rules not ported here: a file of sample IDs that `fread()` could read as several columns or with quotes (a comma, `|`, `;`, a tab, a quote or a space within an ID), or with control characters or a carriage return within a line, and a matrix file with hexadecimal numbers, quotes in its header or control characters.
 
@@ -522,6 +534,7 @@ Steps 1 and 2:
 | `src/step2/sav.rs` | SAV: the zstd frames, the S1R index, the records of format versions 1 and 2 (sparse vectors, the positional Burrows-Wheeler transform undone) |
 | `tests/step12.rs`, `tests/key/step12/` | the bundled answer key of both steps (SAIGE 1.5.3 on 240 simulated people); `fmt/` the same fileset in the other formats, `s2f/` SAIGE's results on them |
 | `validation/step2/cases_formats.txt`, `cases_small_formats.txt` | the step 2 cases on the other formats (SAIGE's example files; the bundled key) |
+| `validation/step2/cases_small_er.txt`, `make_small_er.py`, `saige_er_count.diff` | the exact test of 13 to 20 carriers (the bundled key, `tests/key/step12/er`): a VCF of dosages and the PLINK fileset, SAIGE 1.5.3's files and those of SAIGE 1.5.3 with only the count corrected (the patch) |
 | `validation/step2/cases_small_cut.txt`, `make_small_cut.py` | the cases on VCF and SAV files that were cut short and on a record with ALT `.`, and what makes their files |
 | `validation/heldout/2026-12-14-condsets/` | the held-out set of the review of conditioning in the set tests (151 calls on simulated data, with its manifest, SAIGE's files, the reviewer's prediction of the corrected tests, `scripts/predict_sets.py`, and `results/`: the first run, 138 of 151, and the rerun after the fix, 151 of 151; `docs/VALIDATION.md`, "Held-out review of conditioning in the set tests"); not to be changed, except its results section |
 | `validation/heldout/2026-12-13-cond/` | the held-out set of the review of conditioning (154 calls on simulated data, with its manifest, SAIGE's files and the reviewer's prediction of the corrected rows, `scripts/predict.py`; `docs/VALIDATION.md`, "Held-out review of conditioning"); not to be changed, except its results section |
@@ -575,8 +588,10 @@ Steps 1 and 2:
   rule for those: the default mode fixes the bug and names every corrected value in a `Note:`
   line (with a count at the end); `--exact` reproduces SAIGE's bytes, or stops with a message
   where they cannot be reproduced. The corrected values have a list made from SAIGE's files
-  and a test that requires exactly that list. So far all are in the conditioning
-  (`docs/SAIGE_NOTES.md`, 14.2 and 14.3). A speed-up must keep every sum in SAIGE's order (the
+  and a test that requires exactly that list. So far they are in the conditioning
+  (`docs/SAIGE_NOTES.md`, 14.2 and 14.3) and the exact test of 13 to 20 carriers (section 9,
+  whose list is the `Note:` lines of `the_exact_test_of_more_than_12_carriers_...` in
+  `tests/step12.rs`). A speed-up must keep every sum in SAIGE's order (the
   tests replay SAIGE's files byte for byte); a change of the arithmetic would be a second,
   named mode with its own validation, not a change of this one.
 * **The threads of step 1** split the markers for the dot products and the samples for the
