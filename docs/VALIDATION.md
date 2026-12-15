@@ -323,7 +323,7 @@ parser, pgenlib and savvy 2.2.0. A case counts as the same when the result file 
 bytes, or, where SAIGE stops with an error, when saige_fast stops too with a non-zero exit
 status.
 
-**What is claimed where SAIGE stops, and what is not.** In the 17 cases of the key below
+**What is claimed where SAIGE stops, and what is not.** In the 23 cases of the key below
 where SAIGE stops, the result file was also left in the same state by both (absent, or with
 the header only). SAIGE writes its results a chunk of markers at a time
 (`--markers_per_chunk`), and for these four formats saige_fast does the same, so a run that
@@ -339,13 +339,27 @@ a run there, section 9).
 
 **The answer key on SAIGE's files** (`validation/step2/cases_formats.txt`, 76 cases):
 
-| Cases | On | How many | Result file the same bytes | SAIGE stops, saige_fast too | Different |
+| Cases | On | How many | Success with identical files | Both stop | Different |
 |---|---|---:|---:|---:|---:|
 | `bgen_` | SAIGE's example BGEN files (`extdata/input`): both traits, imputed data with `--minInfo`, both allele orders, the two kinds of sample file and none, a list of IDs, ranges of one and of three lines, with and without leave-one-chromosome-out, two chromosomes, small chunks, the `mean` fill, a subset of the samples | 15 | 10 | 5 | **0** |
-| `vcf_`, `sav_` | SAIGE's example VCF files (21 cases) and its SAV file (2): `GT` and `DS`, a field that the file does not hold, missing genotypes with the three fills, a contig named `chr1`, records with three alleles, a variant without any genotype, a list of IDs, a ranges file, small chunks, a `.tbi` index | 23 | 20 | 3 | **0** |
-| `pgen_` | PLINK 2 filesets made from SAIGE's example data with PLINK 2 (`make_pgen_inputs.sh`): hard calls of 100 and of 128,868 markers, a compressed variant file, dosages, missing genotypes, three alleles, a list of IDs, a ranges file, both allele orders | 19 | 17 | 2 | **0** |
+| `vcf_`, `sav_` | SAIGE's example VCF files (21 cases) and its SAV file (2): `GT` and `DS`, a field that the file does not hold, missing genotypes with the three fills, a contig named `chr1`, records with three alleles, a variant without any genotype, a list of IDs, a ranges file, small chunks, a `.tbi` index | 23 | 16 | 7 | **0** |
+| `pgen_` | PLINK 2 filesets made from SAIGE's example data with PLINK 2 (`make_pgen_inputs.sh`): hard calls of 100 and of 128,868 markers, a compressed variant file, dosages, missing genotypes, three alleles, a list of IDs, a ranges file, both allele orders | 19 | 15 | 4 | **0** |
 | `pgenm_` (*simulated genotypes; not counted in the README*) | small PLINK 2 filesets of simulated genotypes for the 1,000 samples of the models (`make_pgen_more.R`), made to reach what the example data does not: records that refer to an earlier variant, lists of differences, positions out of the order of the file, dosages with and without phase, 3 to 25 alleles, allele counts in the header (`pgen_add_allele_counts.R`), one fixed-width storage mode, a PLINK 1 file under the name of a PLINK 2 file, a sample table with the family first | 19 | 12 | 7 | **0** |
-| All | | 76 | 59 | 17 | **0** |
+| All | | 76 | 53 | 23 | **0** |
+
+**Recheck for 0.11.1.** The previous table counted 59 result files and 17
+absent files. Six stops left a header, so the file counts overstated the
+number of successful calls. The [76 comparisons](../validation/heldout/2026-12-15/results/formats.tsv)
+record both exit status and file contents. Both modes matched SAIGE 1.5.3
+on all 76 calls and all 112 files, including 53 indexes. One successful call
+(`vcf_ds_asgt`) wrote a header and an index with no data rows.
+
+This comparison isolates step 2. Both programs used the same five models
+and variance ratios from the cases in section 6. SAIGE made `b_noloco`
+and `b_include`. The candidate made `b_default` (the model stream and
+ratio matched SAIGE), `q_default` and `q_noloco`. The two quantitative
+fits were shared inputs. This check does not compare their fitting. The
+run used one thread, the Haswell profile and PLINK 2 a.7.8.
 
 **The bundled key** (`cargo test`, no SAIGE needed): the small simulated fileset of the key
 of section 6 as PLINK 2, BGEN, VCF and SAV files, once with hard calls (`g.*`) and once with

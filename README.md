@@ -93,8 +93,8 @@ is linked. Each follows the published format and what SAIGE 1.5.3 does with it, 
 result file is SAIGE's byte for byte, with any number of threads; that includes where SAIGE
 stops and the behaviour that surprises ([docs/SAIGE_NOTES.md](docs/SAIGE_NOTES.md), section
 10). Compared with SAIGE 1.5.3 on its example files and on PLINK 2 filesets made from them:
-47 result files with the same bytes, and 10 cases where SAIGE stops and saige_fast stops
-too; 11 more cases are in the bundled key ([docs/VALIDATION.md](docs/VALIDATION.md),
+41 successful calls with identical files and 16 shared stops with the same exit status
+and output. The bundled key has 11 more cases ([docs/VALIDATION.md](docs/VALIDATION.md),
 section 7). The threads also share the reading: BGEN markers are decompressed and decoded
 on them, and the sample columns of a VCF are parsed on them. Not
 read: BCF, and VCF files that are not compressed with bgzip.
@@ -180,7 +180,7 @@ reproduced.
 | **The set tests of SAIGE-GENE+** (BURDEN and SKAT-O): SAIGE's example data over the options of the groups, both traits, a sparse matrix, the fast test, the five formats, wrong inputs, a model without covariates (211 cases: 172 region files and 347 other files the same, 39 stops in both), on 1 and 8 threads; the bundled key (7) | 218 cases | **0** |
 | **Step 2 with the Firth estimate** (`--is_Firth_beta`): SAIGE's example data over its options, the set tests and the five formats (49 cases, 176,460 tests, 65,628 fits), p-values that underflow (3), SAIGE's own case (1), the bundled key (11, the stop of the fit in both), the fit by itself (14), on 1 and 4 threads | 78 cases | **0** |
 | **Step 2 conditioned on markers** (`--condition`): SAIGE's example data over the options and the formats, 1 to 25 markers, both traits, a sparse matrix, the Firth estimate, the stops (131 cases: 56 result files the same bytes, 47 the same except the 209 corrected rows, 22 stops in both, 5 cases of `--exact` that stop at the first such row, 1 refusal of 26 markers), on 1 and 8 threads; the bundled key (14, both modes); 400,000 and 800,000 simulated people (12 runs, 19 corrected rows) | 157 cases | **0** outside the corrected rows |
-| **Step 2 on BGEN, PLINK 2, VCF and SAV files**: SAIGE's example files and PLINK 2 filesets made from them (47 result files, and 10 cases where SAIGE stops and saige_fast stops too, with the same exit status and the same state of the result file), the bundled key (11) | 68 cases | **0** |
+| **Step 2 on BGEN, PLINK 2, VCF and SAV files**: SAIGE's example files and PLINK 2 filesets made from them (41 successful calls and 16 shared stops, with matching exit status and files throughout), the bundled key (11) | 68 cases | **0** |
 | **The set tests conditioned on markers** (`--groupFile` with `--condition`), 0.11.0 | 86 cases on SAIGE's example data and 9 in the bundled key | The example campaign reported 24 byte matches, 55 with corrections, 4 shared stops and 3 `--exact` stops. Its validator missed `Phi_cond` notices. The [bundled comparison](docs/VALIDATION.md#11-the-set-tests-conditioned-on-markers-saige-153) verified 1 byte match and 8 with differences confined to 194 named rows. |
 | Steps 1 and 2 called from R against SAIGE's functions: model, variance ratios, results (also conditioned on markers, and the set tests conditioned), the state of the random generator | 7 cases | **0** |
 | SAIGE's own step 2 on the models of saige_fast | 9 cases | **0** |
