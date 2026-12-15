@@ -7,7 +7,7 @@ found on the way. Everything here was checked by running SAIGE itself (the image
 
 ## What is reported to SAIGE's maintainers
 
-Checked on 14 December 2026: the head of saigegit/SAIGE is `253d9b4` (11 December 2026), with
+Checked on 14 December 2026, and again on 15 December 2026 when the reports were filed: the head of saigegit/SAIGE is `253d9b4` (11 December 2026), with
 version 1.5.4 in its DESCRIPTION; the last tag is `v1.5.3`, the version pinned here for steps
 1 and 2. Every line quoted below for an error marked `report` is unchanged on that head. The
 issues and pull requests of the repository were read by title, and the candidates opened.
@@ -18,18 +18,18 @@ reported, unless it is fixed on the default branch or reported already. Reports 
 a maintainer of fast-genetics, all at the same time; a filed report changes its mark to
 `reported: <link>`. The sections below carry the same marks.
 
-Errors to report, most severe first:
+Errors to report, most severe first, and what became of each:
 
-| # | Error | Where it is written down |
-|---|---|---|
-| 1 | The conditional saddlepoint approximation reads values never set for the marker (`double q, qinv, m1, ...` at line 532 of `src/SAIGE_test.cpp`) | 14.2 |
-| 2 | The weight `w0` of the ultra-rare pseudo-marker in the conditioning of SKAT-O, never set with the weights of a group file (`src/Main.cpp`) | 14.3 |
-| 3 | `BETA_Burden_cond` of a quantitative SKAT-O test of one marker divided by `sum(diag(Phi))` of a number (`R/SAIGE_SPATest_Region_Func.R`, line 340) | 14.3 |
-| 4 | `--weights.beta` is not used for the SKAT-O statistic in R (`dbeta(MAFVec, 1, 25)`, `R/SAIGE_SPATest_Region.R`, lines 537 and 846) | 12 |
-| 5 | `SE` from the halved logarithm of an underflowed p-value with `--is_Firth_beta=TRUE` (`R::qnorm(pval/2, 0, 1, false, true)`, line 718 of `src/SAIGE_test.cpp`; the same form stands at lines 668 and 881, to be checked when the report is drafted) | 13 |
-| 6 | One pair of samples is never compared by `createSparseGRM` (`src/SAIGE_fitGLMM_fast.cpp`, line 1840) | 3.1 |
-| 7 | `--rangestoIncludeFile` on a PLINK 1 or PLINK 2 fileset leaves no markers | 9, 10.2 |
-| 8 | The exact test counts with factorials in `int`, wrong from 13 carriers on (`--max_MAC_for_ER` above 12; `fact()` in `src/ER_binary_func.cpp`, line 79) | 9 |
+| # | Error | Where it is written down | Mark |
+|---|---|---|---|
+| 1 | The conditional saddlepoint approximation reads values never set for the marker (`double q, qinv, m1, ...` at line 532 of `src/SAIGE_test.cpp`) | 14.2 | reported: saigegit/SAIGE#224 (15 December 2026) |
+| 2 | The weight `w0` of the ultra-rare pseudo-marker in the conditioning of SKAT-O, never set with the weights of a group file (`src/Main.cpp`) | 14.3 | reported: saigegit/SAIGE#225 (15 December 2026) |
+| 3 | `BETA_Burden_cond` of a quantitative SKAT-O test of one marker divided by `sum(diag(Phi))` of a number (`R/SAIGE_SPATest_Region_Func.R`, line 340) | 14.3 | reported: saigegit/SAIGE#226 (15 December 2026) |
+| 4 | `--weights.beta` is not used for the SKAT-O statistic in R (`dbeta(MAFVec, 1, 25)`, `R/SAIGE_SPATest_Region.R`, lines 537 and 846) | 12 | reported: saigegit/SAIGE#227 (15 December 2026) |
+| 5 | `SE` from the halved logarithm of an underflowed p-value with `--is_Firth_beta=TRUE` (`R::qnorm(pval/2, 0, 1, false, true)`, line 718 of `src/SAIGE_test.cpp`) | 13 | already reported by others: saigegit/SAIGE#202 and #212 |
+| 6 | One pair of samples is never compared by `createSparseGRM` (`src/SAIGE_fitGLMM_fast.cpp`, line 1841) | 3.1 | reported: saigegit/SAIGE#228 (15 December 2026) |
+| 7 | `--rangestoIncludeFile` on a PLINK 1 or PLINK 2 fileset leaves no markers | 9, 10.2 | reported as a comment on saigegit/SAIGE#207 (15 December 2026): the same block of `R/Geno.R` as the VCF error there, and the fix proposed there would leave PLINK as it is |
+| 8 | The exact test counts with factorials in `int`, wrong from 13 carriers on (`--max_MAC_for_ER` above 12; `fact()` in `src/ER_binary_func.cpp`, line 79) | 9 | already reported by others: saigegit/SAIGE#133 and #139 (users met it with the default settings on dosage data, where the carriers can exceed the allele count) |
 
 Already reported by others, or fixed upstream:
 
@@ -139,7 +139,7 @@ differs between the modes.
 In a cohort the chance that the one pair is a related one is small. But the pair is fixed by
 the order of the sample file, so a cohort sorted by family can hit it.
 
-**Upstream:** report. A related pair left out of the matrix without a word. The loop
+**Upstream:** reported: saigegit/SAIGE#228 (15 December 2026). A related pair left out of the matrix without a word. The loop
 is unchanged on the head of SAIGE (`totalCombination = Ntotal2*(Ntotal2-1)/2 - 1`).
 
 ### 3.2 `--nThreads` does not hold the number of threads
@@ -904,7 +904,7 @@ with `uniroot()`): the 209 corrected rows of `cases_cond.txt` agree to a relativ
 most, the tolerance of SAIGE's Newton steps, which saige_fast keeps. These rows are not
 SAIGE's: they are what its code computes when the variables are set.
 
-**Upstream:** report. Values that follow no rule, without a stop or a warning, in 2.1 %
+**Upstream:** reported: saigegit/SAIGE#224 (15 December 2026). Values that follow no rule, without a stop or a warning, in 2.1 %
 of the rows of binary conditional runs. The declarations are unchanged on the head of SAIGE.
 
 ### 14.3 The set tests conditioned on markers
@@ -989,5 +989,5 @@ matched to its line as a string.
   72 more than 1 TB (the largest 173 TB and 1.1 PB). SAIGE cannot run quantitative SKAT-O with
   conditioning on such data; saige_fast can.
 
-**Upstream:** the weight `w0`: report; the BURDEN effect of one marker: report. Both are
+**Upstream:** the weight `w0`: reported, saigegit/SAIGE#225; the BURDEN effect of one marker: reported, saigegit/SAIGE#226 (both 15 December 2026). Both are
 unchanged on the head of SAIGE, which fixed the binary `Phi_cond` beside them but not these. The conditional saddlepoint approximation: as in 14.2.
