@@ -15,7 +15,9 @@ mtx <- paste0(M, ".mtx")
 K <- read_sparse_grm(mtx)
 res("R", "read_sparse_grm(): class and size", paste(class(K)[1], nrow(K), "samples,", length(K@x), "stored values"))
 ref <- as(Matrix::readMM(mtx), "CsparseMatrix")
-res("R", "same numbers as Matrix::readMM() of the file", Matrix::nnzero(Matrix::drop0(unname(K) - ref)) == 0 && Matrix::nnzero(K) == Matrix::nnzero(ref))
+same <- Matrix::nnzero(Matrix::drop0(unname(K) - ref)) == 0 && Matrix::nnzero(K) == Matrix::nnzero(ref)
+res("R", "same numbers as Matrix::readMM() of the file", same)
+if (!isTRUE(same)) stop("read_sparse_grm() disagrees with Matrix::readMM()")
 ids <- rownames(K)
 
 # ---- the exports read back

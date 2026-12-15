@@ -8,7 +8,7 @@
 //! order, the files written where SAIGE writes them (also the places where it writes
 //! something else than one would expect; docs/SAIGE_NOTES.md, section 12).
 use super::num::{accu, dot, fmt_g, gemv_into, mean};
-use super::{header, read_bim, spa, BimLine, Ctx, Model, Opts, Ratios, Variant, Work};
+use super::{header, spa, BimLine, Ctx, Input, Model, Opts, PlinkFiles, Ratios, Variant, Work};
 use fast_r_openblas::Matrix;
 use fast_rlib::nmath::r452::{pcauchy, pchisq, qnchisq_log};
 use fast_rlib::nmath::qnorm;
@@ -372,43 +372,26 @@ impl Geno {
 
 /// `setGenoInput()` and the table of markers of `SAIGE.Region()` (none for VCF and SAV).
 fn open_geno(o: &Opts, m: &Model) -> Result<(Geno, Option<MarkerInfo>), String> {
-    if !o.pgen.is_empty() {
-        let (p, info) = super::pgen::open_region(o, &m.sample_ids)?;
-        return Ok((Geno::Pgen(p), Some(info)));
-    }
-    if !o.bgen.is_empty() {
-        let b = super::bgen::open_bgen(o, &m.sample_ids)?;
-        let info = b.region_info()?;
-        return Ok((Geno::Bgen(b), Some(info)));
-    }
-    if !o.vcf.is_empty() || !o.sav.is_empty() { return Ok((Geno::Vcf(super::vcf::open_vcf(o, &m.sample_ids)?), None)); }
-    let bim = read_bim(&o.bim)?;
-    let fam_text = std::fs::read_to_string(&o.fam).map_err(|e| format!("cannot read {}: {e}", o.fam))?;
-    let fam_ids: Vec<&str> = fam_text.lines().filter(|l| !l.is_empty()).map(|l| l.split(['\t', ' ']).nth(1).unwrap_or("")).collect();
-    let mut first: HashMap<&str, usize> = HashMap::with_capacity(fam_ids.len());
-    for (i, id) in fam_ids.iter().enumerate() { first.entry(id).or_insert(i); }
-    let pos_in_fam: Vec<usize> = m.sample_ids.iter().map(|s| first.get(s.as_str()).copied().ok_or_else(|| "At least one subject requested is not in Plink file.".to_string())).collect::<Result<_, _>>()?;
-    let bpm = fam_ids.len().div_ceil(4) as u64;
-    let file = std::fs::File::open(&o.bed).map_err(|e| format!("cannot read {}: {e}", o.bed))?;
-    let size = file.metadata().map_err(|e| e.to_string())?.len();
-    if size != 3 + bpm * bim.len() as u64 { return Err(format!("{}: its size does not fit {} samples and {} markers", o.bed, fam_ids.len(), bim.len())); }
-    // markerInfo: fread of the columns 1, 2 and 4, the markers of --chrom, the key on the ID, the list of markers
-    let numeric = bim.iter().all(|b| !b.chr.is_empty() && b.chr.len() <= 9 && b.chr.bytes().all(|c| c.is_ascii_digit()));
-    let mut rows = Vec::new();
-    if o.ranges_file.is_empty() {
-        let want: Option<std::collections::HashSet<String>> = if o.ids_file.is_empty() { None } else {
-            let text = std::fs::read_to_string(&o.ids_file).map_err(|e| format!("cannot read {}: {e}", o.ids_file))?;
-            Some(text.lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect())
-        };
-        for (i, b) in bim.iter().enumerate() {
-            let chr = if numeric { b.chr.parse::<u64>().unwrap().to_string() } else { b.chr.clone() };
-            if !o.chrom.is_empty() && chr != o.chrom { continue; }
-            if let Some(w) = &want { if !w.contains(&b.id) { continue; } }
-            rows.push(InfoRow { id: b.id.clone(), id2: None, chrom: chr, pos: b.pos, gi: i as u64, gi_prev: 0 });
+    match o.input() {
+        Input::Pgen => {
+            let (p, info) = super::pgen::open_region(o, &m.sample_ids)?;
+            return Ok((Geno::Pgen(p), Some(info)));
         }
-        rows.sort_by(|a, b| a.id.as_bytes().cmp(b.id.as_bytes()));
+        Input::Bgen => {
+            let b = super::bgen::open_bgen(o, &m.sample_ids)?;
+            let info = b.region_info()?;
+            return Ok((Geno::Bgen(b), Some(info)));
+        }
+        Input::Vcf => return Ok((Geno::Vcf(super::vcf::open_vcf(o, &m.sample_ids)?), None)),
+        Input::Bed => {}
     }
-    let shared = PlinkShared { file, bpm: bpm as usize, bim, alt_first: o.alt_first, samples: PlinkSamples::new(pos_in_fam, fam_ids.len()) };
+    let PlinkFiles { file, size, bpm, bim, n_fam, pos_in_fam } = super::open_plink(o, m)?;
+    let (numeric, indices) = super::plink_indices(&bim, o)?;
+    let rows = indices.into_iter().map(|i| {
+        let b = &bim[i];
+        InfoRow { id: b.id.clone(), id2: None, chrom: b.chrom(numeric), pos: b.pos, gi: i as u64, gi_prev: 0 }
+    }).collect();
+    let shared = PlinkShared { file, bpm, bim, alt_first: o.alt_first, samples: PlinkSamples::new(pos_in_fam, n_fam) };
     Ok((Geno::Plink(PlinkR { shared: Arc::new(shared), size, at: 3, held: Held::Zero }), Some(MarkerInfo { rows, numeric_chrom: numeric })))
 }
 
@@ -2086,7 +2069,8 @@ pub fn run(o: &Opts, m: &Model, ratios: &Ratios, cate_max: Vec<f64>, sigma: Opti
         let (vars, q) = match &mut geno {
             Geno::Bgen(_) => return Err(super::cond::BGEN_FAILS.to_string()),
             Geno::Plink(p) => {
-                let gis = super::cond::lookup_plink(&p.shared.bim, o)?;
+                let rows = &info.as_ref().expect("the PLINK table of markers").rows;
+                let gis = super::lookup_plink(&p.shared.bim, o, rows.iter().map(|r| r.gi as usize))?;
                 super::cond::check_weights(o, gis.len())?;
                 let mut raw = vec![0u8; p.shared.bpm];
                 let mut vars = Vec::with_capacity(gis.len());

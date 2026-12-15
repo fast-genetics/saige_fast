@@ -121,6 +121,11 @@ saige_fast fitNULLGLMM --plinkFile=grm_markers --phenoFile=pheno.txt --phenoCol=
 # writes out.rda (the null model) and out.varianceRatio.txt, the two files step 2 takes
 ```
 
+The phenotype file has a header and uses spaces, tabs or commas as separators. Quote
+fields that contain the separator. In character covariates a blank is a level, while
+an unquoted `NA` marks missing data. A binary phenotype must contain both 0 and 1 and
+no other values among the people retained for the fit.
+
 The options are those of `step1_fitNULLGLMM.R` under the same names and with the same
 defaults (`saige_fast --help` lists them). The result is SAIGE 1.5.3's on one thread, with
 any `--nThreads`: SAIGE's own result changes with its threads from about the seventh digit.
@@ -221,9 +226,12 @@ The genotype file is given as SAIGE takes it; the rest of the command stays the 
 --savFile=chr1.sav --savFileIndex=chr1.sav.s1r --vcfField=DS --chrom=1                     # SAV with its S1R index
 ```
 
-What to know about each (SAIGE's behaviour, reproduced; the long list is
-`docs/SAIGE_NOTES.md`, section 10):
+Supply one genotype source. If several are present the order of precedence is BGEN,
+VCF, SAV, PLINK 1 and PLINK 2. See `docs/SAIGE_NOTES.md`, section 10.
 
+* **PLINK 1:** use a variant-major BED. A sample-major BED must be converted first.
+  Give `--idstoIncludeFile` one ID per line. Double quotes around an ID are allowed.
+  A range file alone selects no markers. With both files SAIGE uses the ID list.
 * **PLINK 2:** `--AlleleOrder=ref-first` is needed (the default `alt-first` is an error for
   this format in SAIGE). The `.pvar` must be there uncompressed (a `.pvar.zst` is not
   found). The first column of the `.psam` is taken as the sample ID, whatever it is. The
@@ -247,8 +255,9 @@ What to know about each (SAIGE's behaviour, reproduced; the long list is
   not the ID column, and the list must be in order of position; `--rangestoIncludeFile`
   always stops for these formats. Of a record with several alternative alleles the first is
   used; a VCF record without one (ALT `.`) is tested like any other and has `.` as
-  `Allele2`. A file that was cut short is read as far as SAIGE reads it, without an error:
-  the records before the cut. SAV files of format versions 1 and 2 are read.
+  `Allele2`. A truncated file can produce partial results and exit 0. An incomplete VCF
+  sample row can print an error on standard error or a warning in R. Verify the file
+  and the last expected marker before using the results. SAV versions 1 and 2 are read.
 * **Threads:** the result is the same with any number. BGEN: the threads decompress and
   decode the markers. PLINK 2: one thread reads the records in order and the others decode them. VCF: one thread cuts the file into
   records, the columns of the samples are parsed on the worker threads, and the BGZF blocks

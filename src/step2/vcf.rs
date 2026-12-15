@@ -766,6 +766,17 @@ impl VcfReader {
         true
     }
 
+    /// A malformed sample line ends the stream. In a deferred batch an earlier
+    /// record may already have failed, so leave the diagnostic to the serial replay.
+    fn missing_samples(&mut self, message: &str) -> Result<bool, String> {
+        if self.deferring {
+            self.deferred.push((0, Box::new(|_, _| Ok(false))));
+        } else {
+            eprintln!("Error: {message}");
+        }
+        Ok(false)
+    }
+
     /// `variant::deserialize_vcf2`: the FORMAT column and the columns of the samples.
     fn read_samples(&mut self, r: &mut Rec) -> Result<bool, String> {
         r.size = 0;
@@ -776,16 +787,16 @@ impl VcfReader {
         let keys: Vec<Vec<u8>> = tok.split(|&c| c == b':').map(|k| k.to_vec()).collect();
         let empty = tok.is_empty();
         self.tok = tok;
-        if !got || empty { return Ok(false); }
+        if !got || empty { return self.missing_samples("FMT column empty"); }
         if self.deferring {
             // the line is cut here and parsed by another thread
             let mut line = self.pool.lock().ok().and_then(|mut p| p.pop()).unwrap_or_default();
-            if !self.inp.getline(&mut line) || line.is_empty() { return Ok(false); }
+            if !self.inp.getline(&mut line) || line.is_empty() { return self.missing_samples("Truncated file. No indiv VCf data."); }
             let (header, field, n, n_alts, chrom, pos) = (self.header.clone(), self.field.clone(), self.ids.len(), r.alts.len(), r.chrom.clone(), r.pos);
             let bytes = line.len();
             let pool = self.pool.clone();
             self.deferred.push((bytes, Box::new(move |out: &mut Rec, dense: &mut Vec<f32>| {
-                let res = parse_samples(&header, &field, n, n_alts, &keys, &line, dense, out).map_err(|()| format!("{chrom}:{pos}: {UNDEFINED}"));
+                let res = parse_samples(&header, &field, n, n_alts, &keys, &line, dense, out, false).map_err(|()| format!("{chrom}:{pos}: {UNDEFINED}"));
                 if let Ok(mut p) = pool.lock() { p.push(line); }
                 res
             })));
@@ -793,8 +804,8 @@ impl VcfReader {
         }
         let mut line = std::mem::take(&mut self.line);
         let mut dense = std::mem::take(&mut self.dense);
-        let res = if !self.inp.getline(&mut line) || line.is_empty() { Ok(false) } else {
-            parse_samples(&self.header, &self.field, self.ids.len(), r.alts.len(), &keys, &line, &mut dense, r).map_err(|()| format!("{}:{}: {UNDEFINED}", r.chrom, r.pos))
+        let res = if !self.inp.getline(&mut line) || line.is_empty() { self.missing_samples("Truncated file. No indiv VCf data.") } else {
+            parse_samples(&self.header, &self.field, self.ids.len(), r.alts.len(), &keys, &line, &mut dense, r, true).map_err(|()| format!("{}:{}: {UNDEFINED}", r.chrom, r.pos))
         };
         self.line = line;
         self.dense = dense;
@@ -820,9 +831,14 @@ impl VcfReader {
 
 /// The columns of the samples of one record (`variant::deserialize_vcf2` after the FORMAT
 /// column): the field asked for as the entries of `r` that are not zero. `Ok(false)` where
-/// savvy gives the record up, `Err` where it reads outside its buffers.
+/// savvy gives the record up, `Err` where it reads outside its buffers. Report errors only
+/// on the serial pass, which `next_jobs` repeats if a deferred record could not be parsed.
 #[allow(clippy::too_many_arguments)]
-fn parse_samples(header: &Header, field: &str, n: usize, n_alts: usize, keys: &[Vec<u8>], line: &[u8], dense: &mut Vec<f32>, r: &mut Rec) -> Result<bool, ()> {
+fn parse_samples(header: &Header, field: &str, n: usize, n_alts: usize, keys: &[Vec<u8>], line: &[u8], dense: &mut Vec<f32>, r: &mut Rec, report: bool) -> Result<bool, ()> {
+    let wrong_count = |what: &str| {
+        if report { eprintln!("Error: incorrect number of {what} at position {}:{}", r.chrom, r.pos as i32); }
+        Ok(false)
+    };
     r.size = 0;
     r.off.clear();
     r.val.clear();
@@ -844,7 +860,7 @@ fn parse_samples(header: &Header, field: &str, n: usize, n_alts: usize, keys: &[
                 stride = 1;
                 if ch == b':' {
                     f += 1;
-                    if f >= stats.len() { return Ok(false); }
+                    if f >= stats.len() { return wrong_count("FORMAT fields"); }
                 } else {
                     f = 0;
                     sample_cnt += 1;
@@ -855,7 +871,7 @@ fn parse_samples(header: &Header, field: &str, n: usize, n_alts: usize, keys: &[
         c += 1;
         byte_length = byte_length.wrapping_add(1);
     }
-    if sample_cnt != n { return Ok(false); }
+    if sample_cnt != n { return wrong_count("sample columns"); }
     // the type of every field; the one SAIGE asked for is the first of its name
     let mut kinds = Vec::with_capacity(keys.len());
     let mut target = None;
@@ -864,7 +880,10 @@ fn parse_samples(header: &Header, field: &str, n: usize, n_alts: usize, keys: &[
         let ty = header.type_of(name.as_ref()).unwrap_or(T_STR);
         let mut kind = match ty { T_INT32 => Kind::Int(T_INT32), T_REAL => Kind::Real, T_STR => Kind::Str, _ => Kind::Untyped };
         if key.as_slice() == b"GT" {
-            if i > 0 { return Ok(false); }
+            if i > 0 {
+                if report { eprintln!("Error: GT must be first FMT field"); }
+                return Ok(false);
+            }
             kind = Kind::Int(int_type_for(n_alts as i64));
         }
         if kind == Kind::Str { stats[i].max_stride = stats[i].max_byte_length; }
@@ -1292,15 +1311,6 @@ impl Source for VcfSource {
     }
 }
 
-/// The marker IDs of `--idstoIncludeFile`, one on a line.
-fn read_ids(path: &str) -> Result<Vec<String>, String> {
-    let text = std::fs::read_to_string(path).map_err(|e| format!("cannot read {path}: {e}"))?;
-    let ids: Vec<String> = text.lines().map(|l| l.trim()).filter(|l| !l.is_empty()).map(|l| l.to_string()).collect();
-    if ids.iter().any(|l| l.split([' ', '\t', ',']).count() != 1) { return Err(format!("'idstoIncludeFile' of {path} should only include one column.")); }
-    if ids.is_empty() { return Err(format!("{path}: no marker IDs in idstoIncludeFile")); }
-    Ok(ids)
-}
-
 /// `checkGenoInput()` and `setGenoInput()` for `--vcfFile` and `--savFile`.
 pub fn open(o: &Opts, model_ids: &[String]) -> Result<Box<dyn Source>, String> { Ok(Box::new(open_vcf(o, model_ids)?)) }
 
@@ -1339,7 +1349,7 @@ pub(crate) fn open_vcf(o: &Opts, model_ids: &[String]) -> Result<VcfSource, Stri
     if !o.ids_file.is_empty() && !o.ranges_file.is_empty() {
         return Err("We currently do not support both 'idstoIncludeFile' and 'rangestoIncludeFile' at the same time for vcf files\n".to_string());
     }
-    let ids = if o.ids_file.is_empty() { None } else { Some(read_ids(&o.ids_file)?) };
+    let ids = if o.ids_file.is_empty() { None } else { Some(super::read_marker_ids(&o.ids_file)?) };
     if !o.ranges_file.is_empty() {
         // SAIGE looks the ranges up in a table of markers that it has for PLINK input only
         let text = std::fs::read_to_string(&o.ranges_file).map_err(|e| format!("cannot read {}: {e}", o.ranges_file))?;

@@ -44,47 +44,96 @@ fn read_text(path: &str) -> Result<String, String> {
     String::from_utf8(bytes).map_err(|_| format!("{path} is not text in UTF-8"))
 }
 
-fn unq(s: &str) -> &str { let t = s.trim(); if t.len() >= 2 && t.starts_with('"') && t.ends_with('"') { &t[1..t.len() - 1] } else { t } }
+fn unq(s: &str) -> &str { s.strip_prefix('"').and_then(|t| t.strip_suffix('"')).unwrap_or(s) }
 
-fn split_fields(line: &str, sep: char) -> Vec<&str> {
-    if sep == ' ' { line.split(' ').filter(|s| !s.is_empty()).map(unq).collect() } else { line.split(sep).map(unq).collect() }
+/// One record, including the fields that will not be used. A separator or newline inside
+/// quotes belongs to the field. As in fread, leave escaped quotes in the text and keep the
+/// outer quotes until the unquoted NA marker has been distinguished from literal "NA".
+fn record<'a>(input: &mut &'a str, sep: u8, line: &mut usize) -> Result<Vec<&'a str>, &'static str> {
+    let text = *input;
+    let b = text.as_bytes();
+    let mut fields = Vec::new();
+    let mut p = 0;
+    loop {
+        // Blanks as the separator collapse into one. A comma or tab can delimit an empty field.
+        while p < b.len() && (b[p] == b' ' || b[p] == b'\r' || (sep != b'\t' && b[p] == b'\t')) { p += 1; }
+        if sep == b' ' && (p == b.len() || b[p] == b'\n') { break; }
+        let start = p;
+        if b.get(p) == Some(&b'"') {
+            p += 1;
+            loop {
+                match b.get(p) {
+                    None => return Err("unterminated quoted field"),
+                    Some(b'"' | b'\\') if b.get(p + 1) == Some(&b'"') => p += 2,
+                    Some(b'"') => { p += 1; break; }
+                    Some(b'\n') => { *line += 1; p += 1; }
+                    _ => p += 1,
+                }
+            }
+            fields.push(&text[start..p]);
+            while p < b.len() && b[p] != sep && matches!(b[p], b' ' | b'\t' | b'\r') { p += 1; }
+            if p < b.len() && b[p] != sep && b[p] != b'\n' { return Err("unexpected text after a quoted field"); }
+        } else {
+            while p < b.len() && b[p] != sep && b[p] != b'\n' { p += 1; }
+            fields.push(text[start..p].trim_end());
+        }
+        if p == b.len() || b[p] == b'\n' { break; }
+        p += 1;
+    }
+    *input = &text[(p + 1).min(b.len())..];
+    *line += 1;
+    Ok(fields)
 }
 
 /// The columns `wanted` of a delimited file with a header, read as `fread` reads them: the
 /// separator is a tab, a comma or blanks (whichever the header line has); a column is
-/// numeric when every field is a number or NA (an empty field or `NA`), else text; the
-/// columns named in `as_text` are text whatever they hold.
+/// numeric when every non-missing field is a number, else text. Columns in `as_text` are
+/// always text. An empty field is missing only in a numeric column.
 pub fn read_table(path: &str, wanted: &[String], as_text: &[String]) -> Result<Table, String> {
     let text = read_text(path)?;
-    let mut lines = text.lines().map(|l| l.strip_suffix('\r').unwrap_or(l)).filter(|l| !l.trim().is_empty());
-    let header = lines.next().ok_or_else(|| format!("{path} is empty"))?;
-    let sep = if header.contains('\t') { '\t' } else if header.contains(',') && !header.trim().contains(' ') { ',' } else { ' ' };
-    let all_names: Vec<String> = split_fields(header, sep).iter().map(|s| s.to_string()).collect();
+    let mut input = text.trim_start_matches('\u{feff}');
+    let mut line = 1;
+    while let Some((first, rest)) = input.split_once('\n') {
+        if !first.trim().is_empty() { break; }
+        input = rest;
+        line += 1;
+    }
+    let header = input.lines().next().filter(|h| !h.trim().is_empty()).ok_or_else(|| format!("{path} is empty"))?;
+    let outside = |c| header.split('"').step_by(2).any(|part| part.contains(c));
+    let sep = if outside('\t') { b'\t' } else if outside(',') { b',' } else { b' ' };
+    let names = record(&mut input, sep, &mut line).map_err(|e| format!("{path}: header: {e}"))?;
+    let all_names: Vec<String> = names.into_iter().map(|s| unq(s).to_string()).collect();
     let mut seen = HashSet::new();
     let keep: Vec<usize> = (0..all_names.len()).filter(|&i| wanted.contains(&all_names[i]) && seen.insert(all_names[i].clone())).collect();
-    let mut raw: Vec<Vec<Option<String>>> = vec![Vec::new(); keep.len()];
-    for (ln, line) in lines.enumerate() {
-        let f = split_fields(line, sep);
-        if f.len() < all_names.len() { return Err(format!("{path}: line {} has {} fields, the header has {}", ln + 2, f.len(), all_names.len())); }
+    let mut raw: Vec<Vec<Option<&str>>> = vec![Vec::new(); keep.len()];
+    while !input.is_empty() {
+        let ln = line;
+        let f = record(&mut input, sep, &mut line).map_err(|e| format!("{path}: line {ln}: {e}"))?;
+        if f.is_empty() || f == [""] { continue; }
+        if f.len() != all_names.len() { return Err(format!("{path}: line {ln} has {} fields, the header has {}", f.len(), all_names.len())); }
         for (k, &i) in keep.iter().enumerate() {
             let s = f[i];
-            raw[k].push(if s.is_empty() || s == "NA" { None } else { Some(s.to_string()) });
+            raw[k].push((s != "NA").then(|| unq(s)));
         }
     }
     let mut cols = Vec::with_capacity(keep.len());
     for (k, &i) in keep.iter().enumerate() {
         let name = &all_names[i];
-        let numeric = !as_text.contains(name) && raw[k].iter().all(|s| match s {
-            None => true,
-            Some(t) => matches!(parse_double_regular(t.as_bytes(), b'.', Version::V1_18_6_1), Some((_, used)) if used == t.len()),
-        });
-        if numeric {
-            let int = raw[k].iter().all(|s| s.as_ref().map(|t| { let d = t.strip_prefix('-').unwrap_or(t); !d.is_empty() && d.len() <= 9 && d.bytes().all(|c| c.is_ascii_digit()) }).unwrap_or(true));
-            let v = raw[k].iter().map(|s| s.as_ref().map(|t| parse_double_regular(t.as_bytes(), b'.', Version::V1_18_6_1).unwrap().0).unwrap_or(NA_REAL)).collect();
-            cols.push(Col::Num { v, int });
-        } else {
-            cols.push(Col::Str(std::mem::take(&mut raw[k])));
+        if !as_text.contains(name) {
+            let mut int = true;
+            let numbers: Option<Vec<f64>> = raw[k].iter().map(|s| {
+                let Some(t) = s.filter(|t| !t.is_empty()) else { return Some(NA_REAL); };
+                let (v, used) = parse_double_regular(t.as_bytes(), b'.', Version::V1_18_6_1)?;
+                let d = t.strip_prefix('-').unwrap_or(t);
+                int &= d.len() <= 9 && d.bytes().all(|c| c.is_ascii_digit());
+                (used == t.len()).then_some(v)
+            }).collect();
+            if let Some(v) = numbers {
+                cols.push(Col::Num { v, int });
+                continue;
+            }
         }
+        cols.push(Col::Str(raw[k].iter().map(|s| s.map(str::to_owned)).collect()));
     }
     Ok(Table { names: keep.iter().map(|&i| all_names[i].clone()).collect(), cols })
 }
@@ -219,8 +268,6 @@ pub fn build(o: &FrameOpts, log: &mut Vec<String>) -> Result<Frame, String> {
         y = keep.iter().map(|&i| y[i]).collect();
         for c in covar.iter_mut() { *c = keep.iter().map(|&i| c[i]).collect(); }
         log.push(format!("{}  samples who have non-missing phenotypes are also in the sparse GRM", ids.len()));
-        // none: SAIGE goes on and stops in lm.fit()
-        if ids.is_empty() { return Err("0 (non-NA) cases".to_string()); }
     }
     // merge with the samples of the genotype fileset, by the ID
     let mut place: HashMap<&String, usize> = HashMap::new();
@@ -235,6 +282,8 @@ pub fn build(o: &FrameOpts, log: &mut Vec<String>) -> Result<Frame, String> {
             matched.push((i, g));
         }
     }
+    // Either the sparse GRM or the genotype fileset can leave no rows for the fit.
+    if matched.is_empty() { return Err("0 (non-NA) cases".to_string()); }
     // merge() returns the rows sorted by the ID as text (in R's collation, see `r_collate`) and numbers them; order(IndexGeno) keeps these numbers as row names
     if let Some(bad) = matched.iter().map(|m| &ids[m.0]).find(|s| !fast_rstats::text::collatable(s)) {
         return Err(format!("the sample ID {bad} has characters outside printable ASCII: the order R gives such IDs is not reproduced"));

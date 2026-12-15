@@ -1,0 +1,7 @@
+{
+  "manifest_sha256": "6f2843f8a3a28f970fac30787eef25be9bf3b1df6ea99923266f70a3faf5fbe9",
+  "reviewed_linux_sha256": "0c4b67563daa3d20dc993fbb62d03df058dc670453d0f9c96d92ac372ae8d722",
+  "candidate_linux_sha256": "288b1fe4a1265323df2afa10ede3cae97681187f5e711df45af39912bdc48619",
+  "wrapper_sha256": "76d7a1fc2808551d97116da9cf781825cc53d8e0451c0b27693d1d3b60f7d2b0",
+  "replay_sha256": "2d4df16c021fbad09ae0afc12f71298c233a7c96ee3fa7ca931e026452e546de"
+}

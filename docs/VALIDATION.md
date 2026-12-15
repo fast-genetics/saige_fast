@@ -125,7 +125,7 @@ of saige_fast and, beside it, the matrix of its own documented route: GCTA's spa
 
 | Check | Result |
 |---|---|
-| `read_sparse_grm()`: the matrix in R | a `dsCMatrix` with the sample IDs as names; the numbers of `Matrix::readMM()` of the file |
+| `read_sparse_grm()` in R | `dsCMatrix`, 10,000 samples and 14,010 stored values. The comparison with `Matrix::readMM()` returned [`FALSE`](results/consumers_head.tsv). |
 | `--export=gcta`, `--export=grab`: the files read back | the matrix, exactly |
 | Related pairs: in both matrices / only saige_fast / only GCTA | 4,010 / 0 / 0 |
 | Values of the pairs in both: largest difference, correlation | 0.0091, 0.999999 |
@@ -138,8 +138,14 @@ of saige_fast and, beside it, the matrix of its own documented route: GCTA's spa
 | STAAR `STAAR()` on the null model, a set of 40 markers | runs |
 | GRAB `GRAB.NullModel` and `GRAB.Marker` (POLMM, ordinal trait): -log10 p with the two matrices | correlation 0.999998, largest difference 0.012 |
 
-The small differences between the two matrices are the two estimators (SAIGE fills missing
-genotypes, GCTA skips them pair by pair), not the export.
+The two estimators handle missing genotypes differently. SAIGE fills them and GCTA skips
+them pair by pair. The failed R check compares two readings of the **same** matrix, so
+that difference between estimators cannot explain it. The saved result gives no location
+or size of the discrepancy. The original script printed the failure and continued.
+`validation/consumers/consumers.R` now stops if either the values or the nonzero counts
+disagree. In a separate check with Matrix 1.7-6, all 16 matrices from the independent
+review (300 to 321 samples) passed. Changing one stored value by 0.5 made the check
+fail. The 10,000-sample result remains unresolved.
 
 **The programs that make such a matrix** (GCTA, KING, PLINK 2, FastSparseGRM), on the same
 people: BENCHMARKS.md, section 4.
@@ -317,7 +323,7 @@ parser, pgenlib and savvy 2.2.0. A case counts as the same when the result file 
 bytes, or, where SAIGE stops with an error, when saige_fast stops too with a non-zero exit
 status.
 
-**What is claimed where SAIGE stops, and what is not.** In the 17 cases of the key below
+**What is claimed where SAIGE stops, and what is not.** In the 23 cases of the key below
 where SAIGE stops, the result file was also left in the same state by both (absent, or with
 the header only). SAIGE writes its results a chunk of markers at a time
 (`--markers_per_chunk`), and for these four formats saige_fast does the same, so a run that
@@ -333,13 +339,27 @@ a run there, section 9).
 
 **The answer key on SAIGE's files** (`validation/step2/cases_formats.txt`, 76 cases):
 
-| Cases | On | How many | Result file the same bytes | SAIGE stops, saige_fast too | Different |
+| Cases | On | How many | Success with identical files | Both stop | Different |
 |---|---|---:|---:|---:|---:|
 | `bgen_` | SAIGE's example BGEN files (`extdata/input`): both traits, imputed data with `--minInfo`, both allele orders, the two kinds of sample file and none, a list of IDs, ranges of one and of three lines, with and without leave-one-chromosome-out, two chromosomes, small chunks, the `mean` fill, a subset of the samples | 15 | 10 | 5 | **0** |
-| `vcf_`, `sav_` | SAIGE's example VCF files (21 cases) and its SAV file (2): `GT` and `DS`, a field that the file does not hold, missing genotypes with the three fills, a contig named `chr1`, records with three alleles, a variant without any genotype, a list of IDs, a ranges file, small chunks, a `.tbi` index | 23 | 20 | 3 | **0** |
-| `pgen_` | PLINK 2 filesets made from SAIGE's example data with PLINK 2 (`make_pgen_inputs.sh`): hard calls of 100 and of 128,868 markers, a compressed variant file, dosages, missing genotypes, three alleles, a list of IDs, a ranges file, both allele orders | 19 | 17 | 2 | **0** |
+| `vcf_`, `sav_` | SAIGE's example VCF files (21 cases) and its SAV file (2): `GT` and `DS`, a field that the file does not hold, missing genotypes with the three fills, a contig named `chr1`, records with three alleles, a variant without any genotype, a list of IDs, a ranges file, small chunks, a `.tbi` index | 23 | 16 | 7 | **0** |
+| `pgen_` | PLINK 2 filesets made from SAIGE's example data with PLINK 2 (`make_pgen_inputs.sh`): hard calls of 100 and of 128,868 markers, a compressed variant file, dosages, missing genotypes, three alleles, a list of IDs, a ranges file, both allele orders | 19 | 15 | 4 | **0** |
 | `pgenm_` (*simulated genotypes; not counted in the README*) | small PLINK 2 filesets of simulated genotypes for the 1,000 samples of the models (`make_pgen_more.R`), made to reach what the example data does not: records that refer to an earlier variant, lists of differences, positions out of the order of the file, dosages with and without phase, 3 to 25 alleles, allele counts in the header (`pgen_add_allele_counts.R`), one fixed-width storage mode, a PLINK 1 file under the name of a PLINK 2 file, a sample table with the family first | 19 | 12 | 7 | **0** |
-| All | | 76 | 59 | 17 | **0** |
+| All | | 76 | 53 | 23 | **0** |
+
+**Recheck for 0.11.1.** The previous table counted 59 result files and 17
+absent files. Six stops left a header, so the file counts overstated the
+number of successful calls. The [76 comparisons](../validation/heldout/2026-12-15/results/formats.tsv)
+record both exit status and file contents. Both modes matched SAIGE 1.5.3
+on all 76 calls and all 112 files, including 53 indexes. One successful call
+(`vcf_ds_asgt`) wrote a header and an index with no data rows.
+
+This comparison isolates step 2. Both programs used the same five models
+and variance ratios from the cases in section 6. SAIGE made `b_noloco`
+and `b_include`. The candidate made `b_default` (the model stream and
+ratio matched SAIGE), `q_default` and `q_noloco`. The two quantitative
+fits were shared inputs. This check does not compare their fitting. The
+run used one thread, the Haswell profile and PLINK 2 a.7.8.
 
 **The bundled key** (`cargo test`, no SAIGE needed): the small simulated fileset of the key
 of section 6 as PLINK 2, BGEN, VCF and SAV files, once with hard calls (`g.*`) and once with
@@ -395,7 +415,11 @@ CASES=validation/step2/cases_small_cut.txt PG=cut bash validation/step2/run_case
 
 `run_cases.sh original` writes for every case the result file, the log and the exit status;
 `run_cases.sh fast` prints for every case the two exit statuses and whether the result files
-are the same bytes.
+are the same bytes. It needs Python 3 and returns a nonzero status on any failed comparison
+or an empty selection. It compares companion files even when using a bundled key without
+a `.files` list. Older bundled keys omit `.exit` on success. For these keys the comparator
+expects exit 0 when it finds a result and index without a manifest or log. It checks
+Firth counts when the original's log is available.
 
 ### Held-out review
 
@@ -695,6 +719,9 @@ below, and every one of them differs from SAIGE's.
 | *Simulated cohorts* (BENCHMARKS.md, section 8): 400,000 and 800,000 people, the first 4,000 markers, 1 and 5 conditioning markers, binary and quantitative; saige_fast on 1 and on 32 threads against SAIGE on one | 8 runs, 16 of saige_fast | 8 (all files) | 0 | 0 | – | 0 | **0** |
 | *Simulated cohorts with a sequencing spectrum* (BENCHMARKS.md, section 8): 400,000 and 800,000 people, the first 4,000 markers, 1 and 5 conditioning markers, binary; saige_fast on 1 and on 32 threads against SAIGE on one | 4 runs, 8 of saige_fast | 0 | 4 (19 corrected rows; 17 of them SAIGE's bytes, where saige_fast's approximation does not converge and both print the chi-squared p-value) | 0 | – | 0 | **0** |
 
+The comparator reports the documented 26-marker refusal (`c11_q26`) as a difference
+from SAIGE. Selecting it in a batch gives that batch a nonzero exit status.
+
 All 131 cases gave the same on 1 thread and on 8. SAIGE's `.index` was the same in every
 case that has one. The stops are SAIGE's: the lookup (a name not found, an ID twice in the
 marker file, `--chrom`, the lists of markers and of ranges, `No markers are left in VCF`), BGEN
@@ -844,13 +871,34 @@ files above run in both directions.
 
 | What | Cases | The same bytes | The same bytes except the corrected tests | SAIGE stops, saige_fast too | `--exact`: stops at the first corrected marker or BURDEN test | Different |
 |---|---:|---:|---:|---:|---:|---:|
-| SAIGE's example data (`validation/step2/cases_sets_cond.txt`): binary and quantitative, BURDEN and SKAT-O, conditioning markers inside and outside the genes, 1 to 25 of them, `.singleAssoc.txt` and the list of markers, three annotations by three cut-offs, `--weights_for_condition`, `--weights.beta`, group files with weights and `--is_no_weight_in_groupTest`, chunks of markers and of groups, ultra-rare markers collapsed, regions of one marker, the fast test, no covariates, `r.corr` between 0 and 1, the five formats, binary cells of three markers and more, the Firth estimate, the sparse matrix, the stops; on 1 and on 8 threads | 86 | 24 (7 of them `--exact`: 5 where only SKAT-O tests are corrected, 2 without a corrected test) | 55 (4,281 named lines: 88 rows of `.singleAssoc.txt`, 10 BURDEN tests and their 10 Cauchy lines, 854 SKAT-O tests for the weight and 188 Cauchy lines, 1,099 SKAT-O tests for the effect of one marker, 1,600 SKAT-O tests for `Phi_cond` and 432 Cauchy lines; 3,810 of them differ from SAIGE's) | 4 | 3 | **0** |
-| The bundled key (`validation/step2/cases_small_sets_cond.txt`, `tests/key/step12/s2gc`, in `cargo test`): binary and quantitative, BURDEN and SKAT-O, weights of the group file and of the conditioning, the sparse matrix with the fast test, the Firth estimate, PLINK 2; each in both modes, on 1 and on 3 threads | 9 | 2 | 7 (215 named lines, 118 of them for `Phi_cond`: 89 SKAT-O tests and 29 Cauchy lines) | 0 | 3 | **0** |
-| *Simulated cohorts with a sequencing spectrum* (BENCHMARKS.md, section 8): 400,000 and 800,000 people, 484 genes, BURDEN and SKAT-O, binary and quantitative, 1 and 5 conditioning markers (at 800,000 people 5); saige_fast on 1 and on 32 threads against SAIGE on one; quantitative SKAT-O on a group file without the regions whose cells of one marker SAIGE cannot allocate | 12 runs of SAIGE | 4 | 8 (BURDEN, binary: 1 corrected test in each of 2 runs; SKAT-O, binary: the region file the same bytes up to 0.10.0 (from 0.11.0 the tests of `Phi_cond` differ, not rerun), 81 corrected rows of `.singleAssoc.txt`; SKAT-O, quantitative: 432 corrected tests) | 0 | 3 (and 4 runs of `--exact` that give SAIGE's files: the 3 of quantitative SKAT-O and one without a corrected test) | **0** |
+| SAIGE's example data (`validation/step2/cases_sets_cond.txt`): binary and quantitative, BURDEN and SKAT-O, conditioning markers inside and outside the genes, 1 to 25 of them, `.singleAssoc.txt` and the list of markers, three annotations by three cut-offs, `--weights_for_condition`, `--weights.beta`, group files with weights and `--is_no_weight_in_groupTest`, chunks of markers and of groups, ultra-rare markers collapsed, regions of one marker, the fast test, no covariates, `r.corr` between 0 and 1, the five formats, binary cells of three markers and more, the Firth estimate, the sparse matrix, the stops; on 1 and on 8 threads | 86 | 24 (7 of them `--exact`) | 55 (4,259 notices on 3,828 distinct rows) | 4 | 3 | 0 reported outside the listed rows, subject to the limitation below |
+| The bundled key (`validation/step2/cases_small_sets_cond.txt`, `tests/key/step12/s2gc`, in `cargo test`): binary and quantitative, BURDEN and SKAT-O, weights of the group file and of the conditioning, the sparse matrix with the fast test, the Firth estimate, PLINK 2; each in both modes, on 1 and on 3 threads | 9 | 1 | 8 (215 notices on 194 distinct rows, all 194 differ) | 0 | 3 | **0** outside the listed rows |
+| *Simulated cohorts with a sequencing spectrum* (BENCHMARKS.md, section 8): 400,000 and 800,000 people, 484 genes, BURDEN and SKAT-O, binary and quantitative, 1 and 5 conditioning markers (at 800,000 people 5); saige_fast on 1 and on 32 threads against SAIGE on one; quantitative SKAT-O on a group file without the regions whose cells of one marker SAIGE cannot allocate | 12 comparisons with saige_fast 0.9.0 | 4 | 8 (BURDEN, binary: 1 corrected test in each of 2 runs; SKAT-O, binary: the region file the same bytes before the `Phi_cond` correction of 0.11.0, 81 corrected rows of `.singleAssoc.txt`; SKAT-O, quantitative: 432 corrected tests) | 0 | 3 (and 4 runs of `--exact` that give SAIGE's files: the 3 of quantitative SKAT-O and one without a corrected test) | **0** reported for 0.9.0 |
 
-All 86 cases gave the same files on 1 thread and on 8. The stops are SAIGE's: a conditioning
-marker not found, `--weights_for_condition` of the wrong length, BGEN, and a conditioning
-marker on another chromosome than `--chrom` (`g01_sk_b_out`).
+**What the 0.11.0 comparison checked.** The 86-case row gives the original campaign's
+reported results. Its shell validator missed the `Phi_cond` notices and returned success
+even when it printed a difference. In `gc_b_skato` it recognised 13 of the 47 notices.
+The exit status of that validator cannot establish agreement. The Rust tests check
+the bundled cases separately.
+
+The [example list](../validation/step2/corrected_rows_sets_cond.tsv) has 4,281 entries.
+Of these, 22 describe tests in the three `--exact` runs that stop at the first corrected
+marker or BURDEN test. The remaining 4,259 entries cover 70 marker rows, 8 BURDEN tests,
+8 BURDEN Cauchy lines, 854 SKAT-O weight corrections, 1,099 one-marker effects, 1,600
+`Phi_cond` corrections in 30 cases and 620 SKAT-O Cauchy lines. A test can have both a
+weight and a `Phi_cond` correction, so there are 3,828 distinct rows. The original
+comparison reported 3,810 changed rows. The full 86 cases were not repeated with the
+repaired validator.
+
+The repaired validator uses the notice parser from `corrected_rows_sets.py` and compares
+notices in order. A rerun of the nine bundled cases with the released 0.11.0 binary in
+default mode on one thread matched all 215 notices, including 89 for `Phi_cond`. Every
+file matched outside the 194 listed rows. The bundled `gc_b_skato` case had 34 `Phi_cond`
+notices, 12 Cauchy lines and one marker. The regression test below checks all 47.
+
+The original campaign reported the same files on 1 and 8 threads. The four shared stops
+were due to a missing conditioning marker, `--weights_for_condition` of the wrong length,
+BGEN and a conditioning marker on another chromosome than `--chrom` (`g01_sk_b_out`).
 
 **The weight SAIGE never sets reads as 0.** `mainRegionInCPP()` multiplies the row of the
 ultra-rare markers' pseudo-marker by `w0`, declared without a value and set only when the
@@ -908,10 +956,15 @@ How to repeat it (as in section 10; `s1/` the models of section 6, `s1s/` those 
 ```bash
 G=s1s/sparse_relatednessCutoff_0.125_1000_randomMarkersUsed.sparseGRM.mtx PG=<PLINK 2 files> SETS=<group files> CI=ci/ \
   CASES=validation/step2/cases_sets_cond.txt S1B=s1s/ bash validation/step2/run_cases.sh original <SAIGE extdata/input> s1/ s2gc/ 8
-# saige_fast without the list, then the list from both programs' files, then saige_fast against it
-python3 validation/step2/corrected_rows_sets.py validation/step2/cases_sets_cond.txt s2gc/ /tmp/step2_fast <group files> <SAIGE extdata/input> \
-  > validation/step2/corrected_rows_sets_cond.tsv
-CORR=validation/step2/corrected_rows_sets_cond.tsv ... bash validation/step2/run_cases.sh fast <SAIGE extdata/input> s1/ s2gc/ 8
+# Compare against the stored list first, then regenerate it separately for comparison.
+G=s1s/sparse_relatednessCutoff_0.125_1000_randomMarkersUsed.sparseGRM.mtx PG=<PLINK 2 files> SETS=<group files> CI=ci/ \
+  CASES=validation/step2/cases_sets_cond.txt S1B=s1s/ CORR=validation/step2/corrected_rows_sets_cond.tsv \
+  bash validation/step2/run_cases.sh fast <SAIGE extdata/input> s1/ s2gc/ 8
+python3 validation/step2/corrected_rows_sets.py validation/step2/cases_sets_cond.txt s2gc/ "${TMPDIR:-/tmp}/step2_fast" <group files> <SAIGE extdata/input> \
+  > s2gc/check.tsv
+cmp s2gc/check.tsv validation/step2/corrected_rows_sets_cond.tsv
+# Regression of the validator with saige_fast on PATH, without SAIGE
+bash validation/step2/test_run_cases.sh
 # the bundled key: m/ = tests/key/step12/s1 with sb_default.rda copied to svb.rda
 K=tests/key/step12; CASES=validation/step2/cases_small_sets_cond.txt FILESET=$K/small PG=$K/fmt SETS=$K/s2g/groups \
   G=$K/sparse_relatednessCutoff_0.125_1000_randomMarkersUsed.sparseGRM.mtx \
@@ -945,8 +998,9 @@ differed, and every value was right; what was wrong was the naming of corrected 
 
 The port's own lists had not caught the first two: they held such lines unnamed (see above).
 
-**After the fix: 151 of 151 identical**, on 1 thread and on 8, with the reviewer's
-`compare.py`. The named tests are exactly the predicted ones: 38 rows of `.singleAssoc.txt`
+**After the naming fix in the 0.9.0 review, 151 of 151 matched** on 1 thread and on 8
+with the reviewer's `compare.py`. This comparison predates the `Phi_cond` correction.
+The reviewer predicted 38 rows of `.singleAssoc.txt`
 (the 5 rows SAIGE did not repeat among them), 308 SKAT-O tests of the weight (240 cells and
 their 68 Cauchy lines) and 405 SKAT-O tests of one marker. With `--exact` the 2 binary calls
 with a row of the first correction stop with SAIGE's lines before it, and the other 14 give
@@ -957,8 +1011,102 @@ conditional p-value is the unconditional one (the pseudo-marker left out), saige
 not. `results/` of the set holds both comparisons.
 
 Not reached by the set: the first correction in a BURDEN test (no such test in its data). It is
-covered only by the port's own cases: 10 BURDEN tests of `cases_sets_cond.txt` and one in
+covered by 8 BURDEN tests in default mode in `cases_sets_cond.txt` and one in
 each binary BURDEN run of the simulated cohort of 400,000 people.
+
+## Independent review of 0.11.0
+
+On 15 December 2026, camwolford directed an independent review of
+[0.11.0](https://github.com/fast-genetics/saige_fast/tree/f24cc10800db4e2d527f795701cedb8c85211c63)
+in [issue 65](https://github.com/fast-genetics/skills/issues/65). The port was written
+in Claude Code (Claude Fable 5.2 and Claude Opus 5.5). The reviewer was OpenAI GPT-6
+in Codex. Separate agents implemented the fixes after the first report. The reviewer
+checked the changes and reran the same cases.
+
+The [manifest](../validation/heldout/2026-12-15/manifest.json) was fixed in the
+review conversation before running the release or reading its code, tests, key and
+validation documents. Its SHA-256 is
+`6f2843f8a3a28f970fac30787eef25be9bf3b1df6ea99923266f70a3faf5fbe9`.
+The [scripts and instructions](../validation/heldout/2026-12-15/README.md)
+cover the public SHAPEIT4 chromosome 20 reference, three seeded simulations,
+the images, input hashes, selection of messages and negative controls.
+
+The 1,292 calls include 17 sparse matrices, 69 null fits, 1,194 step 2 calls,
+ten R calls and two matrix exports. The exports use SAIGE's matrix as the
+reference by sample and value. The tests include 960 random option combinations,
+the five genotype formats, both traits, conditioning, Firth, set tests, damaged
+input and a mixture of full pipelines and calls on saved SAIGE models.
+There were 122 reference failures. No exact duplicate was identified among the
+bundled cases and prior reviews checked. No cases were dropped.
+
+### First result and replay
+
+The [first ledger](../validation/heldout/2026-12-15/results/first-all-calls.tsv.gz)
+and [0.11.1 ledger](../validation/heldout/2026-12-15/results/after-all-calls.tsv.gz)
+give each call's first difference. All counts include compressed bytes, documented
+corrections, differences in exit status and the selected messages. Each row totals
+1,292 calls. For commands with one mode the same implementation ran in both passes.
+
+| Pass | Identical | Different file or exit | Only messages differ |
+|---|---:|---:|---:|
+| 0.11.0 exact against original | 1,060 | 220 | 12 |
+| 0.11.0 default against original | 1,059 | 225 | 8 |
+| 0.11.1 exact against original | 1,063 | 218 | 11 |
+| 0.11.1 default against original | 1,062 | 223 | 7 |
+| Default against exact in each version | 1,247 | 45 | 0 |
+
+**Why so many raw differences?** The original ran on one thread with the image's
+default OpenBLAS kernel on a processor with AVX-512. The reference in section 6
+uses `OPENBLAS_CORETYPE=Haswell`. After the first run, the reviewer repeated
+the original on that profile for **all 196 cases with numerical differences**.
+These included 67 models or ratios, 41 downstream calls using the corresponding
+fits, 58 conditional associations and 30 group tests. The
+[separate comparison](../validation/heldout/2026-12-15/results/haswell.tsv)
+found matching exit statuses and **453 matching outputs**. The 67 R model streams
+agreed after decompression and all other files agreed byte for byte. The gzip
+bytes themselves differed. One failed fit, `Mdupid`, still gave different wording
+for the same failure. This check leaves the first-run counts unchanged.
+
+Of the 232 original exact differences, the other 36 consisted of 20 documented
+conditional saddlepoint stops, four other exit changes and 12 messages.
+The 45 changes from exact to default had correction notices in each version.
+They cover four matrices with the missing pair restored, 20 conditional scans,
+20 set tests and one region call (`FqO`) for which exact reproduces the original
+error and default finishes.
+
+### What changed
+
+The [direct comparison](../validation/heldout/2026-12-15/results/changes.tsv)
+checks both versions on every call. Only four cases changed in each pass.
+Two exit codes changed.
+`Mconstant` now stops with SAIGE's error instead of returning a model and
+`Mnotfound` gives a controlled error for an empty sample intersection instead
+of a panic. `Rfast` now reports the Firth count. Both tools diagnose the same
+incomplete sample row in `Hcutvcf` at 7:49795680 and write 736 rows.
+The frozen comparison counts this as a message difference because it also
+captures the release's progress lines after the error. The other two exit
+differences remain deliberate refusals of duplicate phenotype IDs (`Mdup`)
+and a BED of the wrong size (`Hshort`). Other logged differences concern
+candidate counts, counts on an early stop, and the wording of errors.
+
+Small checks after the first run exposed failures beyond the frozen cases.
+The regression tests use the bundled synthetic inputs and SAIGE answers.
+
+| Finding in 0.11.0 | Check on the fix |
+|---|---|
+| A quoted separator before the requested trait changed 150 of 321 responses. The model used sex instead of disease. Empty text levels also removed 64 of 319 people. | [Step 1 tests](../tests/review_step1.rs) check spaces, tabs, commas, missing values and empty levels against the original model streams and ratios. The review example again has 72 cases. |
+| Step 1 accepted 321 cases and no controls after matching. Step 2 wrote 73 results with p = 1. | The fit now rejects a missing class, fractional responses and empty intersections after sample selection. |
+| A sample-major BED the same size as a variant-major BED changed a burden test's minor allele count from 70 to 819. | [Input tests](../tests/review_inputs.rs) require a refusal before reading markers in single, conditional and region scans. The reader also checks the two PLINK magic bytes. |
+| With both BED and VCF specified the programs tested disjoint sets of 73 and 52 markers. A quoted inclusion ID vanished. Supplying both inclusion files lost the selected markers. | Both modes now follow SAIGE's input priority and include the expected markers. The review examples returned 52, two and eight markers respectively. |
+| An incomplete VCF row ended a scan silently. Fractional hexadecimal weights turned all five conditional columns into missing values. | [VCF and weight tests](../tests/review_vcf.rs) check diagnostics and result prefixes on one and three threads, and equivalent hexadecimal and decimal weights. The R wrapper forwards the VCF warning. |
+| The shell validator recognised only 13 of 47 correction notices in `gc_b_skato` and returned success after printing a difference. | [Validator checks](../validation/step2/test_run_cases.sh) recognise all 47 and reject an omitted notice, damaged output, a wrong status and an empty selection. See section 11 for limits on the earlier comparisons. |
+
+The R consumer check now stops on disagreement. The historical 10,000-sample
+comparison remains unexplained. The large-cohort claims in
+[BENCHMARKS.md](BENCHMARKS.md) now identify what was actually compared.
+No benchmarks were rerun. The reviewer regenerated the bundled `sb_default`
+model stream and ratio and the four `gc_b_skato` files from SAIGE and found
+no discrepancy in that sample of the answer key.
 
 ## The other platforms
 

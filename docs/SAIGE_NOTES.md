@@ -28,7 +28,7 @@ Errors to report, most severe first, and what became of each:
 | 4 | `--weights.beta` is not used for the SKAT-O statistic in R (`dbeta(MAFVec, 1, 25)`, `R/SAIGE_SPATest_Region.R`, lines 537 and 846) | 12 | reported: saigegit/SAIGE#227 (15 December 2026) |
 | 5 | `SE` from the halved logarithm of an underflowed p-value with `--is_Firth_beta=TRUE` (`R::qnorm(pval/2, 0, 1, false, true)`, line 718 of `src/SAIGE_test.cpp`) | 13 | already reported by others: saigegit/SAIGE#202 and #212 |
 | 6 | One pair of samples is never compared by `createSparseGRM` (`src/SAIGE_fitGLMM_fast.cpp`, line 1841) | 3.1 | reported: saigegit/SAIGE#228 (15 December 2026) |
-| 7 | `--rangestoIncludeFile` on a PLINK 1 or PLINK 2 fileset leaves no markers | 9, 10.2 | reported as a comment on saigegit/SAIGE#207 (15 December 2026): the same block of `R/Geno.R` as the VCF error there, and the fix proposed there would leave PLINK as it is |
+| 7 | `--rangestoIncludeFile` alone on a PLINK 1 or PLINK 2 fileset leaves no markers | 9, 10.2 | reported as a comment on saigegit/SAIGE#207 (15 December 2026): the same block of `R/Geno.R` as the VCF error there, and the fix proposed there would leave PLINK as it is |
 | 8 | The exact test counts with factorials in `int`, wrong from 13 carriers on (`fact()` in `src/ER_binary_func.cpp`, line 79; corrected in the default mode from 0.10.0) | 9 | already reported by others: saigegit/SAIGE#133 and #139 (users met it with the default settings on dosage data, where the carriers can exceed the allele count) |
 
 Already reported by others, or fixed upstream:
@@ -323,9 +323,10 @@ written down so that users know.
   depends on them.
 * **Step 2 with `--nThreads` above 1** ended without a result file and without an error in our
   run on 50,000 samples. All comparisons use one thread.
-* **`--rangestoIncludeFile` with a PLINK fileset** leaves no markers and stops with "No markers
-  on chrom ... are found". Reproduced; what the option does with the other formats is in
-  section 10.
+* **`--rangestoIncludeFile` alone with a PLINK fileset** leaves no markers and stops
+  with "No markers on chrom ... are found". On PLINK 1 with both inclusion files,
+  SAIGE selects the markers in `--idstoIncludeFile` and ignores the ranges. See
+  section 10 for other formats.
 * **A marker that is not on an autosome among those drawn for the variance ratios** makes the
   loop skip the marker after it as well. Reproduced.
 * **The marker stored first in the fileset** is read from wherever the file happens to stand
@@ -464,11 +465,13 @@ maintainers" at the top of this page.
 * **A record with several alternative alleles** gives a warning only; the first alternative
   allele is used.
 * **A record savvy cannot parse ends the stream:** the markers end there.
-* **A file that was cut short is not an error:** savvy reads its files as streams (zlib and
+* **A file that was cut short can give a successful exit.** savvy reads files as streams (zlib and
   zstd through shrinkwrap), so SAIGE tests every record that lies whole before the cut,
   also those in the last, incomplete BGZF block of a VCF and in the complete blocks of the
   last, incomplete zstd frame of a SAV file, and ends with exit status 0. The record that
-  is cut ends the stream like a record that cannot be parsed.
+  is cut ends the stream like a record that cannot be parsed. With a VCF sample-count
+  mismatch, SAIGE also prints an error giving the chromosome and position. From
+  0.11.1 the program reports that error and the R wrapper forwards it as a warning.
 * **A VCF record without an alternative allele (ALT `.`)** is tested like any other. SAIGE
   takes the first element of savvy's then empty list of alleles; what it finds there is the
   string the column was read into, `.`, which is `Allele2` of the result. (That holds as
@@ -803,7 +806,8 @@ below is reproduced, except where 14.2 and 14.3 say otherwise.
 * **The markers, per format.** The names are split at commas (an empty name counts, and is
   not found).
   * PLINK 1: R's table of the marker file (its IDs, restricted to `--chrom` and to
-    `--idstoIncludeFile`; with `--rangestoIncludeFile` the table is empty). The names are
+    `--idstoIncludeFile`. A range file alone empties the table, and an ID file
+    takes precedence when both are supplied). The names are
     merged with the table; when the rows found are not as many as the names, the run stops
     with `<k> conditioning markers are not found in the geno file. Please Check.`, where `k`
     is the number of names minus the rows found: an ID that is twice in the marker file
