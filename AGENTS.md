@@ -340,7 +340,7 @@ PLINK 2, VCF and SAV. What to know (`docs/SAIGE_NOTES.md`, section 14):
 * **The set tests** (`--groupFile` with `--condition`) are conditioned as SAIGE conditions
   them: the rows of `.singleAssoc.txt`, the BURDEN tests and the SKAT-O tests. The correction
   above reaches the rows of `.singleAssoc.txt` and the BURDEN tests of a binary trait (`Note:
-  the BURDEN test of <region> <group> <cut-off>: ...`). Two more of SAIGE's errors are
+  the BURDEN test of <region> <group> <cut-off>: ...`). Three more of SAIGE's errors are
   corrected there, each with a line `Note:` per SKAT-O test (also for a cell that repeats a
   corrected test, and for the Cauchy line of a region that combines one) and a count at the end
   (`docs/SAIGE_NOTES.md`, 14.3): with the weights of a group file SAIGE gives the
@@ -348,7 +348,10 @@ PLINK 2, VCF and SAV. What to know (`docs/SAIGE_NOTES.md`, section 14):
   set; saige_fast gives 1), and for a quantitative SKAT-O test of one marker SAIGE divides
   `BETA_Burden_cond` and `SE_Burden_cond` by the integer part of `Phi` (it builds the identity
   matrix `diag(Phi)`, of `8 Phi^2` bytes, which on biobank data needs up to petabytes;
-  saige_fast divides by `Phi`). `--exact` gives SAIGE's values for both, stops at the first
+  saige_fast divides by `Phi`), and for a binary SKAT-O test of more than one marker SAIGE
+  1.5.3 subtracts the diagonal of `VarMatAdjCond`, recycled down the columns, from `Phi`
+  (saige_fast subtracts the whole matrix, as SAIGE 1.5.4 does, saigegit/SAIGE#219). `--exact`
+  gives SAIGE 1.5.3's values for all three, stops at the first
   corrected marker or BURDEN test, and stops with R's message `cannot allocate vector of
   size ... Gb` where SAIGE's identity matrix would need more than 64 GiB; SAIGE's own limit is
   the memory of its machine.
@@ -528,7 +531,7 @@ Steps 1 and 2:
 | `src/step2/vcf.rs` | VCF and SAV as SAIGE reads them through savvy: the CSI index and which records a query of a region returns, the text of a record, a FORMAT field as numbers, what SAIGE computes from them; opens SAV files through `sav.rs` |
 | `src/step2/bgzf.rs` | a bgzip-compressed file block by block, with the virtual offsets the index is compared with |
 | `src/step2/region.rs` | the set tests (`SAIGE.Region()` with `mainRegionInCPP()`; the markers of a region on worker threads, `Pool`, their sums in SAIGE's order), on fast_core's `fast_boost::v190` (Boost's beta density in `long double` on the processor's own x87 instructions, `v190::native`, and the Cauchy distribution), `fast_rlib::nmath::r452` (`dbeta`, `qchisq(log.p = TRUE)`), `fast_base::fwrite` and `fast_rstats::text::as_numeric` |
-| `validation/step2/cases_sets_cond.txt`, `cases_small_sets_cond.txt`, `corrected_rows_sets.py`, `corrected_rows_sets_cond.tsv`, `corrected_rows_small_sets_cond.tsv` | the set tests conditioned on markers (SAIGE's example files; the bundled key, `tests/key/step12/s2gc`) and the tests the default mode corrects there: rows of `.singleAssoc.txt` and BURDEN tests (14.2), SKAT-O tests (`skato`: the weight of the ultra-rare markers; `skatobeta`: the BURDEN effect of one marker), and the Cauchy lines that combine them (`skatocauchy`, `burdencauchy`): every changed line is named, and the list is checked against SAIGE's files in both directions; the tests require exactly these |
+| `validation/step2/cases_sets_cond.txt`, `cases_small_sets_cond.txt`, `corrected_rows_sets.py`, `corrected_rows_sets_cond.tsv`, `corrected_rows_small_sets_cond.tsv` | the set tests conditioned on markers (SAIGE's example files; the bundled key, `tests/key/step12/s2gc`) and the tests the default mode corrects there: rows of `.singleAssoc.txt` and BURDEN tests (14.2), SKAT-O tests (`skato`: the weight of the ultra-rare markers; `skatobeta`: the BURDEN effect of one marker; `skatophi`: `Phi_cond` of a binary test of more than one marker), and the Cauchy lines that combine them (`skatocauchy`, `burdencauchy`): every changed line is named, and the list is checked against SAIGE's files in both directions; the tests require exactly these |
 | `validation/step2/cases_sets.txt`, `cases_small_sets.txt`, `make_set_inputs.sh`, `validation/synthetic/make_groups.py` | the set-test cases (SAIGE's example files; the bundled key, `tests/key/step12/s2g`) and their group files |
 | `validation/step2/known_differences_small_sets.tsv` | the values of SAIGE's bundled set-test files that saige_fast writes otherwise on targets without x87 instructions, with both texts (a beta weight that the processor's x87 instructions do not round correctly; `docs/SAIGE_NOTES.md`, section 12); the test requires exactly this list there, and every byte on x86-64 |
 | `src/step2/sav.rs` | SAV: the zstd frames, the S1R index, the records of format versions 1 and 2 (sparse vectors, the positional Burrows-Wheeler transform undone) |

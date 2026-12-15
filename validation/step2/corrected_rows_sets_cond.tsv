@@ -2,16 +2,310 @@ case	line	id	file
 g01_sk_b	97	GENE8:missense;lof:0.001	singleAssoc
 g01_sk_b	100	GENE8:missense;lof;synonymous:0.01	singleAssoc
 g01_sk_b	432	GENE36:missense;lof:0.001	singleAssoc
+g01_sk_b	5	skatophi GENE1 missense;lof 0.01	txt
+g01_sk_b	7	skatophi GENE1 missense;lof;synonymous 0.01	txt
+g01_sk_b	8	skatocauchy GENE1	txt
+g01_sk_b	10	skatophi GENE2 lof 0.01	txt
+g01_sk_b	12	skatophi GENE2 missense;lof 0.01	txt
+g01_sk_b	14	skatophi GENE2 missense;lof;synonymous 0.01	txt
+g01_sk_b	15	skatocauchy GENE2	txt
+g01_sk_b	17	skatophi GENE3 lof 0.01	txt
+g01_sk_b	19	skatophi GENE3 missense;lof 0.01	txt
+g01_sk_b	21	skatophi GENE3 missense;lof;synonymous 0.01	txt
+g01_sk_b	22	skatocauchy GENE3	txt
+g01_sk_b	24	skatophi GENE4 lof 0.01	txt
+g01_sk_b	26	skatophi GENE4 missense;lof 0.01	txt
+g01_sk_b	28	skatophi GENE4 missense;lof;synonymous 0.01	txt
+g01_sk_b	29	skatocauchy GENE4	txt
+g01_sk_b	30	skatophi GENE5 lof 0.01	txt
+g01_sk_b	31	skatophi GENE5 missense;lof 0.01	txt
+g01_sk_b	33	skatophi GENE5 missense;lof;synonymous 0.01	txt
+g01_sk_b	34	skatocauchy GENE5	txt
+g01_sk_b	35	skatophi GENE6 lof 0.01	txt
+g01_sk_b	36	skatophi GENE6 missense;lof 0.01	txt
+g01_sk_b	37	skatophi GENE6 missense;lof;synonymous 0.01	txt
+g01_sk_b	38	skatocauchy GENE6	txt
+g01_sk_b	40	skatophi GENE7 lof 0.01	txt
+g01_sk_b	42	skatophi GENE7 missense;lof 0.01	txt
+g01_sk_b	44	skatophi GENE7 missense;lof;synonymous 0.01	txt
+g01_sk_b	45	skatocauchy GENE7	txt
+g01_sk_b	48	skatophi GENE8 missense;lof 0.01	txt
+g01_sk_b	50	skatophi GENE8 missense;lof;synonymous 0.01	txt
+g01_sk_b	51	skatocauchy GENE8	txt
+g01_sk_b	53	skatophi GENE9 lof 0.01	txt
+g01_sk_b	55	skatophi GENE9 missense;lof 0.01	txt
+g01_sk_b	57	skatophi GENE9 missense;lof;synonymous 0.01	txt
+g01_sk_b	58	skatocauchy GENE9	txt
+g01_sk_b	60	skatophi GENE10 lof 0.01	txt
+g01_sk_b	62	skatophi GENE10 missense;lof 0.01	txt
+g01_sk_b	64	skatophi GENE10 missense;lof;synonymous 0.01	txt
+g01_sk_b	65	skatocauchy GENE10	txt
+g01_sk_b	66	skatophi GENE11 missense;lof 0.01	txt
+g01_sk_b	67	skatophi GENE11 missense;lof;synonymous 0.01	txt
+g01_sk_b	68	skatocauchy GENE11	txt
+g01_sk_b	72	skatophi GENE12 missense;lof 0.01	txt
+g01_sk_b	74	skatophi GENE12 missense;lof;synonymous 0.01	txt
+g01_sk_b	75	skatocauchy GENE12	txt
+g01_sk_b	77	skatophi GENE13 missense;lof 0.01	txt
+g01_sk_b	78	skatophi GENE13 missense;lof;synonymous 0.01	txt
+g01_sk_b	79	skatocauchy GENE13	txt
+g01_sk_b	81	skatophi GENE14 lof 0.01	txt
+g01_sk_b	83	skatophi GENE14 missense;lof 0.01	txt
+g01_sk_b	85	skatophi GENE14 missense;lof;synonymous 0.01	txt
+g01_sk_b	86	skatocauchy GENE14	txt
+g01_sk_b	88	skatophi GENE15 lof 0.01	txt
+g01_sk_b	90	skatophi GENE15 missense;lof 0.01	txt
+g01_sk_b	92	skatophi GENE15 missense;lof;synonymous 0.01	txt
+g01_sk_b	93	skatocauchy GENE15	txt
+g01_sk_b	94	skatophi GENE16 lof 0.01	txt
+g01_sk_b	96	skatophi GENE16 missense;lof 0.01	txt
+g01_sk_b	98	skatophi GENE16 missense;lof;synonymous 0.01	txt
+g01_sk_b	99	skatocauchy GENE16	txt
+g01_sk_b	100	skatophi GENE17 lof 0.01	txt
+g01_sk_b	102	skatophi GENE17 missense;lof 0.01	txt
+g01_sk_b	104	skatophi GENE17 missense;lof;synonymous 0.01	txt
+g01_sk_b	105	skatocauchy GENE17	txt
+g01_sk_b	106	skatophi GENE19 missense;lof 0.01	txt
+g01_sk_b	107	skatophi GENE19 missense;lof;synonymous 0.01	txt
+g01_sk_b	108	skatocauchy GENE19	txt
+g01_sk_b	112	skatophi GENE21 lof 0.01	txt
+g01_sk_b	114	skatophi GENE21 missense;lof 0.01	txt
+g01_sk_b	116	skatophi GENE21 missense;lof;synonymous 0.01	txt
+g01_sk_b	117	skatocauchy GENE21	txt
+g01_sk_b	119	skatophi GENE22 lof 0.01	txt
+g01_sk_b	121	skatophi GENE22 missense;lof 0.01	txt
+g01_sk_b	123	skatophi GENE22 missense;lof;synonymous 0.01	txt
+g01_sk_b	124	skatocauchy GENE22	txt
+g01_sk_b	126	skatophi GENE23 lof 0.01	txt
+g01_sk_b	128	skatophi GENE23 missense;lof 0.01	txt
+g01_sk_b	130	skatophi GENE23 missense;lof;synonymous 0.01	txt
+g01_sk_b	131	skatocauchy GENE23	txt
+g01_sk_b	132	skatophi GENE24 lof 0.01	txt
+g01_sk_b	133	skatophi GENE24 missense;lof 0.01	txt
+g01_sk_b	135	skatophi GENE24 missense;lof;synonymous 0.01	txt
+g01_sk_b	136	skatocauchy GENE24	txt
+g01_sk_b	140	skatophi GENE25 missense;lof 0.01	txt
+g01_sk_b	142	skatophi GENE25 missense;lof;synonymous 0.01	txt
+g01_sk_b	143	skatocauchy GENE25	txt
+g01_sk_b	145	skatophi GENE26 missense;lof 0.01	txt
+g01_sk_b	146	skatophi GENE26 missense;lof;synonymous 0.01	txt
+g01_sk_b	147	skatocauchy GENE26	txt
+g01_sk_b	148	skatophi GENE27 lof 0.01	txt
+g01_sk_b	149	skatophi GENE27 missense;lof 0.01	txt
+g01_sk_b	151	skatophi GENE27 missense;lof;synonymous 0.01	txt
+g01_sk_b	152	skatocauchy GENE27	txt
+g01_sk_b	156	skatophi GENE28 missense;lof 0.01	txt
+g01_sk_b	158	skatophi GENE28 missense;lof;synonymous 0.01	txt
+g01_sk_b	159	skatocauchy GENE28	txt
+g01_sk_b	161	skatophi GENE30 lof 0.01	txt
+g01_sk_b	163	skatophi GENE30 missense;lof 0.01	txt
+g01_sk_b	165	skatophi GENE30 missense;lof;synonymous 0.01	txt
+g01_sk_b	166	skatocauchy GENE30	txt
+g01_sk_b	168	skatophi GENE31 lof 0.01	txt
+g01_sk_b	170	skatophi GENE31 missense;lof 0.01	txt
+g01_sk_b	172	skatophi GENE31 missense;lof;synonymous 0.01	txt
+g01_sk_b	173	skatocauchy GENE31	txt
+g01_sk_b	175	skatophi GENE32 lof 0.01	txt
+g01_sk_b	177	skatophi GENE32 missense;lof 0.01	txt
+g01_sk_b	179	skatophi GENE32 missense;lof;synonymous 0.01	txt
+g01_sk_b	180	skatocauchy GENE32	txt
+g01_sk_b	184	skatophi GENE34 lof 0.01	txt
+g01_sk_b	186	skatophi GENE34 missense;lof 0.01	txt
+g01_sk_b	188	skatophi GENE34 missense;lof;synonymous 0.01	txt
+g01_sk_b	189	skatocauchy GENE34	txt
+g01_sk_b	191	skatophi GENE35 lof 0.01	txt
+g01_sk_b	193	skatophi GENE35 missense;lof 0.01	txt
+g01_sk_b	195	skatophi GENE35 missense;lof;synonymous 0.01	txt
+g01_sk_b	196	skatocauchy GENE35	txt
+g01_sk_b	197	skatophi GENE36 lof 0.01	txt
+g01_sk_b	199	skatophi GENE36 missense;lof 0.01	txt
+g01_sk_b	201	skatophi GENE36 missense;lof;synonymous 0.01	txt
+g01_sk_b	202	skatocauchy GENE36	txt
+g01_sk_b	207	skatophi GENE38 lof 0.01	txt
+g01_sk_b	209	skatophi GENE38 missense;lof 0.01	txt
+g01_sk_b	211	skatophi GENE38 missense;lof;synonymous 0.01	txt
+g01_sk_b	212	skatocauchy GENE38	txt
+g01_sk_b	213	skatophi GENE39 lof 0.01	txt
+g01_sk_b	215	skatophi GENE39 missense;lof 0.01	txt
+g01_sk_b	217	skatophi GENE39 missense;lof;synonymous 0.01	txt
+g01_sk_b	218	skatocauchy GENE39	txt
+g01_sk_b	219	skatophi GENE40 lof 0.01	txt
+g01_sk_b	221	skatophi GENE40 missense;lof 0.01	txt
+g01_sk_b	223	skatophi GENE40 missense;lof;synonymous 0.01	txt
+g01_sk_b	224	skatocauchy GENE40	txt
 g01_bu_b	30	burden GENE6 lof 0.01	txt
 g01_bu_b	33	burdencauchy GENE6	txt
 g01_sk_b_sp	97	GENE8:missense;lof:0.001	singleAssoc
 g01_sk_b_sp	100	GENE8:missense;lof;synonymous:0.01	singleAssoc
 g01_sk_b_sp	432	GENE36:missense;lof:0.001	singleAssoc
+g01_sk_b_sp	5	skatophi GENE1 missense;lof 0.01	txt
+g01_sk_b_sp	7	skatophi GENE1 missense;lof;synonymous 0.01	txt
+g01_sk_b_sp	8	skatocauchy GENE1	txt
+g01_sk_b_sp	10	skatophi GENE2 lof 0.01	txt
+g01_sk_b_sp	12	skatophi GENE2 missense;lof 0.01	txt
+g01_sk_b_sp	14	skatophi GENE2 missense;lof;synonymous 0.01	txt
+g01_sk_b_sp	15	skatocauchy GENE2	txt
+g01_sk_b_sp	17	skatophi GENE3 lof 0.01	txt
+g01_sk_b_sp	19	skatophi GENE3 missense;lof 0.01	txt
+g01_sk_b_sp	21	skatophi GENE3 missense;lof;synonymous 0.01	txt
+g01_sk_b_sp	22	skatocauchy GENE3	txt
+g01_sk_b_sp	24	skatophi GENE4 lof 0.01	txt
+g01_sk_b_sp	26	skatophi GENE4 missense;lof 0.01	txt
+g01_sk_b_sp	28	skatophi GENE4 missense;lof;synonymous 0.01	txt
+g01_sk_b_sp	29	skatocauchy GENE4	txt
+g01_sk_b_sp	30	skatophi GENE5 lof 0.01	txt
+g01_sk_b_sp	31	skatophi GENE5 missense;lof 0.01	txt
+g01_sk_b_sp	33	skatophi GENE5 missense;lof;synonymous 0.01	txt
+g01_sk_b_sp	34	skatocauchy GENE5	txt
+g01_sk_b_sp	35	skatophi GENE6 lof 0.01	txt
+g01_sk_b_sp	36	skatophi GENE6 missense;lof 0.01	txt
+g01_sk_b_sp	37	skatophi GENE6 missense;lof;synonymous 0.01	txt
+g01_sk_b_sp	38	skatocauchy GENE6	txt
+g01_sk_b_sp	40	skatophi GENE7 lof 0.01	txt
+g01_sk_b_sp	42	skatophi GENE7 missense;lof 0.01	txt
+g01_sk_b_sp	44	skatophi GENE7 missense;lof;synonymous 0.01	txt
+g01_sk_b_sp	45	skatocauchy GENE7	txt
+g01_sk_b_sp	48	skatophi GENE8 missense;lof 0.01	txt
+g01_sk_b_sp	50	skatophi GENE8 missense;lof;synonymous 0.01	txt
+g01_sk_b_sp	51	skatocauchy GENE8	txt
+g01_sk_b_sp	53	skatophi GENE9 lof 0.01	txt
+g01_sk_b_sp	55	skatophi GENE9 missense;lof 0.01	txt
+g01_sk_b_sp	57	skatophi GENE9 missense;lof;synonymous 0.01	txt
+g01_sk_b_sp	58	skatocauchy GENE9	txt
+g01_sk_b_sp	60	skatophi GENE10 lof 0.01	txt
+g01_sk_b_sp	62	skatophi GENE10 missense;lof 0.01	txt
+g01_sk_b_sp	64	skatophi GENE10 missense;lof;synonymous 0.01	txt
+g01_sk_b_sp	65	skatocauchy GENE10	txt
+g01_sk_b_sp	66	skatophi GENE11 missense;lof 0.01	txt
+g01_sk_b_sp	67	skatophi GENE11 missense;lof;synonymous 0.01	txt
+g01_sk_b_sp	68	skatocauchy GENE11	txt
+g01_sk_b_sp	72	skatophi GENE12 missense;lof 0.01	txt
+g01_sk_b_sp	74	skatophi GENE12 missense;lof;synonymous 0.01	txt
+g01_sk_b_sp	75	skatocauchy GENE12	txt
+g01_sk_b_sp	77	skatophi GENE13 missense;lof 0.01	txt
+g01_sk_b_sp	78	skatophi GENE13 missense;lof;synonymous 0.01	txt
+g01_sk_b_sp	79	skatocauchy GENE13	txt
+g01_sk_b_sp	81	skatophi GENE14 lof 0.01	txt
+g01_sk_b_sp	83	skatophi GENE14 missense;lof 0.01	txt
+g01_sk_b_sp	85	skatophi GENE14 missense;lof;synonymous 0.01	txt
+g01_sk_b_sp	86	skatocauchy GENE14	txt
+g01_sk_b_sp	88	skatophi GENE15 lof 0.01	txt
+g01_sk_b_sp	90	skatophi GENE15 missense;lof 0.01	txt
+g01_sk_b_sp	92	skatophi GENE15 missense;lof;synonymous 0.01	txt
+g01_sk_b_sp	93	skatocauchy GENE15	txt
+g01_sk_b_sp	94	skatophi GENE16 lof 0.01	txt
+g01_sk_b_sp	96	skatophi GENE16 missense;lof 0.01	txt
+g01_sk_b_sp	98	skatophi GENE16 missense;lof;synonymous 0.01	txt
+g01_sk_b_sp	99	skatocauchy GENE16	txt
+g01_sk_b_sp	100	skatophi GENE17 lof 0.01	txt
+g01_sk_b_sp	102	skatophi GENE17 missense;lof 0.01	txt
+g01_sk_b_sp	104	skatophi GENE17 missense;lof;synonymous 0.01	txt
+g01_sk_b_sp	105	skatocauchy GENE17	txt
+g01_sk_b_sp	106	skatophi GENE19 missense;lof 0.01	txt
+g01_sk_b_sp	107	skatophi GENE19 missense;lof;synonymous 0.01	txt
+g01_sk_b_sp	108	skatocauchy GENE19	txt
+g01_sk_b_sp	112	skatophi GENE21 lof 0.01	txt
+g01_sk_b_sp	114	skatophi GENE21 missense;lof 0.01	txt
+g01_sk_b_sp	116	skatophi GENE21 missense;lof;synonymous 0.01	txt
+g01_sk_b_sp	117	skatocauchy GENE21	txt
+g01_sk_b_sp	119	skatophi GENE22 lof 0.01	txt
+g01_sk_b_sp	121	skatophi GENE22 missense;lof 0.01	txt
+g01_sk_b_sp	123	skatophi GENE22 missense;lof;synonymous 0.01	txt
+g01_sk_b_sp	124	skatocauchy GENE22	txt
+g01_sk_b_sp	126	skatophi GENE23 lof 0.01	txt
+g01_sk_b_sp	128	skatophi GENE23 missense;lof 0.01	txt
+g01_sk_b_sp	130	skatophi GENE23 missense;lof;synonymous 0.01	txt
+g01_sk_b_sp	131	skatocauchy GENE23	txt
+g01_sk_b_sp	132	skatophi GENE24 lof 0.01	txt
+g01_sk_b_sp	133	skatophi GENE24 missense;lof 0.01	txt
+g01_sk_b_sp	135	skatophi GENE24 missense;lof;synonymous 0.01	txt
+g01_sk_b_sp	136	skatocauchy GENE24	txt
+g01_sk_b_sp	140	skatophi GENE25 missense;lof 0.01	txt
+g01_sk_b_sp	142	skatophi GENE25 missense;lof;synonymous 0.01	txt
+g01_sk_b_sp	143	skatocauchy GENE25	txt
+g01_sk_b_sp	145	skatophi GENE26 missense;lof 0.01	txt
+g01_sk_b_sp	146	skatophi GENE26 missense;lof;synonymous 0.01	txt
+g01_sk_b_sp	147	skatocauchy GENE26	txt
+g01_sk_b_sp	148	skatophi GENE27 lof 0.01	txt
+g01_sk_b_sp	149	skatophi GENE27 missense;lof 0.01	txt
+g01_sk_b_sp	151	skatophi GENE27 missense;lof;synonymous 0.01	txt
+g01_sk_b_sp	152	skatocauchy GENE27	txt
+g01_sk_b_sp	156	skatophi GENE28 missense;lof 0.01	txt
+g01_sk_b_sp	158	skatophi GENE28 missense;lof;synonymous 0.01	txt
+g01_sk_b_sp	159	skatocauchy GENE28	txt
+g01_sk_b_sp	161	skatophi GENE30 lof 0.01	txt
+g01_sk_b_sp	163	skatophi GENE30 missense;lof 0.01	txt
+g01_sk_b_sp	165	skatophi GENE30 missense;lof;synonymous 0.01	txt
+g01_sk_b_sp	166	skatocauchy GENE30	txt
+g01_sk_b_sp	168	skatophi GENE31 lof 0.01	txt
+g01_sk_b_sp	170	skatophi GENE31 missense;lof 0.01	txt
+g01_sk_b_sp	172	skatophi GENE31 missense;lof;synonymous 0.01	txt
+g01_sk_b_sp	173	skatocauchy GENE31	txt
+g01_sk_b_sp	175	skatophi GENE32 lof 0.01	txt
+g01_sk_b_sp	177	skatophi GENE32 missense;lof 0.01	txt
+g01_sk_b_sp	179	skatophi GENE32 missense;lof;synonymous 0.01	txt
+g01_sk_b_sp	180	skatocauchy GENE32	txt
+g01_sk_b_sp	184	skatophi GENE34 lof 0.01	txt
+g01_sk_b_sp	186	skatophi GENE34 missense;lof 0.01	txt
+g01_sk_b_sp	188	skatophi GENE34 missense;lof;synonymous 0.01	txt
+g01_sk_b_sp	189	skatocauchy GENE34	txt
+g01_sk_b_sp	191	skatophi GENE35 lof 0.01	txt
+g01_sk_b_sp	193	skatophi GENE35 missense;lof 0.01	txt
+g01_sk_b_sp	195	skatophi GENE35 missense;lof;synonymous 0.01	txt
+g01_sk_b_sp	196	skatocauchy GENE35	txt
+g01_sk_b_sp	197	skatophi GENE36 lof 0.01	txt
+g01_sk_b_sp	199	skatophi GENE36 missense;lof 0.01	txt
+g01_sk_b_sp	201	skatophi GENE36 missense;lof;synonymous 0.01	txt
+g01_sk_b_sp	202	skatocauchy GENE36	txt
+g01_sk_b_sp	207	skatophi GENE38 lof 0.01	txt
+g01_sk_b_sp	209	skatophi GENE38 missense;lof 0.01	txt
+g01_sk_b_sp	211	skatophi GENE38 missense;lof;synonymous 0.01	txt
+g01_sk_b_sp	212	skatocauchy GENE38	txt
+g01_sk_b_sp	213	skatophi GENE39 lof 0.01	txt
+g01_sk_b_sp	215	skatophi GENE39 missense;lof 0.01	txt
+g01_sk_b_sp	217	skatophi GENE39 missense;lof;synonymous 0.01	txt
+g01_sk_b_sp	218	skatocauchy GENE39	txt
+g01_sk_b_sp	219	skatophi GENE40 lof 0.01	txt
+g01_sk_b_sp	221	skatophi GENE40 missense;lof 0.01	txt
+g01_sk_b_sp	223	skatophi GENE40 missense;lof;synonymous 0.01	txt
+g01_sk_b_sp	224	skatocauchy GENE40	txt
 g01_bu_b_sp	30	burden GENE6 lof 0.01	txt
 g01_bu_b_sp	33	burdencauchy GENE6	txt
 g01_bu_b_sp	97	GENE8:missense;lof:0.001	singleAssoc
 g01_bu_b_sp	100	GENE8:missense;lof;synonymous:0.01	singleAssoc
 g01_bu_b_sp	432	GENE36:missense;lof:0.001	singleAssoc
+g01_h_sk_b	5	skatophi TWO missense;lof;synonymous 0.5	txt
+g01_h_sk_b	6	skatocauchy TWO	txt
+g01_h_sk_b	10	skatophi MIX missense;lof 0.1	txt
+g01_h_sk_b	11	skatophi MIX missense;lof 0.5	txt
+g01_h_sk_b	13	skatophi MIX missense;lof;synonymous 0.1	txt
+g01_h_sk_b	14	skatophi MIX missense;lof;synonymous 0.5	txt
+g01_h_sk_b	15	skatocauchy MIX	txt
+g01_h_sk_b	17	skatophi REST lof 0.1	txt
+g01_h_sk_b	18	skatophi REST lof 0.5	txt
+g01_h_sk_b	19	skatophi REST missense;lof 0.01	txt
+g01_h_sk_b	20	skatophi REST missense;lof 0.1	txt
+g01_h_sk_b	21	skatophi REST missense;lof 0.5	txt
+g01_h_sk_b	22	skatophi REST missense;lof;synonymous 0.01	txt
+g01_h_sk_b	23	skatophi REST missense;lof;synonymous 0.1	txt
+g01_h_sk_b	24	skatophi REST missense;lof;synonymous 0.5	txt
+g01_h_sk_b	25	skatocauchy REST	txt
+g01_h_sk_b_self	5	skatophi TWO missense;lof;synonymous 0.5	txt
+g01_h_sk_b_self	6	skatocauchy TWO	txt
+g01_h_sk_b_self	10	skatophi MIX missense;lof 0.1	txt
+g01_h_sk_b_self	11	skatophi MIX missense;lof 0.5	txt
+g01_h_sk_b_self	13	skatophi MIX missense;lof;synonymous 0.1	txt
+g01_h_sk_b_self	14	skatophi MIX missense;lof;synonymous 0.5	txt
+g01_h_sk_b_self	15	skatocauchy MIX	txt
+g01_h_sk_b_self	17	skatophi REST lof 0.1	txt
+g01_h_sk_b_self	18	skatophi REST lof 0.5	txt
+g01_h_sk_b_self	19	skatophi REST missense;lof 0.01	txt
+g01_h_sk_b_self	20	skatophi REST missense;lof 0.1	txt
+g01_h_sk_b_self	21	skatophi REST missense;lof 0.5	txt
+g01_h_sk_b_self	22	skatophi REST missense;lof;synonymous 0.01	txt
+g01_h_sk_b_self	23	skatophi REST missense;lof;synonymous 0.1	txt
+g01_h_sk_b_self	24	skatophi REST missense;lof;synonymous 0.5	txt
+g01_h_sk_b_self	25	skatocauchy REST	txt
 g02_sk_q	2	skatobeta GENE1 lof 0.001	txt
 g02_sk_q	3	skatobeta GENE1 lof 0.01	txt
 g02_sk_q	4	skatobeta GENE1 missense;lof 0.001	txt
@@ -239,6 +533,14 @@ g02_sk_q_small3	78	skatobeta GENE55 synonymous 0.001	txt
 g02_sk_q_small3	79	skatobeta GENE55 synonymous 0.01	txt
 g02_sk_q_small3	81	skatobeta GENE60 missense 0.01	txt
 g02_sk_q_small3	82	skatobeta GENE60 synonymous 0.01	txt
+g02_sk_b_small3	3	skatophi GENE2 missense 0.01	txt
+g02_sk_b_small3	5	skatocauchy GENE2	txt
+g02_sk_b_small3	11	skatophi GENE7 missense 0.01	txt
+g02_sk_b_small3	12	skatocauchy GENE7	txt
+g02_sk_b_small3	36	skatophi GENE26 missense 0.01	txt
+g02_sk_b_small3	37	skatocauchy GENE26	txt
+g02_sk_b_small3	70	skatophi GENE51 missense 0.01	txt
+g02_sk_b_small3	72	skatocauchy GENE51	txt
 g02_h_sk_q	2	skatobeta TWO missense;lof 0.5	txt
 g02_h_sk_q	3	skatobeta TWO missense;lof;synonymous 0.01	txt
 g02_h_sk_q	4	skatobeta TWO missense;lof;synonymous 0.1	txt
@@ -349,6 +651,75 @@ g03_sk_q_list	214	skatobeta GENE39 missense;lof 0.001	txt
 g03_sk_q_list	216	skatobeta GENE39 missense;lof;synonymous 0.001	txt
 g03_sk_q_list	220	skatobeta GENE40 missense;lof 0.001	txt
 g03_sk_q_list	222	skatobeta GENE40 missense;lof;synonymous 0.001	txt
+g04_sk_b	6	skatophi GENE1 missense;lof 0.01	txt
+g04_sk_b	9	skatophi GENE1 missense;lof;synonymous 0.01	txt
+g04_sk_b	10	skatocauchy GENE1	txt
+g04_sk_b	19	skatophi GENE2 missense;lof;synonymous 0.01	txt
+g04_sk_b	20	skatocauchy GENE2	txt
+g04_sk_b	22	skatophi GENE3 lof 0.01	txt
+g04_sk_b	24	skatophi GENE3 missense;lof 0.01	txt
+g04_sk_b	27	skatophi GENE3 missense;lof;synonymous 0.01	txt
+g04_sk_b	28	skatocauchy GENE3	txt
+g04_sk_b	31	skatophi GENE4 missense;lof 0.01	txt
+g04_sk_b	34	skatophi GENE4 missense;lof;synonymous 0.01	txt
+g04_sk_b	35	skatocauchy GENE4	txt
+g04_sk_b	36	skatophi GENE5 missense;lof 0.01	txt
+g04_sk_b	37	skatophi GENE5 missense;lof;synonymous 0.01	txt
+g04_sk_b	38	skatocauchy GENE5	txt
+g04_sk_b	42	skatophi GENE6 missense;lof 0.01	txt
+g04_sk_b	45	skatophi GENE6 missense;lof;synonymous 0.01	txt
+g04_sk_b	46	skatocauchy GENE6	txt
+g04_sk_b	47	skatophi GENE7 missense;lof 0.01	txt
+g04_sk_b	48	skatophi GENE7 missense;lof;synonymous 0.01	txt
+g04_sk_b	49	skatocauchy GENE7	txt
+g04_sk_b	50	skatophi GENE8 missense;lof 0.01	txt
+g04_sk_b	51	skatophi GENE8 missense;lof;synonymous 0.01	txt
+g04_sk_b	52	skatocauchy GENE8	txt
+g04_sk_b	54	skatophi GENE9 missense;lof 0.01	txt
+g04_sk_b	56	skatophi GENE9 missense;lof;synonymous 0.01	txt
+g04_sk_b	57	skatocauchy GENE9	txt
+g04_sk_b	61	skatophi GENE10 missense;lof 0.01	txt
+g04_sk_b	63	skatophi GENE10 missense;lof;synonymous 0.01	txt
+g04_sk_b	64	skatocauchy GENE10	txt
+g04_sk_b	68	skatophi GENE12 missense;lof 0.01	txt
+g04_sk_b	69	skatophi GENE12 missense;lof;synonymous 0.01	txt
+g04_sk_b	70	skatocauchy GENE12	txt
+g04_sk_b	72	skatophi GENE13 missense;lof;synonymous 0.01	txt
+g04_sk_b	73	skatocauchy GENE13	txt
+g04_sk_b	74	skatophi GENE14 lof 0.01	txt
+g04_sk_b	77	skatophi GENE14 missense;lof 0.01	txt
+g04_sk_b	80	skatophi GENE14 missense;lof;synonymous 0.01	txt
+g04_sk_b	81	skatocauchy GENE14	txt
+g04_sk_b	83	skatophi GENE15 missense;lof 0.01	txt
+g04_sk_b	86	skatophi GENE15 missense;lof;synonymous 0.01	txt
+g04_sk_b	87	skatocauchy GENE15	txt
+g04_sk_b	91	skatophi GENE16 missense;lof 0.01	txt
+g04_sk_b	94	skatophi GENE16 missense;lof;synonymous 0.01	txt
+g04_sk_b	95	skatocauchy GENE16	txt
+g04_sk_b	105	skatophi GENE18 missense;lof;synonymous 0.01	txt
+g04_sk_b	106	skatocauchy GENE18	txt
+g04_sk_b	107	skatophi GENE19 missense;lof 0.01	txt
+g04_sk_b	108	skatophi GENE19 missense;lof;synonymous 0.01	txt
+g04_sk_b	109	skatocauchy GENE19	txt
+g04_sk_b	110	skatophi GENE20 missense;lof 0.01	txt
+g04_sk_b	111	skatophi GENE20 missense;lof;synonymous 0.01	txt
+g04_sk_b	112	skatocauchy GENE20	txt
+g04_sk_b	114	skatophi GENE21 missense;lof 0.01	txt
+g04_sk_b	115	skatophi GENE21 missense;lof;synonymous 0.01	txt
+g04_sk_b	116	skatocauchy GENE21	txt
+g04_sk_b	117	skatophi GENE22 lof 0.01	txt
+g04_sk_b	118	skatophi GENE22 missense;lof 0.01	txt
+g04_sk_b	119	skatophi GENE22 missense;lof;synonymous 0.01	txt
+g04_sk_b	120	skatocauchy GENE22	txt
+g04_sk_b	121	skatophi GENE23 missense;lof 0.01	txt
+g04_sk_b	122	skatophi GENE23 missense;lof;synonymous 0.01	txt
+g04_sk_b	123	skatocauchy GENE23	txt
+g04_sk_b	124	skatophi GENE24 missense;lof 0.01	txt
+g04_sk_b	126	skatophi GENE24 missense;lof;synonymous 0.01	txt
+g04_sk_b	127	skatocauchy GENE24	txt
+g04_sk_b	131	skatophi GENE25 missense;lof 0.01	txt
+g04_sk_b	133	skatophi GENE25 missense;lof;synonymous 0.01	txt
+g04_sk_b	134	skatocauchy GENE25	txt
 g04_sk_q	2	skatobeta GENE1 lof 0.0025	txt
 g04_sk_q	3	skatobeta GENE1 lof 0.01	txt
 g04_sk_q	4	skatobeta GENE1 missense;lof 0.001	txt
@@ -414,6 +785,137 @@ g04_sk_q	132	skatobeta GENE25 missense;lof;synonymous 0.0025	txt
 g05_sk_b_wcond	97	GENE8:missense;lof:0.001	singleAssoc
 g05_sk_b_wcond	100	GENE8:missense;lof;synonymous:0.01	singleAssoc
 g05_sk_b_wcond	432	GENE36:missense;lof:0.001	singleAssoc
+g05_sk_b_wcond	5	skatophi GENE1 missense;lof 0.01	txt
+g05_sk_b_wcond	7	skatophi GENE1 missense;lof;synonymous 0.01	txt
+g05_sk_b_wcond	8	skatocauchy GENE1	txt
+g05_sk_b_wcond	10	skatophi GENE2 lof 0.01	txt
+g05_sk_b_wcond	12	skatophi GENE2 missense;lof 0.01	txt
+g05_sk_b_wcond	14	skatophi GENE2 missense;lof;synonymous 0.01	txt
+g05_sk_b_wcond	15	skatocauchy GENE2	txt
+g05_sk_b_wcond	17	skatophi GENE3 lof 0.01	txt
+g05_sk_b_wcond	19	skatophi GENE3 missense;lof 0.01	txt
+g05_sk_b_wcond	21	skatophi GENE3 missense;lof;synonymous 0.01	txt
+g05_sk_b_wcond	22	skatocauchy GENE3	txt
+g05_sk_b_wcond	24	skatophi GENE4 lof 0.01	txt
+g05_sk_b_wcond	26	skatophi GENE4 missense;lof 0.01	txt
+g05_sk_b_wcond	28	skatophi GENE4 missense;lof;synonymous 0.01	txt
+g05_sk_b_wcond	29	skatocauchy GENE4	txt
+g05_sk_b_wcond	30	skatophi GENE5 lof 0.01	txt
+g05_sk_b_wcond	31	skatophi GENE5 missense;lof 0.01	txt
+g05_sk_b_wcond	33	skatophi GENE5 missense;lof;synonymous 0.01	txt
+g05_sk_b_wcond	34	skatocauchy GENE5	txt
+g05_sk_b_wcond	35	skatophi GENE6 lof 0.01	txt
+g05_sk_b_wcond	36	skatophi GENE6 missense;lof 0.01	txt
+g05_sk_b_wcond	37	skatophi GENE6 missense;lof;synonymous 0.01	txt
+g05_sk_b_wcond	38	skatocauchy GENE6	txt
+g05_sk_b_wcond	40	skatophi GENE7 lof 0.01	txt
+g05_sk_b_wcond	42	skatophi GENE7 missense;lof 0.01	txt
+g05_sk_b_wcond	44	skatophi GENE7 missense;lof;synonymous 0.01	txt
+g05_sk_b_wcond	45	skatocauchy GENE7	txt
+g05_sk_b_wcond	48	skatophi GENE8 missense;lof 0.01	txt
+g05_sk_b_wcond	50	skatophi GENE8 missense;lof;synonymous 0.01	txt
+g05_sk_b_wcond	51	skatocauchy GENE8	txt
+g05_sk_b_wcond	53	skatophi GENE9 lof 0.01	txt
+g05_sk_b_wcond	55	skatophi GENE9 missense;lof 0.01	txt
+g05_sk_b_wcond	57	skatophi GENE9 missense;lof;synonymous 0.01	txt
+g05_sk_b_wcond	58	skatocauchy GENE9	txt
+g05_sk_b_wcond	60	skatophi GENE10 lof 0.01	txt
+g05_sk_b_wcond	62	skatophi GENE10 missense;lof 0.01	txt
+g05_sk_b_wcond	64	skatophi GENE10 missense;lof;synonymous 0.01	txt
+g05_sk_b_wcond	65	skatocauchy GENE10	txt
+g05_sk_b_wcond	66	skatophi GENE11 missense;lof 0.01	txt
+g05_sk_b_wcond	67	skatophi GENE11 missense;lof;synonymous 0.01	txt
+g05_sk_b_wcond	68	skatocauchy GENE11	txt
+g05_sk_b_wcond	72	skatophi GENE12 missense;lof 0.01	txt
+g05_sk_b_wcond	74	skatophi GENE12 missense;lof;synonymous 0.01	txt
+g05_sk_b_wcond	75	skatocauchy GENE12	txt
+g05_sk_b_wcond	77	skatophi GENE13 missense;lof 0.01	txt
+g05_sk_b_wcond	78	skatophi GENE13 missense;lof;synonymous 0.01	txt
+g05_sk_b_wcond	79	skatocauchy GENE13	txt
+g05_sk_b_wcond	81	skatophi GENE14 lof 0.01	txt
+g05_sk_b_wcond	83	skatophi GENE14 missense;lof 0.01	txt
+g05_sk_b_wcond	85	skatophi GENE14 missense;lof;synonymous 0.01	txt
+g05_sk_b_wcond	86	skatocauchy GENE14	txt
+g05_sk_b_wcond	88	skatophi GENE15 lof 0.01	txt
+g05_sk_b_wcond	90	skatophi GENE15 missense;lof 0.01	txt
+g05_sk_b_wcond	92	skatophi GENE15 missense;lof;synonymous 0.01	txt
+g05_sk_b_wcond	93	skatocauchy GENE15	txt
+g05_sk_b_wcond	94	skatophi GENE16 lof 0.01	txt
+g05_sk_b_wcond	96	skatophi GENE16 missense;lof 0.01	txt
+g05_sk_b_wcond	98	skatophi GENE16 missense;lof;synonymous 0.01	txt
+g05_sk_b_wcond	99	skatocauchy GENE16	txt
+g05_sk_b_wcond	100	skatophi GENE17 lof 0.01	txt
+g05_sk_b_wcond	102	skatophi GENE17 missense;lof 0.01	txt
+g05_sk_b_wcond	104	skatophi GENE17 missense;lof;synonymous 0.01	txt
+g05_sk_b_wcond	105	skatocauchy GENE17	txt
+g05_sk_b_wcond	106	skatophi GENE19 missense;lof 0.01	txt
+g05_sk_b_wcond	107	skatophi GENE19 missense;lof;synonymous 0.01	txt
+g05_sk_b_wcond	108	skatocauchy GENE19	txt
+g05_sk_b_wcond	112	skatophi GENE21 lof 0.01	txt
+g05_sk_b_wcond	114	skatophi GENE21 missense;lof 0.01	txt
+g05_sk_b_wcond	116	skatophi GENE21 missense;lof;synonymous 0.01	txt
+g05_sk_b_wcond	117	skatocauchy GENE21	txt
+g05_sk_b_wcond	119	skatophi GENE22 lof 0.01	txt
+g05_sk_b_wcond	121	skatophi GENE22 missense;lof 0.01	txt
+g05_sk_b_wcond	123	skatophi GENE22 missense;lof;synonymous 0.01	txt
+g05_sk_b_wcond	124	skatocauchy GENE22	txt
+g05_sk_b_wcond	126	skatophi GENE23 lof 0.01	txt
+g05_sk_b_wcond	128	skatophi GENE23 missense;lof 0.01	txt
+g05_sk_b_wcond	130	skatophi GENE23 missense;lof;synonymous 0.01	txt
+g05_sk_b_wcond	131	skatocauchy GENE23	txt
+g05_sk_b_wcond	132	skatophi GENE24 lof 0.01	txt
+g05_sk_b_wcond	133	skatophi GENE24 missense;lof 0.01	txt
+g05_sk_b_wcond	135	skatophi GENE24 missense;lof;synonymous 0.01	txt
+g05_sk_b_wcond	136	skatocauchy GENE24	txt
+g05_sk_b_wcond	140	skatophi GENE25 missense;lof 0.01	txt
+g05_sk_b_wcond	142	skatophi GENE25 missense;lof;synonymous 0.01	txt
+g05_sk_b_wcond	143	skatocauchy GENE25	txt
+g05_sk_b_wcond	145	skatophi GENE26 missense;lof 0.01	txt
+g05_sk_b_wcond	146	skatophi GENE26 missense;lof;synonymous 0.01	txt
+g05_sk_b_wcond	147	skatocauchy GENE26	txt
+g05_sk_b_wcond	148	skatophi GENE27 lof 0.01	txt
+g05_sk_b_wcond	149	skatophi GENE27 missense;lof 0.01	txt
+g05_sk_b_wcond	151	skatophi GENE27 missense;lof;synonymous 0.01	txt
+g05_sk_b_wcond	152	skatocauchy GENE27	txt
+g05_sk_b_wcond	156	skatophi GENE28 missense;lof 0.01	txt
+g05_sk_b_wcond	158	skatophi GENE28 missense;lof;synonymous 0.01	txt
+g05_sk_b_wcond	159	skatocauchy GENE28	txt
+g05_sk_b_wcond	161	skatophi GENE30 lof 0.01	txt
+g05_sk_b_wcond	163	skatophi GENE30 missense;lof 0.01	txt
+g05_sk_b_wcond	165	skatophi GENE30 missense;lof;synonymous 0.01	txt
+g05_sk_b_wcond	166	skatocauchy GENE30	txt
+g05_sk_b_wcond	168	skatophi GENE31 lof 0.01	txt
+g05_sk_b_wcond	170	skatophi GENE31 missense;lof 0.01	txt
+g05_sk_b_wcond	172	skatophi GENE31 missense;lof;synonymous 0.01	txt
+g05_sk_b_wcond	173	skatocauchy GENE31	txt
+g05_sk_b_wcond	175	skatophi GENE32 lof 0.01	txt
+g05_sk_b_wcond	177	skatophi GENE32 missense;lof 0.01	txt
+g05_sk_b_wcond	179	skatophi GENE32 missense;lof;synonymous 0.01	txt
+g05_sk_b_wcond	180	skatocauchy GENE32	txt
+g05_sk_b_wcond	184	skatophi GENE34 lof 0.01	txt
+g05_sk_b_wcond	186	skatophi GENE34 missense;lof 0.01	txt
+g05_sk_b_wcond	188	skatophi GENE34 missense;lof;synonymous 0.01	txt
+g05_sk_b_wcond	189	skatocauchy GENE34	txt
+g05_sk_b_wcond	191	skatophi GENE35 lof 0.01	txt
+g05_sk_b_wcond	193	skatophi GENE35 missense;lof 0.01	txt
+g05_sk_b_wcond	195	skatophi GENE35 missense;lof;synonymous 0.01	txt
+g05_sk_b_wcond	196	skatocauchy GENE35	txt
+g05_sk_b_wcond	197	skatophi GENE36 lof 0.01	txt
+g05_sk_b_wcond	199	skatophi GENE36 missense;lof 0.01	txt
+g05_sk_b_wcond	201	skatophi GENE36 missense;lof;synonymous 0.01	txt
+g05_sk_b_wcond	202	skatocauchy GENE36	txt
+g05_sk_b_wcond	207	skatophi GENE38 lof 0.01	txt
+g05_sk_b_wcond	209	skatophi GENE38 missense;lof 0.01	txt
+g05_sk_b_wcond	211	skatophi GENE38 missense;lof;synonymous 0.01	txt
+g05_sk_b_wcond	212	skatocauchy GENE38	txt
+g05_sk_b_wcond	213	skatophi GENE39 lof 0.01	txt
+g05_sk_b_wcond	215	skatophi GENE39 missense;lof 0.01	txt
+g05_sk_b_wcond	217	skatophi GENE39 missense;lof;synonymous 0.01	txt
+g05_sk_b_wcond	218	skatocauchy GENE39	txt
+g05_sk_b_wcond	219	skatophi GENE40 lof 0.01	txt
+g05_sk_b_wcond	221	skatophi GENE40 missense;lof 0.01	txt
+g05_sk_b_wcond	223	skatophi GENE40 missense;lof;synonymous 0.01	txt
+g05_sk_b_wcond	224	skatocauchy GENE40	txt
 g05_sk_q_wcond	2	skatobeta GENE1 lof 0.001	txt
 g05_sk_q_wcond	3	skatobeta GENE1 lof 0.01	txt
 g05_sk_q_wcond	4	skatobeta GENE1 missense;lof 0.001	txt
@@ -508,6 +1010,137 @@ g05_bu_b_wcond	33	burdencauchy GENE6	txt
 g05_sk_b_beta	97	GENE8:missense;lof:0.001	singleAssoc
 g05_sk_b_beta	100	GENE8:missense;lof;synonymous:0.01	singleAssoc
 g05_sk_b_beta	432	GENE36:missense;lof:0.001	singleAssoc
+g05_sk_b_beta	5	skatophi GENE1 missense;lof 0.01	txt
+g05_sk_b_beta	7	skatophi GENE1 missense;lof;synonymous 0.01	txt
+g05_sk_b_beta	8	skatocauchy GENE1	txt
+g05_sk_b_beta	10	skatophi GENE2 lof 0.01	txt
+g05_sk_b_beta	12	skatophi GENE2 missense;lof 0.01	txt
+g05_sk_b_beta	14	skatophi GENE2 missense;lof;synonymous 0.01	txt
+g05_sk_b_beta	15	skatocauchy GENE2	txt
+g05_sk_b_beta	17	skatophi GENE3 lof 0.01	txt
+g05_sk_b_beta	19	skatophi GENE3 missense;lof 0.01	txt
+g05_sk_b_beta	21	skatophi GENE3 missense;lof;synonymous 0.01	txt
+g05_sk_b_beta	22	skatocauchy GENE3	txt
+g05_sk_b_beta	24	skatophi GENE4 lof 0.01	txt
+g05_sk_b_beta	26	skatophi GENE4 missense;lof 0.01	txt
+g05_sk_b_beta	28	skatophi GENE4 missense;lof;synonymous 0.01	txt
+g05_sk_b_beta	29	skatocauchy GENE4	txt
+g05_sk_b_beta	30	skatophi GENE5 lof 0.01	txt
+g05_sk_b_beta	31	skatophi GENE5 missense;lof 0.01	txt
+g05_sk_b_beta	33	skatophi GENE5 missense;lof;synonymous 0.01	txt
+g05_sk_b_beta	34	skatocauchy GENE5	txt
+g05_sk_b_beta	35	skatophi GENE6 lof 0.01	txt
+g05_sk_b_beta	36	skatophi GENE6 missense;lof 0.01	txt
+g05_sk_b_beta	37	skatophi GENE6 missense;lof;synonymous 0.01	txt
+g05_sk_b_beta	38	skatocauchy GENE6	txt
+g05_sk_b_beta	40	skatophi GENE7 lof 0.01	txt
+g05_sk_b_beta	42	skatophi GENE7 missense;lof 0.01	txt
+g05_sk_b_beta	44	skatophi GENE7 missense;lof;synonymous 0.01	txt
+g05_sk_b_beta	45	skatocauchy GENE7	txt
+g05_sk_b_beta	48	skatophi GENE8 missense;lof 0.01	txt
+g05_sk_b_beta	50	skatophi GENE8 missense;lof;synonymous 0.01	txt
+g05_sk_b_beta	51	skatocauchy GENE8	txt
+g05_sk_b_beta	53	skatophi GENE9 lof 0.01	txt
+g05_sk_b_beta	55	skatophi GENE9 missense;lof 0.01	txt
+g05_sk_b_beta	57	skatophi GENE9 missense;lof;synonymous 0.01	txt
+g05_sk_b_beta	58	skatocauchy GENE9	txt
+g05_sk_b_beta	60	skatophi GENE10 lof 0.01	txt
+g05_sk_b_beta	62	skatophi GENE10 missense;lof 0.01	txt
+g05_sk_b_beta	64	skatophi GENE10 missense;lof;synonymous 0.01	txt
+g05_sk_b_beta	65	skatocauchy GENE10	txt
+g05_sk_b_beta	66	skatophi GENE11 missense;lof 0.01	txt
+g05_sk_b_beta	67	skatophi GENE11 missense;lof;synonymous 0.01	txt
+g05_sk_b_beta	68	skatocauchy GENE11	txt
+g05_sk_b_beta	72	skatophi GENE12 missense;lof 0.01	txt
+g05_sk_b_beta	74	skatophi GENE12 missense;lof;synonymous 0.01	txt
+g05_sk_b_beta	75	skatocauchy GENE12	txt
+g05_sk_b_beta	77	skatophi GENE13 missense;lof 0.01	txt
+g05_sk_b_beta	78	skatophi GENE13 missense;lof;synonymous 0.01	txt
+g05_sk_b_beta	79	skatocauchy GENE13	txt
+g05_sk_b_beta	81	skatophi GENE14 lof 0.01	txt
+g05_sk_b_beta	83	skatophi GENE14 missense;lof 0.01	txt
+g05_sk_b_beta	85	skatophi GENE14 missense;lof;synonymous 0.01	txt
+g05_sk_b_beta	86	skatocauchy GENE14	txt
+g05_sk_b_beta	88	skatophi GENE15 lof 0.01	txt
+g05_sk_b_beta	90	skatophi GENE15 missense;lof 0.01	txt
+g05_sk_b_beta	92	skatophi GENE15 missense;lof;synonymous 0.01	txt
+g05_sk_b_beta	93	skatocauchy GENE15	txt
+g05_sk_b_beta	94	skatophi GENE16 lof 0.01	txt
+g05_sk_b_beta	96	skatophi GENE16 missense;lof 0.01	txt
+g05_sk_b_beta	98	skatophi GENE16 missense;lof;synonymous 0.01	txt
+g05_sk_b_beta	99	skatocauchy GENE16	txt
+g05_sk_b_beta	100	skatophi GENE17 lof 0.01	txt
+g05_sk_b_beta	102	skatophi GENE17 missense;lof 0.01	txt
+g05_sk_b_beta	104	skatophi GENE17 missense;lof;synonymous 0.01	txt
+g05_sk_b_beta	105	skatocauchy GENE17	txt
+g05_sk_b_beta	106	skatophi GENE19 missense;lof 0.01	txt
+g05_sk_b_beta	107	skatophi GENE19 missense;lof;synonymous 0.01	txt
+g05_sk_b_beta	108	skatocauchy GENE19	txt
+g05_sk_b_beta	112	skatophi GENE21 lof 0.01	txt
+g05_sk_b_beta	114	skatophi GENE21 missense;lof 0.01	txt
+g05_sk_b_beta	116	skatophi GENE21 missense;lof;synonymous 0.01	txt
+g05_sk_b_beta	117	skatocauchy GENE21	txt
+g05_sk_b_beta	119	skatophi GENE22 lof 0.01	txt
+g05_sk_b_beta	121	skatophi GENE22 missense;lof 0.01	txt
+g05_sk_b_beta	123	skatophi GENE22 missense;lof;synonymous 0.01	txt
+g05_sk_b_beta	124	skatocauchy GENE22	txt
+g05_sk_b_beta	126	skatophi GENE23 lof 0.01	txt
+g05_sk_b_beta	128	skatophi GENE23 missense;lof 0.01	txt
+g05_sk_b_beta	130	skatophi GENE23 missense;lof;synonymous 0.01	txt
+g05_sk_b_beta	131	skatocauchy GENE23	txt
+g05_sk_b_beta	132	skatophi GENE24 lof 0.01	txt
+g05_sk_b_beta	133	skatophi GENE24 missense;lof 0.01	txt
+g05_sk_b_beta	135	skatophi GENE24 missense;lof;synonymous 0.01	txt
+g05_sk_b_beta	136	skatocauchy GENE24	txt
+g05_sk_b_beta	140	skatophi GENE25 missense;lof 0.01	txt
+g05_sk_b_beta	142	skatophi GENE25 missense;lof;synonymous 0.01	txt
+g05_sk_b_beta	143	skatocauchy GENE25	txt
+g05_sk_b_beta	145	skatophi GENE26 missense;lof 0.01	txt
+g05_sk_b_beta	146	skatophi GENE26 missense;lof;synonymous 0.01	txt
+g05_sk_b_beta	147	skatocauchy GENE26	txt
+g05_sk_b_beta	148	skatophi GENE27 lof 0.01	txt
+g05_sk_b_beta	149	skatophi GENE27 missense;lof 0.01	txt
+g05_sk_b_beta	151	skatophi GENE27 missense;lof;synonymous 0.01	txt
+g05_sk_b_beta	152	skatocauchy GENE27	txt
+g05_sk_b_beta	156	skatophi GENE28 missense;lof 0.01	txt
+g05_sk_b_beta	158	skatophi GENE28 missense;lof;synonymous 0.01	txt
+g05_sk_b_beta	159	skatocauchy GENE28	txt
+g05_sk_b_beta	161	skatophi GENE30 lof 0.01	txt
+g05_sk_b_beta	163	skatophi GENE30 missense;lof 0.01	txt
+g05_sk_b_beta	165	skatophi GENE30 missense;lof;synonymous 0.01	txt
+g05_sk_b_beta	166	skatocauchy GENE30	txt
+g05_sk_b_beta	168	skatophi GENE31 lof 0.01	txt
+g05_sk_b_beta	170	skatophi GENE31 missense;lof 0.01	txt
+g05_sk_b_beta	172	skatophi GENE31 missense;lof;synonymous 0.01	txt
+g05_sk_b_beta	173	skatocauchy GENE31	txt
+g05_sk_b_beta	175	skatophi GENE32 lof 0.01	txt
+g05_sk_b_beta	177	skatophi GENE32 missense;lof 0.01	txt
+g05_sk_b_beta	179	skatophi GENE32 missense;lof;synonymous 0.01	txt
+g05_sk_b_beta	180	skatocauchy GENE32	txt
+g05_sk_b_beta	184	skatophi GENE34 lof 0.01	txt
+g05_sk_b_beta	186	skatophi GENE34 missense;lof 0.01	txt
+g05_sk_b_beta	188	skatophi GENE34 missense;lof;synonymous 0.01	txt
+g05_sk_b_beta	189	skatocauchy GENE34	txt
+g05_sk_b_beta	191	skatophi GENE35 lof 0.01	txt
+g05_sk_b_beta	193	skatophi GENE35 missense;lof 0.01	txt
+g05_sk_b_beta	195	skatophi GENE35 missense;lof;synonymous 0.01	txt
+g05_sk_b_beta	196	skatocauchy GENE35	txt
+g05_sk_b_beta	197	skatophi GENE36 lof 0.01	txt
+g05_sk_b_beta	199	skatophi GENE36 missense;lof 0.01	txt
+g05_sk_b_beta	201	skatophi GENE36 missense;lof;synonymous 0.01	txt
+g05_sk_b_beta	202	skatocauchy GENE36	txt
+g05_sk_b_beta	207	skatophi GENE38 lof 0.01	txt
+g05_sk_b_beta	209	skatophi GENE38 missense;lof 0.01	txt
+g05_sk_b_beta	211	skatophi GENE38 missense;lof;synonymous 0.01	txt
+g05_sk_b_beta	212	skatocauchy GENE38	txt
+g05_sk_b_beta	213	skatophi GENE39 lof 0.01	txt
+g05_sk_b_beta	215	skatophi GENE39 missense;lof 0.01	txt
+g05_sk_b_beta	217	skatophi GENE39 missense;lof;synonymous 0.01	txt
+g05_sk_b_beta	218	skatocauchy GENE39	txt
+g05_sk_b_beta	219	skatophi GENE40 lof 0.01	txt
+g05_sk_b_beta	221	skatophi GENE40 missense;lof 0.01	txt
+g05_sk_b_beta	223	skatophi GENE40 missense;lof;synonymous 0.01	txt
+g05_sk_b_beta	224	skatocauchy GENE40	txt
 g05_sk_q_beta	2	skatobeta GENE1 lof 0.001	txt
 g05_sk_q_beta	3	skatobeta GENE1 lof 0.01	txt
 g05_sk_q_beta	4	skatobeta GENE1 missense;lof 0.001	txt
@@ -598,20 +1231,26 @@ g05_sk_q_beta	216	skatobeta GENE39 missense;lof;synonymous 0.001	txt
 g05_sk_q_beta	220	skatobeta GENE40 missense;lof 0.001	txt
 g05_sk_q_beta	222	skatobeta GENE40 missense;lof;synonymous 0.001	txt
 g05_sk_b_w	2	skato GENE1 missense;lof 0.01	txt
+g05_sk_b_w	2	skatophi GENE1 missense;lof 0.01	txt
 g05_sk_b_w	3	skato GENE1 missense;lof;synonymous 0.01	txt
+g05_sk_b_w	3	skatophi GENE1 missense;lof;synonymous 0.01	txt
 g05_sk_b_w	4	skatocauchy GENE1	txt
 g05_sk_b_w	5	skato GENE2 lof 0.01	txt
 g05_sk_b_w	6	skato GENE2 missense;lof 0.001	txt
 g05_sk_b_w	7	skato GENE2 missense;lof 0.01	txt
+g05_sk_b_w	7	skatophi GENE2 missense;lof 0.01	txt
 g05_sk_b_w	8	skato GENE2 missense;lof;synonymous 0.001	txt
 g05_sk_b_w	9	skato GENE2 missense;lof;synonymous 0.01	txt
+g05_sk_b_w	9	skatophi GENE2 missense;lof;synonymous 0.01	txt
 g05_sk_b_w	10	skatocauchy GENE2	txt
 g05_sk_b_w	11	skato GENE3 lof 0.001	txt
 g05_sk_b_w	12	skato GENE3 lof 0.01	txt
 g05_sk_b_w	13	skato GENE3 missense;lof 0.001	txt
 g05_sk_b_w	14	skato GENE3 missense;lof 0.01	txt
+g05_sk_b_w	14	skatophi GENE3 missense;lof 0.01	txt
 g05_sk_b_w	15	skato GENE3 missense;lof;synonymous 0.001	txt
 g05_sk_b_w	16	skato GENE3 missense;lof;synonymous 0.01	txt
+g05_sk_b_w	16	skatophi GENE3 missense;lof;synonymous 0.01	txt
 g05_sk_b_w	17	skatocauchy GENE3	txt
 g05_sk_b_w	18	skato GENE4 lof 0.001	txt
 g05_sk_b_w	19	skato GENE4 lof 0.01	txt
@@ -619,154 +1258,226 @@ g05_sk_b_w	20	skato GENE4 missense;lof 0.001	txt
 g05_sk_b_w	21	skato GENE4 missense;lof 0.01	txt
 g05_sk_b_w	22	skato GENE4 missense;lof;synonymous 0.001	txt
 g05_sk_b_w	23	skato GENE4 missense;lof;synonymous 0.01	txt
+g05_sk_b_w	23	skatophi GENE4 missense;lof;synonymous 0.01	txt
 g05_sk_b_w	24	skatocauchy GENE4	txt
 g05_sk_b_w	25	skato GENE5 lof 0.01	txt
 g05_sk_b_w	26	skato GENE5 missense;lof 0.001	txt
 g05_sk_b_w	27	skato GENE5 missense;lof 0.01	txt
+g05_sk_b_w	27	skatophi GENE5 missense;lof 0.01	txt
 g05_sk_b_w	28	skato GENE5 missense;lof;synonymous 0.001	txt
 g05_sk_b_w	29	skato GENE5 missense;lof;synonymous 0.01	txt
+g05_sk_b_w	29	skatophi GENE5 missense;lof;synonymous 0.01	txt
 g05_sk_b_w	30	skatocauchy GENE5	txt
 g05_sk_b_w	31	skato GENE6 lof 0.001	txt
 g05_sk_b_w	32	skato GENE6 lof 0.01	txt
+g05_sk_b_w	32	skatophi GENE6 lof 0.01	txt
 g05_sk_b_w	33	skato GENE6 missense;lof 0.001	txt
 g05_sk_b_w	34	skato GENE6 missense;lof 0.01	txt
+g05_sk_b_w	34	skatophi GENE6 missense;lof 0.01	txt
 g05_sk_b_w	35	skato GENE6 missense;lof;synonymous 0.001	txt
 g05_sk_b_w	36	skato GENE6 missense;lof;synonymous 0.01	txt
+g05_sk_b_w	36	skatophi GENE6 missense;lof;synonymous 0.01	txt
 g05_sk_b_w	37	skatocauchy GENE6	txt
+g05_sk_b_w	38	skatophi GENE7 lof 0.01	txt
 g05_sk_b_w	39	skato GENE7 missense;lof 0.001	txt
 g05_sk_b_w	40	skato GENE7 missense;lof 0.01	txt
+g05_sk_b_w	40	skatophi GENE7 missense;lof 0.01	txt
 g05_sk_b_w	41	skato GENE7 missense;lof;synonymous 0.001	txt
 g05_sk_b_w	42	skato GENE7 missense;lof;synonymous 0.01	txt
+g05_sk_b_w	42	skatophi GENE7 missense;lof;synonymous 0.01	txt
 g05_sk_b_w	43	skatocauchy GENE7	txt
 g05_sk_b_w	44	skato GENE8 lof 0.001	txt
 g05_sk_b_w	45	skato GENE8 lof 0.01	txt
+g05_sk_b_w	45	skatophi GENE8 lof 0.01	txt
 g05_sk_b_w	46	skato GENE8 missense;lof 0.001	txt
 g05_sk_b_w	47	skato GENE8 missense;lof 0.01	txt
+g05_sk_b_w	47	skatophi GENE8 missense;lof 0.01	txt
 g05_sk_b_w	48	skato GENE8 missense;lof;synonymous 0.001	txt
 g05_sk_b_w	49	skato GENE8 missense;lof;synonymous 0.01	txt
+g05_sk_b_w	49	skatophi GENE8 missense;lof;synonymous 0.01	txt
 g05_sk_b_w	50	skatocauchy GENE8	txt
+g05_sk_b_w	51	skatophi GENE9 lof 0.01	txt
+g05_sk_b_w	52	skatophi GENE9 missense;lof 0.01	txt
 g05_sk_b_w	53	skato GENE9 missense;lof;synonymous 0.01	txt
+g05_sk_b_w	53	skatophi GENE9 missense;lof;synonymous 0.01	txt
 g05_sk_b_w	54	skatocauchy GENE9	txt
 g05_sk_b_w	55	skato GENE10 lof 0.01	txt
+g05_sk_b_w	55	skatophi GENE10 lof 0.01	txt
 g05_sk_b_w	56	skato GENE10 missense;lof 0.001	txt
 g05_sk_b_w	57	skato GENE10 missense;lof 0.01	txt
+g05_sk_b_w	57	skatophi GENE10 missense;lof 0.01	txt
 g05_sk_b_w	58	skato GENE10 missense;lof;synonymous 0.001	txt
 g05_sk_b_w	59	skato GENE10 missense;lof;synonymous 0.01	txt
+g05_sk_b_w	59	skatophi GENE10 missense;lof;synonymous 0.01	txt
 g05_sk_b_w	60	skatocauchy GENE10	txt
 g05_sk_b_w	61	skato GENE11 lof 0.01	txt
 g05_sk_b_w	62	skato GENE11 missense;lof 0.001	txt
 g05_sk_b_w	63	skato GENE11 missense;lof 0.01	txt
+g05_sk_b_w	63	skatophi GENE11 missense;lof 0.01	txt
 g05_sk_b_w	64	skato GENE11 missense;lof;synonymous 0.001	txt
 g05_sk_b_w	65	skato GENE11 missense;lof;synonymous 0.01	txt
+g05_sk_b_w	65	skatophi GENE11 missense;lof;synonymous 0.01	txt
 g05_sk_b_w	66	skatocauchy GENE11	txt
+g05_sk_b_w	67	skatophi GENE12 lof 0.01	txt
 g05_sk_b_w	68	skato GENE12 missense;lof 0.001	txt
 g05_sk_b_w	69	skato GENE12 missense;lof 0.01	txt
+g05_sk_b_w	69	skatophi GENE12 missense;lof 0.01	txt
 g05_sk_b_w	70	skato GENE12 missense;lof;synonymous 0.001	txt
 g05_sk_b_w	71	skato GENE12 missense;lof;synonymous 0.01	txt
+g05_sk_b_w	71	skatophi GENE12 missense;lof;synonymous 0.01	txt
 g05_sk_b_w	72	skatocauchy GENE12	txt
 g05_sk_b_w	75	skato GENE13 missense;lof;synonymous 0.01	txt
+g05_sk_b_w	75	skatophi GENE13 missense;lof;synonymous 0.01	txt
 g05_sk_b_w	76	skatocauchy GENE13	txt
+g05_sk_b_w	77	skatophi GENE14 missense;lof 0.01	txt
+g05_sk_b_w	78	skatophi GENE14 missense;lof;synonymous 0.01	txt
+g05_sk_b_w	79	skatocauchy GENE14	txt
+g05_sk_b_w	80	skatophi GENE15 lof 0.01	txt
 g05_sk_b_w	81	skato GENE15 missense;lof 0.001	txt
 g05_sk_b_w	82	skato GENE15 missense;lof 0.01	txt
+g05_sk_b_w	82	skatophi GENE15 missense;lof 0.01	txt
 g05_sk_b_w	83	skato GENE15 missense;lof;synonymous 0.001	txt
 g05_sk_b_w	84	skato GENE15 missense;lof;synonymous 0.01	txt
+g05_sk_b_w	84	skatophi GENE15 missense;lof;synonymous 0.01	txt
 g05_sk_b_w	85	skatocauchy GENE15	txt
 g05_sk_b_w	86	skato GENE16 lof 0.01	txt
 g05_sk_b_w	87	skato GENE16 missense;lof 0.01	txt
+g05_sk_b_w	87	skatophi GENE16 missense;lof 0.01	txt
 g05_sk_b_w	88	skato GENE16 missense;lof;synonymous 0.001	txt
 g05_sk_b_w	89	skato GENE16 missense;lof;synonymous 0.01	txt
+g05_sk_b_w	89	skatophi GENE16 missense;lof;synonymous 0.01	txt
 g05_sk_b_w	90	skatocauchy GENE16	txt
 g05_sk_b_w	91	skato GENE17 lof 0.001	txt
 g05_sk_b_w	92	skato GENE17 lof 0.01	txt
 g05_sk_b_w	93	skato GENE17 missense;lof 0.001	txt
 g05_sk_b_w	94	skato GENE17 missense;lof 0.01	txt
+g05_sk_b_w	94	skatophi GENE17 missense;lof 0.01	txt
 g05_sk_b_w	95	skato GENE17 missense;lof;synonymous 0.001	txt
 g05_sk_b_w	96	skato GENE17 missense;lof;synonymous 0.01	txt
+g05_sk_b_w	96	skatophi GENE17 missense;lof;synonymous 0.01	txt
 g05_sk_b_w	97	skatocauchy GENE17	txt
 g05_sk_b_w	98	skato GENE18 lof 0.01	txt
+g05_sk_b_w	98	skatophi GENE18 lof 0.01	txt
 g05_sk_b_w	99	skato GENE18 missense;lof 0.001	txt
 g05_sk_b_w	100	skato GENE18 missense;lof 0.01	txt
+g05_sk_b_w	100	skatophi GENE18 missense;lof 0.01	txt
 g05_sk_b_w	101	skato GENE18 missense;lof;synonymous 0.001	txt
 g05_sk_b_w	102	skato GENE18 missense;lof;synonymous 0.01	txt
+g05_sk_b_w	102	skatophi GENE18 missense;lof;synonymous 0.01	txt
 g05_sk_b_w	103	skatocauchy GENE18	txt
+g05_sk_b_w	105	skatophi GENE19 missense;lof 0.01	txt
 g05_sk_b_w	106	skato GENE19 missense;lof;synonymous 0.001	txt
 g05_sk_b_w	107	skato GENE19 missense;lof;synonymous 0.01	txt
+g05_sk_b_w	107	skatophi GENE19 missense;lof;synonymous 0.01	txt
 g05_sk_b_w	108	skatocauchy GENE19	txt
 g05_sk_b_w	109	skato GENE20 missense;lof 0.01	txt
+g05_sk_b_w	109	skatophi GENE20 missense;lof 0.01	txt
 g05_sk_b_w	110	skato GENE20 missense;lof;synonymous 0.01	txt
+g05_sk_b_w	110	skatophi GENE20 missense;lof;synonymous 0.01	txt
 g05_sk_b_w	111	skatocauchy GENE20	txt
 g05_sk_b_w	112	skato GENE21 lof 0.01	txt
 g05_sk_b_w	113	skato GENE21 missense;lof 0.001	txt
 g05_sk_b_w	114	skato GENE21 missense;lof 0.01	txt
+g05_sk_b_w	114	skatophi GENE21 missense;lof 0.01	txt
 g05_sk_b_w	115	skato GENE21 missense;lof;synonymous 0.001	txt
 g05_sk_b_w	116	skato GENE21 missense;lof;synonymous 0.01	txt
+g05_sk_b_w	116	skatophi GENE21 missense;lof;synonymous 0.01	txt
 g05_sk_b_w	117	skatocauchy GENE21	txt
+g05_sk_b_w	118	skatophi GENE22 missense;lof 0.01	txt
 g05_sk_b_w	119	skato GENE22 missense;lof;synonymous 0.01	txt
+g05_sk_b_w	119	skatophi GENE22 missense;lof;synonymous 0.01	txt
 g05_sk_b_w	120	skatocauchy GENE22	txt
 g05_sk_b_w	121	skato GENE23 lof 0.001	txt
 g05_sk_b_w	122	skato GENE23 lof 0.01	txt
+g05_sk_b_w	122	skatophi GENE23 lof 0.01	txt
 g05_sk_b_w	123	skato GENE23 missense;lof 0.001	txt
 g05_sk_b_w	124	skato GENE23 missense;lof 0.01	txt
+g05_sk_b_w	124	skatophi GENE23 missense;lof 0.01	txt
 g05_sk_b_w	125	skato GENE23 missense;lof;synonymous 0.001	txt
 g05_sk_b_w	126	skato GENE23 missense;lof;synonymous 0.01	txt
+g05_sk_b_w	126	skatophi GENE23 missense;lof;synonymous 0.01	txt
 g05_sk_b_w	127	skatocauchy GENE23	txt
 g05_sk_b_w	128	skato GENE24 lof 0.001	txt
 g05_sk_b_w	129	skato GENE24 lof 0.01	txt
 g05_sk_b_w	130	skato GENE24 missense;lof 0.001	txt
 g05_sk_b_w	131	skato GENE24 missense;lof 0.01	txt
+g05_sk_b_w	131	skatophi GENE24 missense;lof 0.01	txt
 g05_sk_b_w	132	skato GENE24 missense;lof;synonymous 0.001	txt
 g05_sk_b_w	133	skato GENE24 missense;lof;synonymous 0.01	txt
+g05_sk_b_w	133	skatophi GENE24 missense;lof;synonymous 0.01	txt
 g05_sk_b_w	134	skatocauchy GENE24	txt
 g05_sk_b_w	135	skato GENE25 lof 0.001	txt
 g05_sk_b_w	136	skato GENE25 lof 0.01	txt
 g05_sk_b_w	137	skato GENE25 missense;lof 0.001	txt
 g05_sk_b_w	138	skato GENE25 missense;lof 0.01	txt
+g05_sk_b_w	138	skatophi GENE25 missense;lof 0.01	txt
 g05_sk_b_w	139	skato GENE25 missense;lof;synonymous 0.001	txt
 g05_sk_b_w	140	skato GENE25 missense;lof;synonymous 0.01	txt
+g05_sk_b_w	140	skatophi GENE25 missense;lof;synonymous 0.01	txt
 g05_sk_b_w	141	skatocauchy GENE25	txt
 g05_sk_b_w	142	skato GENE26 lof 0.001	txt
 g05_sk_b_w	143	skato GENE26 lof 0.01	txt
+g05_sk_b_w	143	skatophi GENE26 lof 0.01	txt
 g05_sk_b_w	144	skato GENE26 missense;lof 0.001	txt
 g05_sk_b_w	145	skato GENE26 missense;lof 0.01	txt
+g05_sk_b_w	145	skatophi GENE26 missense;lof 0.01	txt
 g05_sk_b_w	146	skato GENE26 missense;lof;synonymous 0.001	txt
 g05_sk_b_w	147	skato GENE26 missense;lof;synonymous 0.01	txt
+g05_sk_b_w	147	skatophi GENE26 missense;lof;synonymous 0.01	txt
 g05_sk_b_w	148	skatocauchy GENE26	txt
 g05_sk_b_w	149	skato GENE27 lof 0.001	txt
 g05_sk_b_w	150	skato GENE27 lof 0.01	txt
+g05_sk_b_w	150	skatophi GENE27 lof 0.01	txt
 g05_sk_b_w	151	skato GENE27 missense;lof 0.001	txt
 g05_sk_b_w	152	skato GENE27 missense;lof 0.01	txt
+g05_sk_b_w	152	skatophi GENE27 missense;lof 0.01	txt
 g05_sk_b_w	153	skato GENE27 missense;lof;synonymous 0.001	txt
 g05_sk_b_w	154	skato GENE27 missense;lof;synonymous 0.01	txt
+g05_sk_b_w	154	skatophi GENE27 missense;lof;synonymous 0.01	txt
 g05_sk_b_w	155	skatocauchy GENE27	txt
+g05_sk_b_w	156	skatophi GENE28 lof 0.01	txt
 g05_sk_b_w	157	skato GENE28 missense;lof 0.01	txt
+g05_sk_b_w	157	skatophi GENE28 missense;lof 0.01	txt
 g05_sk_b_w	158	skato GENE28 missense;lof;synonymous 0.01	txt
+g05_sk_b_w	158	skatophi GENE28 missense;lof;synonymous 0.01	txt
 g05_sk_b_w	159	skatocauchy GENE28	txt
 g05_sk_b_w	160	skato GENE29 lof 0.001	txt
 g05_sk_b_w	161	skato GENE29 lof 0.01	txt
 g05_sk_b_w	162	skato GENE29 missense;lof 0.001	txt
 g05_sk_b_w	163	skato GENE29 missense;lof 0.01	txt
+g05_sk_b_w	163	skatophi GENE29 missense;lof 0.01	txt
 g05_sk_b_w	164	skato GENE29 missense;lof;synonymous 0.001	txt
 g05_sk_b_w	165	skato GENE29 missense;lof;synonymous 0.01	txt
+g05_sk_b_w	165	skatophi GENE29 missense;lof;synonymous 0.01	txt
 g05_sk_b_w	166	skatocauchy GENE29	txt
 g05_sk_b_w	167	skato GENE30 lof 0.01	txt
+g05_sk_b_w	167	skatophi GENE30 lof 0.01	txt
 g05_sk_b_w	168	skato GENE30 missense;lof 0.01	txt
+g05_sk_b_w	168	skatophi GENE30 missense;lof 0.01	txt
 g05_sk_b_w	169	skato GENE30 missense;lof;synonymous 0.01	txt
+g05_sk_b_w	169	skatophi GENE30 missense;lof;synonymous 0.01	txt
 g05_sk_b_w	170	skatocauchy GENE30	txt
 g05_sk_b_w_again	2	skato GENE1 missense;lof 0.01	txt
+g05_sk_b_w_again	2	skatophi GENE1 missense;lof 0.01	txt
 g05_sk_b_w_again	3	skato GENE1 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_again	3	skatophi GENE1 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_again	4	skatocauchy GENE1	txt
 g05_sk_b_w_again	5	skato GENE2 lof 0.01	txt
 g05_sk_b_w_again	6	skato GENE2 missense;lof 0.001	txt
 g05_sk_b_w_again	7	skato GENE2 missense;lof 0.01	txt
+g05_sk_b_w_again	7	skatophi GENE2 missense;lof 0.01	txt
 g05_sk_b_w_again	8	skato GENE2 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_again	9	skato GENE2 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_again	9	skatophi GENE2 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_again	10	skatocauchy GENE2	txt
 g05_sk_b_w_again	11	skato GENE3 lof 0.001	txt
 g05_sk_b_w_again	12	skato GENE3 lof 0.01	txt
 g05_sk_b_w_again	13	skato GENE3 missense;lof 0.001	txt
 g05_sk_b_w_again	14	skato GENE3 missense;lof 0.01	txt
+g05_sk_b_w_again	14	skatophi GENE3 missense;lof 0.01	txt
 g05_sk_b_w_again	15	skato GENE3 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_again	16	skato GENE3 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_again	16	skatophi GENE3 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_again	17	skatocauchy GENE3	txt
 g05_sk_b_w_again	18	skato GENE4 lof 0.001	txt
 g05_sk_b_w_again	19	skato GENE4 lof 0.01	txt
@@ -774,154 +1485,226 @@ g05_sk_b_w_again	20	skato GENE4 missense;lof 0.001	txt
 g05_sk_b_w_again	21	skato GENE4 missense;lof 0.01	txt
 g05_sk_b_w_again	22	skato GENE4 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_again	23	skato GENE4 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_again	23	skatophi GENE4 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_again	24	skatocauchy GENE4	txt
 g05_sk_b_w_again	25	skato GENE5 lof 0.01	txt
 g05_sk_b_w_again	26	skato GENE5 missense;lof 0.001	txt
 g05_sk_b_w_again	27	skato GENE5 missense;lof 0.01	txt
+g05_sk_b_w_again	27	skatophi GENE5 missense;lof 0.01	txt
 g05_sk_b_w_again	28	skato GENE5 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_again	29	skato GENE5 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_again	29	skatophi GENE5 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_again	30	skatocauchy GENE5	txt
 g05_sk_b_w_again	31	skato GENE6 lof 0.001	txt
 g05_sk_b_w_again	32	skato GENE6 lof 0.01	txt
+g05_sk_b_w_again	32	skatophi GENE6 lof 0.01	txt
 g05_sk_b_w_again	33	skato GENE6 missense;lof 0.001	txt
 g05_sk_b_w_again	34	skato GENE6 missense;lof 0.01	txt
+g05_sk_b_w_again	34	skatophi GENE6 missense;lof 0.01	txt
 g05_sk_b_w_again	35	skato GENE6 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_again	36	skato GENE6 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_again	36	skatophi GENE6 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_again	37	skatocauchy GENE6	txt
+g05_sk_b_w_again	38	skatophi GENE7 lof 0.01	txt
 g05_sk_b_w_again	39	skato GENE7 missense;lof 0.001	txt
 g05_sk_b_w_again	40	skato GENE7 missense;lof 0.01	txt
+g05_sk_b_w_again	40	skatophi GENE7 missense;lof 0.01	txt
 g05_sk_b_w_again	41	skato GENE7 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_again	42	skato GENE7 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_again	42	skatophi GENE7 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_again	43	skatocauchy GENE7	txt
 g05_sk_b_w_again	44	skato GENE8 lof 0.001	txt
 g05_sk_b_w_again	45	skato GENE8 lof 0.01	txt
+g05_sk_b_w_again	45	skatophi GENE8 lof 0.01	txt
 g05_sk_b_w_again	46	skato GENE8 missense;lof 0.001	txt
 g05_sk_b_w_again	47	skato GENE8 missense;lof 0.01	txt
+g05_sk_b_w_again	47	skatophi GENE8 missense;lof 0.01	txt
 g05_sk_b_w_again	48	skato GENE8 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_again	49	skato GENE8 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_again	49	skatophi GENE8 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_again	50	skatocauchy GENE8	txt
+g05_sk_b_w_again	51	skatophi GENE9 lof 0.01	txt
+g05_sk_b_w_again	52	skatophi GENE9 missense;lof 0.01	txt
 g05_sk_b_w_again	53	skato GENE9 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_again	53	skatophi GENE9 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_again	54	skatocauchy GENE9	txt
 g05_sk_b_w_again	55	skato GENE10 lof 0.01	txt
+g05_sk_b_w_again	55	skatophi GENE10 lof 0.01	txt
 g05_sk_b_w_again	56	skato GENE10 missense;lof 0.001	txt
 g05_sk_b_w_again	57	skato GENE10 missense;lof 0.01	txt
+g05_sk_b_w_again	57	skatophi GENE10 missense;lof 0.01	txt
 g05_sk_b_w_again	58	skato GENE10 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_again	59	skato GENE10 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_again	59	skatophi GENE10 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_again	60	skatocauchy GENE10	txt
 g05_sk_b_w_again	61	skato GENE11 lof 0.01	txt
 g05_sk_b_w_again	62	skato GENE11 missense;lof 0.001	txt
 g05_sk_b_w_again	63	skato GENE11 missense;lof 0.01	txt
+g05_sk_b_w_again	63	skatophi GENE11 missense;lof 0.01	txt
 g05_sk_b_w_again	64	skato GENE11 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_again	65	skato GENE11 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_again	65	skatophi GENE11 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_again	66	skatocauchy GENE11	txt
+g05_sk_b_w_again	67	skatophi GENE12 lof 0.01	txt
 g05_sk_b_w_again	68	skato GENE12 missense;lof 0.001	txt
 g05_sk_b_w_again	69	skato GENE12 missense;lof 0.01	txt
+g05_sk_b_w_again	69	skatophi GENE12 missense;lof 0.01	txt
 g05_sk_b_w_again	70	skato GENE12 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_again	71	skato GENE12 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_again	71	skatophi GENE12 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_again	72	skatocauchy GENE12	txt
 g05_sk_b_w_again	75	skato GENE13 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_again	75	skatophi GENE13 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_again	76	skatocauchy GENE13	txt
+g05_sk_b_w_again	77	skatophi GENE14 missense;lof 0.01	txt
+g05_sk_b_w_again	78	skatophi GENE14 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_again	79	skatocauchy GENE14	txt
+g05_sk_b_w_again	80	skatophi GENE15 lof 0.01	txt
 g05_sk_b_w_again	81	skato GENE15 missense;lof 0.001	txt
 g05_sk_b_w_again	82	skato GENE15 missense;lof 0.01	txt
+g05_sk_b_w_again	82	skatophi GENE15 missense;lof 0.01	txt
 g05_sk_b_w_again	83	skato GENE15 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_again	84	skato GENE15 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_again	84	skatophi GENE15 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_again	85	skatocauchy GENE15	txt
 g05_sk_b_w_again	86	skato GENE16 lof 0.01	txt
 g05_sk_b_w_again	87	skato GENE16 missense;lof 0.01	txt
+g05_sk_b_w_again	87	skatophi GENE16 missense;lof 0.01	txt
 g05_sk_b_w_again	88	skato GENE16 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_again	89	skato GENE16 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_again	89	skatophi GENE16 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_again	90	skatocauchy GENE16	txt
 g05_sk_b_w_again	91	skato GENE17 lof 0.001	txt
 g05_sk_b_w_again	92	skato GENE17 lof 0.01	txt
 g05_sk_b_w_again	93	skato GENE17 missense;lof 0.001	txt
 g05_sk_b_w_again	94	skato GENE17 missense;lof 0.01	txt
+g05_sk_b_w_again	94	skatophi GENE17 missense;lof 0.01	txt
 g05_sk_b_w_again	95	skato GENE17 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_again	96	skato GENE17 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_again	96	skatophi GENE17 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_again	97	skatocauchy GENE17	txt
 g05_sk_b_w_again	98	skato GENE18 lof 0.01	txt
+g05_sk_b_w_again	98	skatophi GENE18 lof 0.01	txt
 g05_sk_b_w_again	99	skato GENE18 missense;lof 0.001	txt
 g05_sk_b_w_again	100	skato GENE18 missense;lof 0.01	txt
+g05_sk_b_w_again	100	skatophi GENE18 missense;lof 0.01	txt
 g05_sk_b_w_again	101	skato GENE18 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_again	102	skato GENE18 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_again	102	skatophi GENE18 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_again	103	skatocauchy GENE18	txt
+g05_sk_b_w_again	105	skatophi GENE19 missense;lof 0.01	txt
 g05_sk_b_w_again	106	skato GENE19 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_again	107	skato GENE19 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_again	107	skatophi GENE19 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_again	108	skatocauchy GENE19	txt
 g05_sk_b_w_again	109	skato GENE20 missense;lof 0.01	txt
+g05_sk_b_w_again	109	skatophi GENE20 missense;lof 0.01	txt
 g05_sk_b_w_again	110	skato GENE20 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_again	110	skatophi GENE20 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_again	111	skatocauchy GENE20	txt
 g05_sk_b_w_again	112	skato GENE21 lof 0.01	txt
 g05_sk_b_w_again	113	skato GENE21 missense;lof 0.001	txt
 g05_sk_b_w_again	114	skato GENE21 missense;lof 0.01	txt
+g05_sk_b_w_again	114	skatophi GENE21 missense;lof 0.01	txt
 g05_sk_b_w_again	115	skato GENE21 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_again	116	skato GENE21 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_again	116	skatophi GENE21 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_again	117	skatocauchy GENE21	txt
+g05_sk_b_w_again	118	skatophi GENE22 missense;lof 0.01	txt
 g05_sk_b_w_again	119	skato GENE22 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_again	119	skatophi GENE22 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_again	120	skatocauchy GENE22	txt
 g05_sk_b_w_again	121	skato GENE23 lof 0.001	txt
 g05_sk_b_w_again	122	skato GENE23 lof 0.01	txt
+g05_sk_b_w_again	122	skatophi GENE23 lof 0.01	txt
 g05_sk_b_w_again	123	skato GENE23 missense;lof 0.001	txt
 g05_sk_b_w_again	124	skato GENE23 missense;lof 0.01	txt
+g05_sk_b_w_again	124	skatophi GENE23 missense;lof 0.01	txt
 g05_sk_b_w_again	125	skato GENE23 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_again	126	skato GENE23 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_again	126	skatophi GENE23 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_again	127	skatocauchy GENE23	txt
 g05_sk_b_w_again	128	skato GENE24 lof 0.001	txt
 g05_sk_b_w_again	129	skato GENE24 lof 0.01	txt
 g05_sk_b_w_again	130	skato GENE24 missense;lof 0.001	txt
 g05_sk_b_w_again	131	skato GENE24 missense;lof 0.01	txt
+g05_sk_b_w_again	131	skatophi GENE24 missense;lof 0.01	txt
 g05_sk_b_w_again	132	skato GENE24 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_again	133	skato GENE24 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_again	133	skatophi GENE24 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_again	134	skatocauchy GENE24	txt
 g05_sk_b_w_again	135	skato GENE25 lof 0.001	txt
 g05_sk_b_w_again	136	skato GENE25 lof 0.01	txt
 g05_sk_b_w_again	137	skato GENE25 missense;lof 0.001	txt
 g05_sk_b_w_again	138	skato GENE25 missense;lof 0.01	txt
+g05_sk_b_w_again	138	skatophi GENE25 missense;lof 0.01	txt
 g05_sk_b_w_again	139	skato GENE25 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_again	140	skato GENE25 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_again	140	skatophi GENE25 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_again	141	skatocauchy GENE25	txt
 g05_sk_b_w_again	142	skato GENE26 lof 0.001	txt
 g05_sk_b_w_again	143	skato GENE26 lof 0.01	txt
+g05_sk_b_w_again	143	skatophi GENE26 lof 0.01	txt
 g05_sk_b_w_again	144	skato GENE26 missense;lof 0.001	txt
 g05_sk_b_w_again	145	skato GENE26 missense;lof 0.01	txt
+g05_sk_b_w_again	145	skatophi GENE26 missense;lof 0.01	txt
 g05_sk_b_w_again	146	skato GENE26 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_again	147	skato GENE26 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_again	147	skatophi GENE26 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_again	148	skatocauchy GENE26	txt
 g05_sk_b_w_again	149	skato GENE27 lof 0.001	txt
 g05_sk_b_w_again	150	skato GENE27 lof 0.01	txt
+g05_sk_b_w_again	150	skatophi GENE27 lof 0.01	txt
 g05_sk_b_w_again	151	skato GENE27 missense;lof 0.001	txt
 g05_sk_b_w_again	152	skato GENE27 missense;lof 0.01	txt
+g05_sk_b_w_again	152	skatophi GENE27 missense;lof 0.01	txt
 g05_sk_b_w_again	153	skato GENE27 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_again	154	skato GENE27 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_again	154	skatophi GENE27 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_again	155	skatocauchy GENE27	txt
+g05_sk_b_w_again	156	skatophi GENE28 lof 0.01	txt
 g05_sk_b_w_again	157	skato GENE28 missense;lof 0.01	txt
+g05_sk_b_w_again	157	skatophi GENE28 missense;lof 0.01	txt
 g05_sk_b_w_again	158	skato GENE28 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_again	158	skatophi GENE28 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_again	159	skatocauchy GENE28	txt
 g05_sk_b_w_again	160	skato GENE29 lof 0.001	txt
 g05_sk_b_w_again	161	skato GENE29 lof 0.01	txt
 g05_sk_b_w_again	162	skato GENE29 missense;lof 0.001	txt
 g05_sk_b_w_again	163	skato GENE29 missense;lof 0.01	txt
+g05_sk_b_w_again	163	skatophi GENE29 missense;lof 0.01	txt
 g05_sk_b_w_again	164	skato GENE29 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_again	165	skato GENE29 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_again	165	skatophi GENE29 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_again	166	skatocauchy GENE29	txt
 g05_sk_b_w_again	167	skato GENE30 lof 0.01	txt
+g05_sk_b_w_again	167	skatophi GENE30 lof 0.01	txt
 g05_sk_b_w_again	168	skato GENE30 missense;lof 0.01	txt
+g05_sk_b_w_again	168	skatophi GENE30 missense;lof 0.01	txt
 g05_sk_b_w_again	169	skato GENE30 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_again	169	skatophi GENE30 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_again	170	skatocauchy GENE30	txt
 g05_sk_b_w_g1	2	skato GENE1 missense;lof 0.01	txt
+g05_sk_b_w_g1	2	skatophi GENE1 missense;lof 0.01	txt
 g05_sk_b_w_g1	3	skato GENE1 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_g1	3	skatophi GENE1 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_g1	4	skatocauchy GENE1	txt
 g05_sk_b_w_g1	5	skato GENE2 lof 0.01	txt
 g05_sk_b_w_g1	6	skato GENE2 missense;lof 0.001	txt
 g05_sk_b_w_g1	7	skato GENE2 missense;lof 0.01	txt
+g05_sk_b_w_g1	7	skatophi GENE2 missense;lof 0.01	txt
 g05_sk_b_w_g1	8	skato GENE2 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_g1	9	skato GENE2 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_g1	9	skatophi GENE2 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_g1	10	skatocauchy GENE2	txt
 g05_sk_b_w_g1	11	skato GENE3 lof 0.001	txt
 g05_sk_b_w_g1	12	skato GENE3 lof 0.01	txt
 g05_sk_b_w_g1	13	skato GENE3 missense;lof 0.001	txt
 g05_sk_b_w_g1	14	skato GENE3 missense;lof 0.01	txt
+g05_sk_b_w_g1	14	skatophi GENE3 missense;lof 0.01	txt
 g05_sk_b_w_g1	15	skato GENE3 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_g1	16	skato GENE3 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_g1	16	skatophi GENE3 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_g1	17	skatocauchy GENE3	txt
 g05_sk_b_w_g1	18	skato GENE4 lof 0.001	txt
 g05_sk_b_w_g1	19	skato GENE4 lof 0.01	txt
@@ -929,138 +1712,204 @@ g05_sk_b_w_g1	20	skato GENE4 missense;lof 0.001	txt
 g05_sk_b_w_g1	21	skato GENE4 missense;lof 0.01	txt
 g05_sk_b_w_g1	22	skato GENE4 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_g1	23	skato GENE4 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_g1	23	skatophi GENE4 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_g1	24	skatocauchy GENE4	txt
 g05_sk_b_w_g1	25	skato GENE5 lof 0.01	txt
 g05_sk_b_w_g1	26	skato GENE5 missense;lof 0.001	txt
 g05_sk_b_w_g1	27	skato GENE5 missense;lof 0.01	txt
+g05_sk_b_w_g1	27	skatophi GENE5 missense;lof 0.01	txt
 g05_sk_b_w_g1	28	skato GENE5 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_g1	29	skato GENE5 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_g1	29	skatophi GENE5 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_g1	30	skatocauchy GENE5	txt
 g05_sk_b_w_g1	31	skato GENE6 lof 0.001	txt
 g05_sk_b_w_g1	32	skato GENE6 lof 0.01	txt
+g05_sk_b_w_g1	32	skatophi GENE6 lof 0.01	txt
 g05_sk_b_w_g1	33	skato GENE6 missense;lof 0.001	txt
 g05_sk_b_w_g1	34	skato GENE6 missense;lof 0.01	txt
+g05_sk_b_w_g1	34	skatophi GENE6 missense;lof 0.01	txt
 g05_sk_b_w_g1	35	skato GENE6 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_g1	36	skato GENE6 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_g1	36	skatophi GENE6 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_g1	37	skatocauchy GENE6	txt
+g05_sk_b_w_g1	38	skatophi GENE7 lof 0.01	txt
 g05_sk_b_w_g1	39	skato GENE7 missense;lof 0.001	txt
 g05_sk_b_w_g1	40	skato GENE7 missense;lof 0.01	txt
+g05_sk_b_w_g1	40	skatophi GENE7 missense;lof 0.01	txt
 g05_sk_b_w_g1	41	skato GENE7 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_g1	42	skato GENE7 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_g1	42	skatophi GENE7 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_g1	43	skatocauchy GENE7	txt
 g05_sk_b_w_g1	44	skato GENE8 lof 0.001	txt
 g05_sk_b_w_g1	45	skato GENE8 lof 0.01	txt
+g05_sk_b_w_g1	45	skatophi GENE8 lof 0.01	txt
 g05_sk_b_w_g1	46	skato GENE8 missense;lof 0.001	txt
 g05_sk_b_w_g1	47	skato GENE8 missense;lof 0.01	txt
+g05_sk_b_w_g1	47	skatophi GENE8 missense;lof 0.01	txt
 g05_sk_b_w_g1	48	skato GENE8 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_g1	49	skato GENE8 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_g1	49	skatophi GENE8 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_g1	50	skatocauchy GENE8	txt
+g05_sk_b_w_g1	51	skatophi GENE9 lof 0.01	txt
+g05_sk_b_w_g1	52	skatophi GENE9 missense;lof 0.01	txt
 g05_sk_b_w_g1	53	skato GENE9 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_g1	53	skatophi GENE9 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_g1	54	skatocauchy GENE9	txt
 g05_sk_b_w_g1	55	skato GENE10 lof 0.01	txt
+g05_sk_b_w_g1	55	skatophi GENE10 lof 0.01	txt
 g05_sk_b_w_g1	56	skato GENE10 missense;lof 0.001	txt
 g05_sk_b_w_g1	57	skato GENE10 missense;lof 0.01	txt
+g05_sk_b_w_g1	57	skatophi GENE10 missense;lof 0.01	txt
 g05_sk_b_w_g1	58	skato GENE10 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_g1	59	skato GENE10 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_g1	59	skatophi GENE10 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_g1	60	skatocauchy GENE10	txt
 g05_sk_b_w_g1	61	skato GENE11 lof 0.01	txt
 g05_sk_b_w_g1	62	skato GENE11 missense;lof 0.001	txt
 g05_sk_b_w_g1	63	skato GENE11 missense;lof 0.01	txt
+g05_sk_b_w_g1	63	skatophi GENE11 missense;lof 0.01	txt
 g05_sk_b_w_g1	64	skato GENE11 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_g1	65	skato GENE11 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_g1	65	skatophi GENE11 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_g1	66	skatocauchy GENE11	txt
+g05_sk_b_w_g1	67	skatophi GENE12 lof 0.01	txt
 g05_sk_b_w_g1	68	skato GENE12 missense;lof 0.001	txt
 g05_sk_b_w_g1	69	skato GENE12 missense;lof 0.01	txt
+g05_sk_b_w_g1	69	skatophi GENE12 missense;lof 0.01	txt
 g05_sk_b_w_g1	70	skato GENE12 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_g1	71	skato GENE12 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_g1	71	skatophi GENE12 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_g1	72	skatocauchy GENE12	txt
 g05_sk_b_w_g1	75	skato GENE13 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_g1	75	skatophi GENE13 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_g1	76	skatocauchy GENE13	txt
+g05_sk_b_w_g1	77	skatophi GENE14 missense;lof 0.01	txt
+g05_sk_b_w_g1	78	skatophi GENE14 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_g1	79	skatocauchy GENE14	txt
+g05_sk_b_w_g1	80	skatophi GENE15 lof 0.01	txt
 g05_sk_b_w_g1	81	skato GENE15 missense;lof 0.001	txt
 g05_sk_b_w_g1	82	skato GENE15 missense;lof 0.01	txt
+g05_sk_b_w_g1	82	skatophi GENE15 missense;lof 0.01	txt
 g05_sk_b_w_g1	83	skato GENE15 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_g1	84	skato GENE15 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_g1	84	skatophi GENE15 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_g1	85	skatocauchy GENE15	txt
 g05_sk_b_w_g1	86	skato GENE16 lof 0.01	txt
 g05_sk_b_w_g1	87	skato GENE16 missense;lof 0.01	txt
+g05_sk_b_w_g1	87	skatophi GENE16 missense;lof 0.01	txt
 g05_sk_b_w_g1	88	skato GENE16 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_g1	89	skato GENE16 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_g1	89	skatophi GENE16 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_g1	90	skatocauchy GENE16	txt
 g05_sk_b_w_g1	91	skato GENE17 lof 0.001	txt
 g05_sk_b_w_g1	92	skato GENE17 lof 0.01	txt
 g05_sk_b_w_g1	93	skato GENE17 missense;lof 0.001	txt
 g05_sk_b_w_g1	94	skato GENE17 missense;lof 0.01	txt
+g05_sk_b_w_g1	94	skatophi GENE17 missense;lof 0.01	txt
 g05_sk_b_w_g1	95	skato GENE17 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_g1	96	skato GENE17 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_g1	96	skatophi GENE17 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_g1	97	skatocauchy GENE17	txt
 g05_sk_b_w_g1	98	skato GENE18 lof 0.01	txt
+g05_sk_b_w_g1	98	skatophi GENE18 lof 0.01	txt
 g05_sk_b_w_g1	99	skato GENE18 missense;lof 0.001	txt
 g05_sk_b_w_g1	100	skato GENE18 missense;lof 0.01	txt
+g05_sk_b_w_g1	100	skatophi GENE18 missense;lof 0.01	txt
 g05_sk_b_w_g1	101	skato GENE18 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_g1	102	skato GENE18 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_g1	102	skatophi GENE18 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_g1	103	skatocauchy GENE18	txt
+g05_sk_b_w_g1	105	skatophi GENE19 missense;lof 0.01	txt
 g05_sk_b_w_g1	106	skato GENE19 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_g1	107	skato GENE19 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_g1	107	skatophi GENE19 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_g1	108	skatocauchy GENE19	txt
 g05_sk_b_w_g1	109	skato GENE20 missense;lof 0.01	txt
+g05_sk_b_w_g1	109	skatophi GENE20 missense;lof 0.01	txt
 g05_sk_b_w_g1	110	skato GENE20 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_g1	110	skatophi GENE20 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_g1	111	skatocauchy GENE20	txt
 g05_sk_b_w_g1	112	skato GENE21 lof 0.01	txt
 g05_sk_b_w_g1	113	skato GENE21 missense;lof 0.001	txt
 g05_sk_b_w_g1	114	skato GENE21 missense;lof 0.01	txt
+g05_sk_b_w_g1	114	skatophi GENE21 missense;lof 0.01	txt
 g05_sk_b_w_g1	115	skato GENE21 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_g1	116	skato GENE21 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_g1	116	skatophi GENE21 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_g1	117	skatocauchy GENE21	txt
+g05_sk_b_w_g1	118	skatophi GENE22 missense;lof 0.01	txt
 g05_sk_b_w_g1	119	skato GENE22 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_g1	119	skatophi GENE22 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_g1	120	skatocauchy GENE22	txt
 g05_sk_b_w_g1	121	skato GENE23 lof 0.001	txt
 g05_sk_b_w_g1	122	skato GENE23 lof 0.01	txt
+g05_sk_b_w_g1	122	skatophi GENE23 lof 0.01	txt
 g05_sk_b_w_g1	123	skato GENE23 missense;lof 0.001	txt
 g05_sk_b_w_g1	124	skato GENE23 missense;lof 0.01	txt
+g05_sk_b_w_g1	124	skatophi GENE23 missense;lof 0.01	txt
 g05_sk_b_w_g1	125	skato GENE23 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_g1	126	skato GENE23 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_g1	126	skatophi GENE23 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_g1	127	skatocauchy GENE23	txt
 g05_sk_b_w_g1	128	skato GENE24 lof 0.001	txt
 g05_sk_b_w_g1	129	skato GENE24 lof 0.01	txt
 g05_sk_b_w_g1	130	skato GENE24 missense;lof 0.001	txt
 g05_sk_b_w_g1	131	skato GENE24 missense;lof 0.01	txt
+g05_sk_b_w_g1	131	skatophi GENE24 missense;lof 0.01	txt
 g05_sk_b_w_g1	132	skato GENE24 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_g1	133	skato GENE24 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_g1	133	skatophi GENE24 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_g1	134	skatocauchy GENE24	txt
 g05_sk_b_w_g1	135	skato GENE25 lof 0.001	txt
 g05_sk_b_w_g1	136	skato GENE25 lof 0.01	txt
 g05_sk_b_w_g1	137	skato GENE25 missense;lof 0.001	txt
 g05_sk_b_w_g1	138	skato GENE25 missense;lof 0.01	txt
+g05_sk_b_w_g1	138	skatophi GENE25 missense;lof 0.01	txt
 g05_sk_b_w_g1	139	skato GENE25 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_g1	140	skato GENE25 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_g1	140	skatophi GENE25 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_g1	141	skatocauchy GENE25	txt
 g05_sk_b_w_g1	142	skato GENE26 lof 0.001	txt
 g05_sk_b_w_g1	143	skato GENE26 lof 0.01	txt
+g05_sk_b_w_g1	143	skatophi GENE26 lof 0.01	txt
 g05_sk_b_w_g1	144	skato GENE26 missense;lof 0.001	txt
 g05_sk_b_w_g1	145	skato GENE26 missense;lof 0.01	txt
+g05_sk_b_w_g1	145	skatophi GENE26 missense;lof 0.01	txt
 g05_sk_b_w_g1	146	skato GENE26 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_g1	147	skato GENE26 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_g1	147	skatophi GENE26 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_g1	148	skatocauchy GENE26	txt
 g05_sk_b_w_g1	149	skato GENE27 lof 0.001	txt
 g05_sk_b_w_g1	150	skato GENE27 lof 0.01	txt
+g05_sk_b_w_g1	150	skatophi GENE27 lof 0.01	txt
 g05_sk_b_w_g1	151	skato GENE27 missense;lof 0.001	txt
 g05_sk_b_w_g1	152	skato GENE27 missense;lof 0.01	txt
+g05_sk_b_w_g1	152	skatophi GENE27 missense;lof 0.01	txt
 g05_sk_b_w_g1	153	skato GENE27 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_g1	154	skato GENE27 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_g1	154	skatophi GENE27 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_g1	155	skatocauchy GENE27	txt
+g05_sk_b_w_g1	156	skatophi GENE28 lof 0.01	txt
 g05_sk_b_w_g1	157	skato GENE28 missense;lof 0.01	txt
+g05_sk_b_w_g1	157	skatophi GENE28 missense;lof 0.01	txt
 g05_sk_b_w_g1	158	skato GENE28 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_g1	158	skatophi GENE28 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_g1	159	skatocauchy GENE28	txt
 g05_sk_b_w_g1	160	skato GENE29 lof 0.001	txt
 g05_sk_b_w_g1	161	skato GENE29 lof 0.01	txt
 g05_sk_b_w_g1	162	skato GENE29 missense;lof 0.001	txt
 g05_sk_b_w_g1	163	skato GENE29 missense;lof 0.01	txt
+g05_sk_b_w_g1	163	skatophi GENE29 missense;lof 0.01	txt
 g05_sk_b_w_g1	164	skato GENE29 missense;lof;synonymous 0.001	txt
 g05_sk_b_w_g1	165	skato GENE29 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_g1	165	skatophi GENE29 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_g1	166	skatocauchy GENE29	txt
 g05_sk_b_w_g1	167	skato GENE30 lof 0.01	txt
+g05_sk_b_w_g1	167	skatophi GENE30 lof 0.01	txt
 g05_sk_b_w_g1	168	skato GENE30 missense;lof 0.01	txt
+g05_sk_b_w_g1	168	skatophi GENE30 missense;lof 0.01	txt
 g05_sk_b_w_g1	169	skato GENE30 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_g1	169	skatophi GENE30 missense;lof;synonymous 0.01	txt
 g05_sk_b_w_g1	170	skatocauchy GENE30	txt
 g05_sk_q_w	2	skato GENE1 missense;lof 0.01	txt
 g05_sk_q_w	3	skato GENE1 missense;lof;synonymous 0.01	txt
@@ -1513,6 +2362,147 @@ g05_sk_b_w_noUR	79	rs8035	singleAssoc
 g05_sk_b_w_noUR	332	rs10372	singleAssoc
 g05_sk_b_w_noUR	372	rs10639	singleAssoc
 g05_sk_b_w_noUR	380	rs10715	singleAssoc
+g05_sk_b_w_noUR	2	skatophi GENE1 missense;lof 0.01	txt
+g05_sk_b_w_noUR	3	skatophi GENE1 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_noUR	4	skatocauchy GENE1	txt
+g05_sk_b_w_noUR	5	skatophi GENE2 lof 0.01	txt
+g05_sk_b_w_noUR	6	skatophi GENE2 missense;lof 0.001	txt
+g05_sk_b_w_noUR	7	skatophi GENE2 missense;lof 0.01	txt
+g05_sk_b_w_noUR	8	skatophi GENE2 missense;lof;synonymous 0.001	txt
+g05_sk_b_w_noUR	9	skatophi GENE2 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_noUR	10	skatocauchy GENE2	txt
+g05_sk_b_w_noUR	11	skatophi GENE3 lof 0.001	txt
+g05_sk_b_w_noUR	12	skatophi GENE3 lof 0.01	txt
+g05_sk_b_w_noUR	13	skatophi GENE3 missense;lof 0.001	txt
+g05_sk_b_w_noUR	14	skatophi GENE3 missense;lof 0.01	txt
+g05_sk_b_w_noUR	15	skatophi GENE3 missense;lof;synonymous 0.001	txt
+g05_sk_b_w_noUR	16	skatophi GENE3 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_noUR	17	skatocauchy GENE3	txt
+g05_sk_b_w_noUR	21	skatophi GENE4 missense;lof 0.01	txt
+g05_sk_b_w_noUR	22	skatophi GENE4 missense;lof;synonymous 0.001	txt
+g05_sk_b_w_noUR	23	skatophi GENE4 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_noUR	24	skatocauchy GENE4	txt
+g05_sk_b_w_noUR	27	skatophi GENE5 missense;lof 0.01	txt
+g05_sk_b_w_noUR	28	skatophi GENE5 missense;lof;synonymous 0.001	txt
+g05_sk_b_w_noUR	29	skatophi GENE5 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_noUR	30	skatocauchy GENE5	txt
+g05_sk_b_w_noUR	31	skatophi GENE6 lof 0.001	txt
+g05_sk_b_w_noUR	32	skatophi GENE6 lof 0.01	txt
+g05_sk_b_w_noUR	33	skatophi GENE6 missense;lof 0.001	txt
+g05_sk_b_w_noUR	34	skatophi GENE6 missense;lof 0.01	txt
+g05_sk_b_w_noUR	35	skatophi GENE6 missense;lof;synonymous 0.001	txt
+g05_sk_b_w_noUR	36	skatophi GENE6 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_noUR	37	skatocauchy GENE6	txt
+g05_sk_b_w_noUR	38	skatophi GENE7 lof 0.01	txt
+g05_sk_b_w_noUR	40	skatophi GENE7 missense;lof 0.01	txt
+g05_sk_b_w_noUR	41	skatophi GENE7 missense;lof;synonymous 0.001	txt
+g05_sk_b_w_noUR	42	skatophi GENE7 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_noUR	43	skatocauchy GENE7	txt
+g05_sk_b_w_noUR	45	skatophi GENE8 lof 0.01	txt
+g05_sk_b_w_noUR	46	skatophi GENE8 missense;lof 0.001	txt
+g05_sk_b_w_noUR	47	skatophi GENE8 missense;lof 0.01	txt
+g05_sk_b_w_noUR	48	skatophi GENE8 missense;lof;synonymous 0.001	txt
+g05_sk_b_w_noUR	49	skatophi GENE8 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_noUR	50	skatocauchy GENE8	txt
+g05_sk_b_w_noUR	51	skatophi GENE9 lof 0.01	txt
+g05_sk_b_w_noUR	52	skatophi GENE9 missense;lof 0.01	txt
+g05_sk_b_w_noUR	53	skatophi GENE9 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_noUR	54	skatocauchy GENE9	txt
+g05_sk_b_w_noUR	55	skatophi GENE10 lof 0.01	txt
+g05_sk_b_w_noUR	57	skatophi GENE10 missense;lof 0.01	txt
+g05_sk_b_w_noUR	58	skatophi GENE10 missense;lof;synonymous 0.001	txt
+g05_sk_b_w_noUR	59	skatophi GENE10 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_noUR	60	skatocauchy GENE10	txt
+g05_sk_b_w_noUR	62	skatophi GENE11 missense;lof 0.001	txt
+g05_sk_b_w_noUR	63	skatophi GENE11 missense;lof 0.01	txt
+g05_sk_b_w_noUR	64	skatophi GENE11 missense;lof;synonymous 0.001	txt
+g05_sk_b_w_noUR	65	skatophi GENE11 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_noUR	66	skatocauchy GENE11	txt
+g05_sk_b_w_noUR	67	skatophi GENE12 lof 0.01	txt
+g05_sk_b_w_noUR	69	skatophi GENE12 missense;lof 0.01	txt
+g05_sk_b_w_noUR	70	skatophi GENE12 missense;lof;synonymous 0.001	txt
+g05_sk_b_w_noUR	71	skatophi GENE12 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_noUR	72	skatocauchy GENE12	txt
+g05_sk_b_w_noUR	75	skatophi GENE13 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_noUR	76	skatocauchy GENE13	txt
+g05_sk_b_w_noUR	77	skatophi GENE14 missense;lof 0.01	txt
+g05_sk_b_w_noUR	78	skatophi GENE14 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_noUR	79	skatocauchy GENE14	txt
+g05_sk_b_w_noUR	80	skatophi GENE15 lof 0.01	txt
+g05_sk_b_w_noUR	81	skatophi GENE15 missense;lof 0.001	txt
+g05_sk_b_w_noUR	82	skatophi GENE15 missense;lof 0.01	txt
+g05_sk_b_w_noUR	83	skatophi GENE15 missense;lof;synonymous 0.001	txt
+g05_sk_b_w_noUR	84	skatophi GENE15 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_noUR	85	skatocauchy GENE15	txt
+g05_sk_b_w_noUR	87	skatophi GENE16 missense;lof 0.01	txt
+g05_sk_b_w_noUR	89	skatophi GENE16 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_noUR	90	skatocauchy GENE16	txt
+g05_sk_b_w_noUR	92	skatophi GENE17 lof 0.01	txt
+g05_sk_b_w_noUR	93	skatophi GENE17 missense;lof 0.001	txt
+g05_sk_b_w_noUR	94	skatophi GENE17 missense;lof 0.01	txt
+g05_sk_b_w_noUR	95	skatophi GENE17 missense;lof;synonymous 0.001	txt
+g05_sk_b_w_noUR	96	skatophi GENE17 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_noUR	97	skatocauchy GENE17	txt
+g05_sk_b_w_noUR	98	skatophi GENE18 lof 0.01	txt
+g05_sk_b_w_noUR	100	skatophi GENE18 missense;lof 0.01	txt
+g05_sk_b_w_noUR	102	skatophi GENE18 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_noUR	103	skatocauchy GENE18	txt
+g05_sk_b_w_noUR	105	skatophi GENE19 missense;lof 0.01	txt
+g05_sk_b_w_noUR	107	skatophi GENE19 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_noUR	108	skatocauchy GENE19	txt
+g05_sk_b_w_noUR	109	skatophi GENE20 missense;lof 0.01	txt
+g05_sk_b_w_noUR	110	skatophi GENE20 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_noUR	111	skatocauchy GENE20	txt
+g05_sk_b_w_noUR	114	skatophi GENE21 missense;lof 0.01	txt
+g05_sk_b_w_noUR	116	skatophi GENE21 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_noUR	117	skatocauchy GENE21	txt
+g05_sk_b_w_noUR	118	skatophi GENE22 missense;lof 0.01	txt
+g05_sk_b_w_noUR	119	skatophi GENE22 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_noUR	120	skatocauchy GENE22	txt
+g05_sk_b_w_noUR	122	skatophi GENE23 lof 0.01	txt
+g05_sk_b_w_noUR	123	skatophi GENE23 missense;lof 0.001	txt
+g05_sk_b_w_noUR	124	skatophi GENE23 missense;lof 0.01	txt
+g05_sk_b_w_noUR	125	skatophi GENE23 missense;lof;synonymous 0.001	txt
+g05_sk_b_w_noUR	126	skatophi GENE23 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_noUR	127	skatocauchy GENE23	txt
+g05_sk_b_w_noUR	129	skatophi GENE24 lof 0.01	txt
+g05_sk_b_w_noUR	130	skatophi GENE24 missense;lof 0.001	txt
+g05_sk_b_w_noUR	131	skatophi GENE24 missense;lof 0.01	txt
+g05_sk_b_w_noUR	132	skatophi GENE24 missense;lof;synonymous 0.001	txt
+g05_sk_b_w_noUR	133	skatophi GENE24 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_noUR	134	skatocauchy GENE24	txt
+g05_sk_b_w_noUR	136	skatophi GENE25 lof 0.01	txt
+g05_sk_b_w_noUR	137	skatophi GENE25 missense;lof 0.001	txt
+g05_sk_b_w_noUR	138	skatophi GENE25 missense;lof 0.01	txt
+g05_sk_b_w_noUR	139	skatophi GENE25 missense;lof;synonymous 0.001	txt
+g05_sk_b_w_noUR	140	skatophi GENE25 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_noUR	141	skatocauchy GENE25	txt
+g05_sk_b_w_noUR	143	skatophi GENE26 lof 0.01	txt
+g05_sk_b_w_noUR	145	skatophi GENE26 missense;lof 0.01	txt
+g05_sk_b_w_noUR	147	skatophi GENE26 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_noUR	148	skatocauchy GENE26	txt
+g05_sk_b_w_noUR	149	skatophi GENE27 lof 0.001	txt
+g05_sk_b_w_noUR	150	skatophi GENE27 lof 0.01	txt
+g05_sk_b_w_noUR	151	skatophi GENE27 missense;lof 0.001	txt
+g05_sk_b_w_noUR	152	skatophi GENE27 missense;lof 0.01	txt
+g05_sk_b_w_noUR	153	skatophi GENE27 missense;lof;synonymous 0.001	txt
+g05_sk_b_w_noUR	154	skatophi GENE27 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_noUR	155	skatocauchy GENE27	txt
+g05_sk_b_w_noUR	156	skatophi GENE28 lof 0.01	txt
+g05_sk_b_w_noUR	157	skatophi GENE28 missense;lof 0.01	txt
+g05_sk_b_w_noUR	158	skatophi GENE28 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_noUR	159	skatocauchy GENE28	txt
+g05_sk_b_w_noUR	160	skatophi GENE29 lof 0.001	txt
+g05_sk_b_w_noUR	161	skatophi GENE29 lof 0.01	txt
+g05_sk_b_w_noUR	162	skatophi GENE29 missense;lof 0.001	txt
+g05_sk_b_w_noUR	163	skatophi GENE29 missense;lof 0.01	txt
+g05_sk_b_w_noUR	164	skatophi GENE29 missense;lof;synonymous 0.001	txt
+g05_sk_b_w_noUR	165	skatophi GENE29 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_noUR	166	skatocauchy GENE29	txt
+g05_sk_b_w_noUR	167	skatophi GENE30 lof 0.01	txt
+g05_sk_b_w_noUR	168	skatophi GENE30 missense;lof 0.01	txt
+g05_sk_b_w_noUR	169	skatophi GENE30 missense;lof;synonymous 0.01	txt
+g05_sk_b_w_noUR	170	skatocauchy GENE30	txt
 g05_sk_q_w_noUR	18	skatobeta GENE4 lof 0.001	txt
 g05_sk_q_w_noUR	19	skatobeta GENE4 lof 0.01	txt
 g05_sk_q_w_noUR	20	skatobeta GENE4 missense;lof 0.001	txt
@@ -1548,227 +2538,340 @@ g05_sk_b_noweight	2	skato GENE1 lof 0.001	txt
 g05_sk_b_noweight	3	skato GENE1 lof 0.01	txt
 g05_sk_b_noweight	4	skato GENE1 missense;lof 0.001	txt
 g05_sk_b_noweight	5	skato GENE1 missense;lof 0.01	txt
+g05_sk_b_noweight	5	skatophi GENE1 missense;lof 0.01	txt
 g05_sk_b_noweight	6	skato GENE1 missense;lof;synonymous 0.001	txt
 g05_sk_b_noweight	7	skato GENE1 missense;lof;synonymous 0.01	txt
+g05_sk_b_noweight	7	skatophi GENE1 missense;lof;synonymous 0.01	txt
 g05_sk_b_noweight	8	skatocauchy GENE1	txt
 g05_sk_b_noweight	9	skato GENE2 lof 0.001	txt
 g05_sk_b_noweight	10	skato GENE2 lof 0.01	txt
+g05_sk_b_noweight	10	skatophi GENE2 lof 0.01	txt
 g05_sk_b_noweight	11	skato GENE2 missense;lof 0.001	txt
 g05_sk_b_noweight	12	skato GENE2 missense;lof 0.01	txt
+g05_sk_b_noweight	12	skatophi GENE2 missense;lof 0.01	txt
 g05_sk_b_noweight	13	skato GENE2 missense;lof;synonymous 0.001	txt
 g05_sk_b_noweight	14	skato GENE2 missense;lof;synonymous 0.01	txt
+g05_sk_b_noweight	14	skatophi GENE2 missense;lof;synonymous 0.01	txt
 g05_sk_b_noweight	15	skatocauchy GENE2	txt
 g05_sk_b_noweight	16	skato GENE3 lof 0.001	txt
 g05_sk_b_noweight	17	skato GENE3 lof 0.01	txt
+g05_sk_b_noweight	17	skatophi GENE3 lof 0.01	txt
 g05_sk_b_noweight	18	skato GENE3 missense;lof 0.001	txt
 g05_sk_b_noweight	19	skato GENE3 missense;lof 0.01	txt
+g05_sk_b_noweight	19	skatophi GENE3 missense;lof 0.01	txt
 g05_sk_b_noweight	20	skato GENE3 missense;lof;synonymous 0.001	txt
 g05_sk_b_noweight	21	skato GENE3 missense;lof;synonymous 0.01	txt
+g05_sk_b_noweight	21	skatophi GENE3 missense;lof;synonymous 0.01	txt
 g05_sk_b_noweight	22	skatocauchy GENE3	txt
 g05_sk_b_noweight	23	skato GENE4 lof 0.001	txt
 g05_sk_b_noweight	24	skato GENE4 lof 0.01	txt
+g05_sk_b_noweight	24	skatophi GENE4 lof 0.01	txt
 g05_sk_b_noweight	25	skato GENE4 missense;lof 0.001	txt
 g05_sk_b_noweight	26	skato GENE4 missense;lof 0.01	txt
+g05_sk_b_noweight	26	skatophi GENE4 missense;lof 0.01	txt
 g05_sk_b_noweight	27	skato GENE4 missense;lof;synonymous 0.001	txt
 g05_sk_b_noweight	28	skato GENE4 missense;lof;synonymous 0.01	txt
+g05_sk_b_noweight	28	skatophi GENE4 missense;lof;synonymous 0.01	txt
 g05_sk_b_noweight	29	skatocauchy GENE4	txt
 g05_sk_b_noweight	30	skato GENE5 lof 0.01	txt
+g05_sk_b_noweight	30	skatophi GENE5 lof 0.01	txt
 g05_sk_b_noweight	31	skato GENE5 missense;lof 0.01	txt
+g05_sk_b_noweight	31	skatophi GENE5 missense;lof 0.01	txt
 g05_sk_b_noweight	32	skato GENE5 missense;lof;synonymous 0.001	txt
 g05_sk_b_noweight	33	skato GENE5 missense;lof;synonymous 0.01	txt
+g05_sk_b_noweight	33	skatophi GENE5 missense;lof;synonymous 0.01	txt
 g05_sk_b_noweight	34	skatocauchy GENE5	txt
+g05_sk_b_noweight	35	skatophi GENE6 lof 0.01	txt
 g05_sk_b_noweight	36	skato GENE6 missense;lof 0.01	txt
+g05_sk_b_noweight	36	skatophi GENE6 missense;lof 0.01	txt
 g05_sk_b_noweight	37	skato GENE6 missense;lof;synonymous 0.01	txt
+g05_sk_b_noweight	37	skatophi GENE6 missense;lof;synonymous 0.01	txt
 g05_sk_b_noweight	38	skatocauchy GENE6	txt
 g05_sk_b_noweight	39	skato GENE7 lof 0.001	txt
 g05_sk_b_noweight	40	skato GENE7 lof 0.01	txt
+g05_sk_b_noweight	40	skatophi GENE7 lof 0.01	txt
 g05_sk_b_noweight	41	skato GENE7 missense;lof 0.001	txt
 g05_sk_b_noweight	42	skato GENE7 missense;lof 0.01	txt
+g05_sk_b_noweight	42	skatophi GENE7 missense;lof 0.01	txt
 g05_sk_b_noweight	43	skato GENE7 missense;lof;synonymous 0.001	txt
 g05_sk_b_noweight	44	skato GENE7 missense;lof;synonymous 0.01	txt
+g05_sk_b_noweight	44	skatophi GENE7 missense;lof;synonymous 0.01	txt
 g05_sk_b_noweight	45	skatocauchy GENE7	txt
 g05_sk_b_noweight	46	skato GENE8 lof 0.01	txt
 g05_sk_b_noweight	47	skato GENE8 missense;lof 0.001	txt
 g05_sk_b_noweight	48	skato GENE8 missense;lof 0.01	txt
+g05_sk_b_noweight	48	skatophi GENE8 missense;lof 0.01	txt
 g05_sk_b_noweight	49	skato GENE8 missense;lof;synonymous 0.001	txt
 g05_sk_b_noweight	50	skato GENE8 missense;lof;synonymous 0.01	txt
+g05_sk_b_noweight	50	skatophi GENE8 missense;lof;synonymous 0.01	txt
 g05_sk_b_noweight	51	skatocauchy GENE8	txt
 g05_sk_b_noweight	52	skato GENE9 lof 0.001	txt
 g05_sk_b_noweight	53	skato GENE9 lof 0.01	txt
+g05_sk_b_noweight	53	skatophi GENE9 lof 0.01	txt
 g05_sk_b_noweight	54	skato GENE9 missense;lof 0.001	txt
 g05_sk_b_noweight	55	skato GENE9 missense;lof 0.01	txt
+g05_sk_b_noweight	55	skatophi GENE9 missense;lof 0.01	txt
 g05_sk_b_noweight	56	skato GENE9 missense;lof;synonymous 0.001	txt
 g05_sk_b_noweight	57	skato GENE9 missense;lof;synonymous 0.01	txt
+g05_sk_b_noweight	57	skatophi GENE9 missense;lof;synonymous 0.01	txt
 g05_sk_b_noweight	58	skatocauchy GENE9	txt
 g05_sk_b_noweight	59	skato GENE10 lof 0.001	txt
 g05_sk_b_noweight	60	skato GENE10 lof 0.01	txt
+g05_sk_b_noweight	60	skatophi GENE10 lof 0.01	txt
 g05_sk_b_noweight	61	skato GENE10 missense;lof 0.001	txt
 g05_sk_b_noweight	62	skato GENE10 missense;lof 0.01	txt
+g05_sk_b_noweight	62	skatophi GENE10 missense;lof 0.01	txt
 g05_sk_b_noweight	63	skato GENE10 missense;lof;synonymous 0.001	txt
 g05_sk_b_noweight	64	skato GENE10 missense;lof;synonymous 0.01	txt
+g05_sk_b_noweight	64	skatophi GENE10 missense;lof;synonymous 0.01	txt
 g05_sk_b_noweight	65	skatocauchy GENE10	txt
 g05_sk_b_noweight	66	skato GENE11 missense;lof 0.01	txt
+g05_sk_b_noweight	66	skatophi GENE11 missense;lof 0.01	txt
 g05_sk_b_noweight	67	skato GENE11 missense;lof;synonymous 0.01	txt
+g05_sk_b_noweight	67	skatophi GENE11 missense;lof;synonymous 0.01	txt
 g05_sk_b_noweight	68	skatocauchy GENE11	txt
 g05_sk_b_noweight	69	skato GENE12 lof 0.001	txt
 g05_sk_b_noweight	70	skato GENE12 lof 0.01	txt
 g05_sk_b_noweight	71	skato GENE12 missense;lof 0.001	txt
 g05_sk_b_noweight	72	skato GENE12 missense;lof 0.01	txt
+g05_sk_b_noweight	72	skatophi GENE12 missense;lof 0.01	txt
 g05_sk_b_noweight	73	skato GENE12 missense;lof;synonymous 0.001	txt
 g05_sk_b_noweight	74	skato GENE12 missense;lof;synonymous 0.01	txt
+g05_sk_b_noweight	74	skatophi GENE12 missense;lof;synonymous 0.01	txt
 g05_sk_b_noweight	75	skatocauchy GENE12	txt
 g05_sk_b_noweight	76	skato GENE13 lof 0.01	txt
 g05_sk_b_noweight	77	skato GENE13 missense;lof 0.01	txt
+g05_sk_b_noweight	77	skatophi GENE13 missense;lof 0.01	txt
 g05_sk_b_noweight	78	skato GENE13 missense;lof;synonymous 0.01	txt
+g05_sk_b_noweight	78	skatophi GENE13 missense;lof;synonymous 0.01	txt
 g05_sk_b_noweight	79	skatocauchy GENE13	txt
 g05_sk_b_noweight	80	skato GENE14 lof 0.001	txt
 g05_sk_b_noweight	81	skato GENE14 lof 0.01	txt
+g05_sk_b_noweight	81	skatophi GENE14 lof 0.01	txt
 g05_sk_b_noweight	82	skato GENE14 missense;lof 0.001	txt
 g05_sk_b_noweight	83	skato GENE14 missense;lof 0.01	txt
+g05_sk_b_noweight	83	skatophi GENE14 missense;lof 0.01	txt
 g05_sk_b_noweight	84	skato GENE14 missense;lof;synonymous 0.001	txt
 g05_sk_b_noweight	85	skato GENE14 missense;lof;synonymous 0.01	txt
+g05_sk_b_noweight	85	skatophi GENE14 missense;lof;synonymous 0.01	txt
 g05_sk_b_noweight	86	skatocauchy GENE14	txt
 g05_sk_b_noweight	87	skato GENE15 lof 0.001	txt
 g05_sk_b_noweight	88	skato GENE15 lof 0.01	txt
+g05_sk_b_noweight	88	skatophi GENE15 lof 0.01	txt
 g05_sk_b_noweight	89	skato GENE15 missense;lof 0.001	txt
 g05_sk_b_noweight	90	skato GENE15 missense;lof 0.01	txt
+g05_sk_b_noweight	90	skatophi GENE15 missense;lof 0.01	txt
 g05_sk_b_noweight	91	skato GENE15 missense;lof;synonymous 0.001	txt
 g05_sk_b_noweight	92	skato GENE15 missense;lof;synonymous 0.01	txt
+g05_sk_b_noweight	92	skatophi GENE15 missense;lof;synonymous 0.01	txt
 g05_sk_b_noweight	93	skatocauchy GENE15	txt
 g05_sk_b_noweight	94	skato GENE16 lof 0.01	txt
+g05_sk_b_noweight	94	skatophi GENE16 lof 0.01	txt
 g05_sk_b_noweight	95	skato GENE16 missense;lof 0.001	txt
 g05_sk_b_noweight	96	skato GENE16 missense;lof 0.01	txt
+g05_sk_b_noweight	96	skatophi GENE16 missense;lof 0.01	txt
 g05_sk_b_noweight	97	skato GENE16 missense;lof;synonymous 0.001	txt
 g05_sk_b_noweight	98	skato GENE16 missense;lof;synonymous 0.01	txt
+g05_sk_b_noweight	98	skatophi GENE16 missense;lof;synonymous 0.01	txt
 g05_sk_b_noweight	99	skatocauchy GENE16	txt
 g05_sk_b_noweight	100	skato GENE17 lof 0.01	txt
+g05_sk_b_noweight	100	skatophi GENE17 lof 0.01	txt
 g05_sk_b_noweight	101	skato GENE17 missense;lof 0.001	txt
 g05_sk_b_noweight	102	skato GENE17 missense;lof 0.01	txt
+g05_sk_b_noweight	102	skatophi GENE17 missense;lof 0.01	txt
 g05_sk_b_noweight	103	skato GENE17 missense;lof;synonymous 0.001	txt
 g05_sk_b_noweight	104	skato GENE17 missense;lof;synonymous 0.01	txt
+g05_sk_b_noweight	104	skatophi GENE17 missense;lof;synonymous 0.01	txt
 g05_sk_b_noweight	105	skatocauchy GENE17	txt
 g05_sk_b_noweight	106	skato GENE19 missense;lof 0.01	txt
+g05_sk_b_noweight	106	skatophi GENE19 missense;lof 0.01	txt
 g05_sk_b_noweight	107	skato GENE19 missense;lof;synonymous 0.01	txt
+g05_sk_b_noweight	107	skatophi GENE19 missense;lof;synonymous 0.01	txt
 g05_sk_b_noweight	108	skatocauchy GENE19	txt
 g05_sk_b_noweight	112	skato GENE21 lof 0.01	txt
+g05_sk_b_noweight	112	skatophi GENE21 lof 0.01	txt
 g05_sk_b_noweight	113	skato GENE21 missense;lof 0.001	txt
 g05_sk_b_noweight	114	skato GENE21 missense;lof 0.01	txt
+g05_sk_b_noweight	114	skatophi GENE21 missense;lof 0.01	txt
 g05_sk_b_noweight	115	skato GENE21 missense;lof;synonymous 0.001	txt
 g05_sk_b_noweight	116	skato GENE21 missense;lof;synonymous 0.01	txt
+g05_sk_b_noweight	116	skatophi GENE21 missense;lof;synonymous 0.01	txt
 g05_sk_b_noweight	117	skatocauchy GENE21	txt
 g05_sk_b_noweight	118	skato GENE22 lof 0.001	txt
 g05_sk_b_noweight	119	skato GENE22 lof 0.01	txt
+g05_sk_b_noweight	119	skatophi GENE22 lof 0.01	txt
 g05_sk_b_noweight	120	skato GENE22 missense;lof 0.001	txt
 g05_sk_b_noweight	121	skato GENE22 missense;lof 0.01	txt
+g05_sk_b_noweight	121	skatophi GENE22 missense;lof 0.01	txt
 g05_sk_b_noweight	122	skato GENE22 missense;lof;synonymous 0.001	txt
 g05_sk_b_noweight	123	skato GENE22 missense;lof;synonymous 0.01	txt
+g05_sk_b_noweight	123	skatophi GENE22 missense;lof;synonymous 0.01	txt
 g05_sk_b_noweight	124	skatocauchy GENE22	txt
 g05_sk_b_noweight	125	skato GENE23 lof 0.001	txt
 g05_sk_b_noweight	126	skato GENE23 lof 0.01	txt
+g05_sk_b_noweight	126	skatophi GENE23 lof 0.01	txt
 g05_sk_b_noweight	127	skato GENE23 missense;lof 0.001	txt
 g05_sk_b_noweight	128	skato GENE23 missense;lof 0.01	txt
+g05_sk_b_noweight	128	skatophi GENE23 missense;lof 0.01	txt
 g05_sk_b_noweight	129	skato GENE23 missense;lof;synonymous 0.001	txt
 g05_sk_b_noweight	130	skato GENE23 missense;lof;synonymous 0.01	txt
+g05_sk_b_noweight	130	skatophi GENE23 missense;lof;synonymous 0.01	txt
 g05_sk_b_noweight	131	skatocauchy GENE23	txt
 g05_sk_b_noweight	132	skato GENE24 lof 0.01	txt
+g05_sk_b_noweight	132	skatophi GENE24 lof 0.01	txt
 g05_sk_b_noweight	133	skato GENE24 missense;lof 0.01	txt
+g05_sk_b_noweight	133	skatophi GENE24 missense;lof 0.01	txt
 g05_sk_b_noweight	134	skato GENE24 missense;lof;synonymous 0.001	txt
 g05_sk_b_noweight	135	skato GENE24 missense;lof;synonymous 0.01	txt
+g05_sk_b_noweight	135	skatophi GENE24 missense;lof;synonymous 0.01	txt
 g05_sk_b_noweight	136	skatocauchy GENE24	txt
 g05_sk_b_noweight	137	skato GENE25 lof 0.001	txt
 g05_sk_b_noweight	138	skato GENE25 lof 0.01	txt
 g05_sk_b_noweight	139	skato GENE25 missense;lof 0.001	txt
 g05_sk_b_noweight	140	skato GENE25 missense;lof 0.01	txt
+g05_sk_b_noweight	140	skatophi GENE25 missense;lof 0.01	txt
 g05_sk_b_noweight	141	skato GENE25 missense;lof;synonymous 0.001	txt
 g05_sk_b_noweight	142	skato GENE25 missense;lof;synonymous 0.01	txt
+g05_sk_b_noweight	142	skatophi GENE25 missense;lof;synonymous 0.01	txt
 g05_sk_b_noweight	143	skatocauchy GENE25	txt
 g05_sk_b_noweight	145	skato GENE26 missense;lof 0.01	txt
+g05_sk_b_noweight	145	skatophi GENE26 missense;lof 0.01	txt
 g05_sk_b_noweight	146	skato GENE26 missense;lof;synonymous 0.01	txt
+g05_sk_b_noweight	146	skatophi GENE26 missense;lof;synonymous 0.01	txt
 g05_sk_b_noweight	147	skatocauchy GENE26	txt
+g05_sk_b_noweight	148	skatophi GENE27 lof 0.01	txt
 g05_sk_b_noweight	149	skato GENE27 missense;lof 0.01	txt
+g05_sk_b_noweight	149	skatophi GENE27 missense;lof 0.01	txt
 g05_sk_b_noweight	150	skato GENE27 missense;lof;synonymous 0.001	txt
 g05_sk_b_noweight	151	skato GENE27 missense;lof;synonymous 0.01	txt
+g05_sk_b_noweight	151	skatophi GENE27 missense;lof;synonymous 0.01	txt
 g05_sk_b_noweight	152	skatocauchy GENE27	txt
 g05_sk_b_noweight	153	skato GENE28 lof 0.001	txt
 g05_sk_b_noweight	154	skato GENE28 lof 0.01	txt
 g05_sk_b_noweight	155	skato GENE28 missense;lof 0.001	txt
 g05_sk_b_noweight	156	skato GENE28 missense;lof 0.01	txt
+g05_sk_b_noweight	156	skatophi GENE28 missense;lof 0.01	txt
 g05_sk_b_noweight	157	skato GENE28 missense;lof;synonymous 0.001	txt
 g05_sk_b_noweight	158	skato GENE28 missense;lof;synonymous 0.01	txt
+g05_sk_b_noweight	158	skatophi GENE28 missense;lof;synonymous 0.01	txt
 g05_sk_b_noweight	159	skatocauchy GENE28	txt
 g05_sk_b_noweight	160	skato GENE30 lof 0.001	txt
 g05_sk_b_noweight	161	skato GENE30 lof 0.01	txt
+g05_sk_b_noweight	161	skatophi GENE30 lof 0.01	txt
 g05_sk_b_noweight	162	skato GENE30 missense;lof 0.001	txt
 g05_sk_b_noweight	163	skato GENE30 missense;lof 0.01	txt
+g05_sk_b_noweight	163	skatophi GENE30 missense;lof 0.01	txt
 g05_sk_b_noweight	164	skato GENE30 missense;lof;synonymous 0.001	txt
 g05_sk_b_noweight	165	skato GENE30 missense;lof;synonymous 0.01	txt
+g05_sk_b_noweight	165	skatophi GENE30 missense;lof;synonymous 0.01	txt
 g05_sk_b_noweight	166	skatocauchy GENE30	txt
 g05_sk_b_noweight	167	skato GENE31 lof 0.001	txt
 g05_sk_b_noweight	168	skato GENE31 lof 0.01	txt
+g05_sk_b_noweight	168	skatophi GENE31 lof 0.01	txt
 g05_sk_b_noweight	169	skato GENE31 missense;lof 0.001	txt
 g05_sk_b_noweight	170	skato GENE31 missense;lof 0.01	txt
+g05_sk_b_noweight	170	skatophi GENE31 missense;lof 0.01	txt
 g05_sk_b_noweight	171	skato GENE31 missense;lof;synonymous 0.001	txt
 g05_sk_b_noweight	172	skato GENE31 missense;lof;synonymous 0.01	txt
+g05_sk_b_noweight	172	skatophi GENE31 missense;lof;synonymous 0.01	txt
 g05_sk_b_noweight	173	skatocauchy GENE31	txt
 g05_sk_b_noweight	174	skato GENE32 lof 0.001	txt
 g05_sk_b_noweight	175	skato GENE32 lof 0.01	txt
+g05_sk_b_noweight	175	skatophi GENE32 lof 0.01	txt
 g05_sk_b_noweight	176	skato GENE32 missense;lof 0.001	txt
 g05_sk_b_noweight	177	skato GENE32 missense;lof 0.01	txt
+g05_sk_b_noweight	177	skatophi GENE32 missense;lof 0.01	txt
 g05_sk_b_noweight	178	skato GENE32 missense;lof;synonymous 0.001	txt
 g05_sk_b_noweight	179	skato GENE32 missense;lof;synonymous 0.01	txt
+g05_sk_b_noweight	179	skatophi GENE32 missense;lof;synonymous 0.01	txt
 g05_sk_b_noweight	180	skatocauchy GENE32	txt
 g05_sk_b_noweight	184	skato GENE34 lof 0.01	txt
+g05_sk_b_noweight	184	skatophi GENE34 lof 0.01	txt
 g05_sk_b_noweight	185	skato GENE34 missense;lof 0.001	txt
 g05_sk_b_noweight	186	skato GENE34 missense;lof 0.01	txt
+g05_sk_b_noweight	186	skatophi GENE34 missense;lof 0.01	txt
 g05_sk_b_noweight	187	skato GENE34 missense;lof;synonymous 0.001	txt
 g05_sk_b_noweight	188	skato GENE34 missense;lof;synonymous 0.01	txt
+g05_sk_b_noweight	188	skatophi GENE34 missense;lof;synonymous 0.01	txt
 g05_sk_b_noweight	189	skatocauchy GENE34	txt
 g05_sk_b_noweight	190	skato GENE35 lof 0.001	txt
 g05_sk_b_noweight	191	skato GENE35 lof 0.01	txt
+g05_sk_b_noweight	191	skatophi GENE35 lof 0.01	txt
 g05_sk_b_noweight	192	skato GENE35 missense;lof 0.001	txt
 g05_sk_b_noweight	193	skato GENE35 missense;lof 0.01	txt
+g05_sk_b_noweight	193	skatophi GENE35 missense;lof 0.01	txt
 g05_sk_b_noweight	194	skato GENE35 missense;lof;synonymous 0.001	txt
 g05_sk_b_noweight	195	skato GENE35 missense;lof;synonymous 0.01	txt
+g05_sk_b_noweight	195	skatophi GENE35 missense;lof;synonymous 0.01	txt
 g05_sk_b_noweight	196	skatocauchy GENE35	txt
 g05_sk_b_noweight	197	skato GENE36 lof 0.01	txt
+g05_sk_b_noweight	197	skatophi GENE36 lof 0.01	txt
 g05_sk_b_noweight	198	skato GENE36 missense;lof 0.001	txt
 g05_sk_b_noweight	199	skato GENE36 missense;lof 0.01	txt
+g05_sk_b_noweight	199	skatophi GENE36 missense;lof 0.01	txt
 g05_sk_b_noweight	200	skato GENE36 missense;lof;synonymous 0.001	txt
 g05_sk_b_noweight	201	skato GENE36 missense;lof;synonymous 0.01	txt
+g05_sk_b_noweight	201	skatophi GENE36 missense;lof;synonymous 0.01	txt
 g05_sk_b_noweight	202	skatocauchy GENE36	txt
 g05_sk_b_noweight	206	skato GENE38 lof 0.001	txt
 g05_sk_b_noweight	207	skato GENE38 lof 0.01	txt
+g05_sk_b_noweight	207	skatophi GENE38 lof 0.01	txt
 g05_sk_b_noweight	208	skato GENE38 missense;lof 0.001	txt
 g05_sk_b_noweight	209	skato GENE38 missense;lof 0.01	txt
+g05_sk_b_noweight	209	skatophi GENE38 missense;lof 0.01	txt
 g05_sk_b_noweight	210	skato GENE38 missense;lof;synonymous 0.001	txt
 g05_sk_b_noweight	211	skato GENE38 missense;lof;synonymous 0.01	txt
+g05_sk_b_noweight	211	skatophi GENE38 missense;lof;synonymous 0.01	txt
 g05_sk_b_noweight	212	skatocauchy GENE38	txt
 g05_sk_b_noweight	213	skato GENE39 lof 0.01	txt
+g05_sk_b_noweight	213	skatophi GENE39 lof 0.01	txt
 g05_sk_b_noweight	214	skato GENE39 missense;lof 0.001	txt
 g05_sk_b_noweight	215	skato GENE39 missense;lof 0.01	txt
+g05_sk_b_noweight	215	skatophi GENE39 missense;lof 0.01	txt
 g05_sk_b_noweight	216	skato GENE39 missense;lof;synonymous 0.001	txt
 g05_sk_b_noweight	217	skato GENE39 missense;lof;synonymous 0.01	txt
+g05_sk_b_noweight	217	skatophi GENE39 missense;lof;synonymous 0.01	txt
 g05_sk_b_noweight	218	skatocauchy GENE39	txt
 g05_sk_b_noweight	219	skato GENE40 lof 0.01	txt
+g05_sk_b_noweight	219	skatophi GENE40 lof 0.01	txt
 g05_sk_b_noweight	220	skato GENE40 missense;lof 0.001	txt
 g05_sk_b_noweight	221	skato GENE40 missense;lof 0.01	txt
+g05_sk_b_noweight	221	skatophi GENE40 missense;lof 0.01	txt
 g05_sk_b_noweight	222	skato GENE40 missense;lof;synonymous 0.001	txt
 g05_sk_b_noweight	223	skato GENE40 missense;lof;synonymous 0.01	txt
+g05_sk_b_noweight	223	skatophi GENE40 missense;lof;synonymous 0.01	txt
 g05_sk_b_noweight	224	skatocauchy GENE40	txt
 g05_h_sk_b_w	2	skato ALL lof 0.05	txt
+g05_h_sk_b_w	2	skatophi ALL lof 0.05	txt
 g05_h_sk_b_w	3	skato ALL lof 0.5	txt
+g05_h_sk_b_w	3	skatophi ALL lof 0.5	txt
 g05_h_sk_b_w	4	skato ALL missense;lof 0.05	txt
+g05_h_sk_b_w	4	skatophi ALL missense;lof 0.05	txt
 g05_h_sk_b_w	5	skato ALL missense;lof 0.5	txt
+g05_h_sk_b_w	5	skatophi ALL missense;lof 0.5	txt
 g05_h_sk_b_w	6	skato ALL missense;lof;synonymous 0.05	txt
+g05_h_sk_b_w	6	skatophi ALL missense;lof;synonymous 0.05	txt
 g05_h_sk_b_w	7	skato ALL missense;lof;synonymous 0.5	txt
+g05_h_sk_b_w	7	skatophi ALL missense;lof;synonymous 0.5	txt
 g05_h_sk_b_w	8	skatocauchy ALL	txt
 g05_h_sk_b_w	9	skato W2 lof 0.05	txt
+g05_h_sk_b_w	9	skatophi W2 lof 0.05	txt
 g05_h_sk_b_w	10	skato W2 lof 0.5	txt
+g05_h_sk_b_w	10	skatophi W2 lof 0.5	txt
 g05_h_sk_b_w	11	skato W2 missense;lof 0.05	txt
+g05_h_sk_b_w	11	skatophi W2 missense;lof 0.05	txt
 g05_h_sk_b_w	12	skato W2 missense;lof 0.5	txt
+g05_h_sk_b_w	12	skatophi W2 missense;lof 0.5	txt
 g05_h_sk_b_w	13	skato W2 missense;lof;synonymous 0.05	txt
+g05_h_sk_b_w	13	skatophi W2 missense;lof;synonymous 0.05	txt
 g05_h_sk_b_w	14	skato W2 missense;lof;synonymous 0.5	txt
+g05_h_sk_b_w	14	skatophi W2 missense;lof;synonymous 0.5	txt
 g05_h_sk_b_w	15	skatocauchy W2	txt
+g05_h_sk_b_w	16	skatophi W3 missense;lof 0.05	txt
+g05_h_sk_b_w	17	skatophi W3 missense;lof 0.5	txt
+g05_h_sk_b_w	18	skatophi W3 missense;lof;synonymous 0.05	txt
+g05_h_sk_b_w	19	skatophi W3 missense;lof;synonymous 0.5	txt
+g05_h_sk_b_w	20	skatocauchy W3	txt
 g05_h_sk_q_w	2	skato ALL lof 0.05	txt
 g05_h_sk_q_w	3	skato ALL lof 0.5	txt
 g05_h_sk_q_w	4	skato ALL missense;lof 0.05	txt
@@ -1783,9 +2886,140 @@ g05_h_sk_q_w	12	skato W2 missense;lof 0.5	txt
 g05_h_sk_q_w	13	skato W2 missense;lof;synonymous 0.05	txt
 g05_h_sk_q_w	14	skato W2 missense;lof;synonymous 0.5	txt
 g05_h_sk_q_w	15	skatocauchy W2	txt
+g06_sk_b	5	skatophi GENE1 missense;lof 0.01	txt
+g06_sk_b	7	skatophi GENE1 missense;lof;synonymous 0.01	txt
+g06_sk_b	8	skatocauchy GENE1	txt
+g06_sk_b	10	skatophi GENE2 lof 0.01	txt
+g06_sk_b	12	skatophi GENE2 missense;lof 0.01	txt
+g06_sk_b	14	skatophi GENE2 missense;lof;synonymous 0.01	txt
+g06_sk_b	15	skatocauchy GENE2	txt
+g06_sk_b	17	skatophi GENE3 lof 0.01	txt
+g06_sk_b	19	skatophi GENE3 missense;lof 0.01	txt
+g06_sk_b	21	skatophi GENE3 missense;lof;synonymous 0.01	txt
+g06_sk_b	22	skatocauchy GENE3	txt
+g06_sk_b	24	skatophi GENE4 lof 0.01	txt
+g06_sk_b	26	skatophi GENE4 missense;lof 0.01	txt
+g06_sk_b	28	skatophi GENE4 missense;lof;synonymous 0.01	txt
+g06_sk_b	29	skatocauchy GENE4	txt
+g06_sk_b	30	skatophi GENE5 lof 0.01	txt
+g06_sk_b	31	skatophi GENE5 missense;lof 0.01	txt
+g06_sk_b	33	skatophi GENE5 missense;lof;synonymous 0.01	txt
+g06_sk_b	34	skatocauchy GENE5	txt
+g06_sk_b	35	skatophi GENE6 lof 0.01	txt
+g06_sk_b	36	skatophi GENE6 missense;lof 0.01	txt
+g06_sk_b	37	skatophi GENE6 missense;lof;synonymous 0.01	txt
+g06_sk_b	38	skatocauchy GENE6	txt
 g06_sk_b	97	GENE8:missense;lof:0.001	singleAssoc
 g06_sk_b	100	GENE8:missense;lof;synonymous:0.01	singleAssoc
+g06_sk_b	40	skatophi GENE7 lof 0.01	txt
+g06_sk_b	42	skatophi GENE7 missense;lof 0.01	txt
+g06_sk_b	44	skatophi GENE7 missense;lof;synonymous 0.01	txt
+g06_sk_b	45	skatocauchy GENE7	txt
+g06_sk_b	48	skatophi GENE8 missense;lof 0.01	txt
+g06_sk_b	50	skatophi GENE8 missense;lof;synonymous 0.01	txt
+g06_sk_b	51	skatocauchy GENE8	txt
+g06_sk_b	53	skatophi GENE9 lof 0.01	txt
+g06_sk_b	55	skatophi GENE9 missense;lof 0.01	txt
+g06_sk_b	57	skatophi GENE9 missense;lof;synonymous 0.01	txt
+g06_sk_b	58	skatocauchy GENE9	txt
+g06_sk_b	60	skatophi GENE10 lof 0.01	txt
+g06_sk_b	62	skatophi GENE10 missense;lof 0.01	txt
+g06_sk_b	64	skatophi GENE10 missense;lof;synonymous 0.01	txt
+g06_sk_b	65	skatocauchy GENE10	txt
+g06_sk_b	66	skatophi GENE11 missense;lof 0.01	txt
+g06_sk_b	67	skatophi GENE11 missense;lof;synonymous 0.01	txt
+g06_sk_b	68	skatocauchy GENE11	txt
+g06_sk_b	72	skatophi GENE12 missense;lof 0.01	txt
+g06_sk_b	74	skatophi GENE12 missense;lof;synonymous 0.01	txt
+g06_sk_b	75	skatocauchy GENE12	txt
+g06_sk_b	77	skatophi GENE13 missense;lof 0.01	txt
+g06_sk_b	78	skatophi GENE13 missense;lof;synonymous 0.01	txt
+g06_sk_b	79	skatocauchy GENE13	txt
+g06_sk_b	81	skatophi GENE14 lof 0.01	txt
+g06_sk_b	83	skatophi GENE14 missense;lof 0.01	txt
+g06_sk_b	85	skatophi GENE14 missense;lof;synonymous 0.01	txt
+g06_sk_b	86	skatocauchy GENE14	txt
+g06_sk_b	88	skatophi GENE15 lof 0.01	txt
+g06_sk_b	90	skatophi GENE15 missense;lof 0.01	txt
+g06_sk_b	92	skatophi GENE15 missense;lof;synonymous 0.01	txt
+g06_sk_b	93	skatocauchy GENE15	txt
+g06_sk_b	94	skatophi GENE16 lof 0.01	txt
+g06_sk_b	96	skatophi GENE16 missense;lof 0.01	txt
+g06_sk_b	98	skatophi GENE16 missense;lof;synonymous 0.01	txt
+g06_sk_b	99	skatocauchy GENE16	txt
+g06_sk_b	100	skatophi GENE17 lof 0.01	txt
+g06_sk_b	102	skatophi GENE17 missense;lof 0.01	txt
+g06_sk_b	104	skatophi GENE17 missense;lof;synonymous 0.01	txt
+g06_sk_b	105	skatocauchy GENE17	txt
+g06_sk_b	106	skatophi GENE19 missense;lof 0.01	txt
+g06_sk_b	107	skatophi GENE19 missense;lof;synonymous 0.01	txt
+g06_sk_b	108	skatocauchy GENE19	txt
+g06_sk_b	112	skatophi GENE21 lof 0.01	txt
+g06_sk_b	114	skatophi GENE21 missense;lof 0.01	txt
+g06_sk_b	116	skatophi GENE21 missense;lof;synonymous 0.01	txt
+g06_sk_b	117	skatocauchy GENE21	txt
+g06_sk_b	119	skatophi GENE22 lof 0.01	txt
+g06_sk_b	121	skatophi GENE22 missense;lof 0.01	txt
+g06_sk_b	123	skatophi GENE22 missense;lof;synonymous 0.01	txt
+g06_sk_b	124	skatocauchy GENE22	txt
+g06_sk_b	126	skatophi GENE23 lof 0.01	txt
+g06_sk_b	128	skatophi GENE23 missense;lof 0.01	txt
+g06_sk_b	130	skatophi GENE23 missense;lof;synonymous 0.01	txt
+g06_sk_b	131	skatocauchy GENE23	txt
+g06_sk_b	132	skatophi GENE24 lof 0.01	txt
+g06_sk_b	133	skatophi GENE24 missense;lof 0.01	txt
+g06_sk_b	135	skatophi GENE24 missense;lof;synonymous 0.01	txt
+g06_sk_b	136	skatocauchy GENE24	txt
+g06_sk_b	140	skatophi GENE25 missense;lof 0.01	txt
+g06_sk_b	142	skatophi GENE25 missense;lof;synonymous 0.01	txt
+g06_sk_b	143	skatocauchy GENE25	txt
+g06_sk_b	145	skatophi GENE26 missense;lof 0.01	txt
+g06_sk_b	146	skatophi GENE26 missense;lof;synonymous 0.01	txt
+g06_sk_b	147	skatocauchy GENE26	txt
+g06_sk_b	148	skatophi GENE27 lof 0.01	txt
+g06_sk_b	149	skatophi GENE27 missense;lof 0.01	txt
+g06_sk_b	151	skatophi GENE27 missense;lof;synonymous 0.01	txt
+g06_sk_b	152	skatocauchy GENE27	txt
+g06_sk_b	156	skatophi GENE28 missense;lof 0.01	txt
+g06_sk_b	158	skatophi GENE28 missense;lof;synonymous 0.01	txt
+g06_sk_b	159	skatocauchy GENE28	txt
+g06_sk_b	161	skatophi GENE30 lof 0.01	txt
+g06_sk_b	163	skatophi GENE30 missense;lof 0.01	txt
+g06_sk_b	165	skatophi GENE30 missense;lof;synonymous 0.01	txt
+g06_sk_b	166	skatocauchy GENE30	txt
+g06_sk_b	168	skatophi GENE31 lof 0.01	txt
+g06_sk_b	170	skatophi GENE31 missense;lof 0.01	txt
+g06_sk_b	172	skatophi GENE31 missense;lof;synonymous 0.01	txt
+g06_sk_b	173	skatocauchy GENE31	txt
+g06_sk_b	175	skatophi GENE32 lof 0.01	txt
+g06_sk_b	177	skatophi GENE32 missense;lof 0.01	txt
+g06_sk_b	179	skatophi GENE32 missense;lof;synonymous 0.01	txt
+g06_sk_b	180	skatocauchy GENE32	txt
 g06_sk_b	432	GENE36:missense;lof:0.001	singleAssoc
+g06_sk_b	184	skatophi GENE34 lof 0.01	txt
+g06_sk_b	186	skatophi GENE34 missense;lof 0.01	txt
+g06_sk_b	188	skatophi GENE34 missense;lof;synonymous 0.01	txt
+g06_sk_b	189	skatocauchy GENE34	txt
+g06_sk_b	191	skatophi GENE35 lof 0.01	txt
+g06_sk_b	193	skatophi GENE35 missense;lof 0.01	txt
+g06_sk_b	195	skatophi GENE35 missense;lof;synonymous 0.01	txt
+g06_sk_b	196	skatocauchy GENE35	txt
+g06_sk_b	197	skatophi GENE36 lof 0.01	txt
+g06_sk_b	199	skatophi GENE36 missense;lof 0.01	txt
+g06_sk_b	201	skatophi GENE36 missense;lof;synonymous 0.01	txt
+g06_sk_b	202	skatocauchy GENE36	txt
+g06_sk_b	207	skatophi GENE38 lof 0.01	txt
+g06_sk_b	209	skatophi GENE38 missense;lof 0.01	txt
+g06_sk_b	211	skatophi GENE38 missense;lof;synonymous 0.01	txt
+g06_sk_b	212	skatocauchy GENE38	txt
+g06_sk_b	213	skatophi GENE39 lof 0.01	txt
+g06_sk_b	215	skatophi GENE39 missense;lof 0.01	txt
+g06_sk_b	217	skatophi GENE39 missense;lof;synonymous 0.01	txt
+g06_sk_b	218	skatocauchy GENE39	txt
+g06_sk_b	219	skatophi GENE40 lof 0.01	txt
+g06_sk_b	221	skatophi GENE40 missense;lof 0.01	txt
+g06_sk_b	223	skatophi GENE40 missense;lof;synonymous 0.01	txt
+g06_sk_b	224	skatocauchy GENE40	txt
 g06_sk_q	2	skatobeta GENE1 lof 0.001	txt
 g06_sk_q	3	skatobeta GENE1 lof 0.01	txt
 g06_sk_q	4	skatobeta GENE1 missense;lof 0.001	txt
@@ -1895,6 +3129,190 @@ g07_sk_b_ur0	557	rs4004	singleAssoc
 g07_sk_b_ur0	639	rs4449	singleAssoc
 g07_sk_b_ur0	694	rs4792	singleAssoc
 g07_sk_b_ur0	751	rs5105	singleAssoc
+g07_sk_b_ur0	3	skatophi GENE1 lof 0.01	txt
+g07_sk_b_ur0	4	skatophi GENE1 missense;lof 0.001	txt
+g07_sk_b_ur0	5	skatophi GENE1 missense;lof 0.01	txt
+g07_sk_b_ur0	6	skatophi GENE1 missense;lof;synonymous 0.001	txt
+g07_sk_b_ur0	7	skatophi GENE1 missense;lof;synonymous 0.01	txt
+g07_sk_b_ur0	8	skatocauchy GENE1	txt
+g07_sk_b_ur0	9	skatophi GENE2 lof 0.001	txt
+g07_sk_b_ur0	10	skatophi GENE2 lof 0.01	txt
+g07_sk_b_ur0	11	skatophi GENE2 missense;lof 0.001	txt
+g07_sk_b_ur0	12	skatophi GENE2 missense;lof 0.01	txt
+g07_sk_b_ur0	13	skatophi GENE2 missense;lof;synonymous 0.001	txt
+g07_sk_b_ur0	14	skatophi GENE2 missense;lof;synonymous 0.01	txt
+g07_sk_b_ur0	15	skatocauchy GENE2	txt
+g07_sk_b_ur0	17	skatophi GENE3 lof 0.01	txt
+g07_sk_b_ur0	18	skatophi GENE3 missense;lof 0.001	txt
+g07_sk_b_ur0	19	skatophi GENE3 missense;lof 0.01	txt
+g07_sk_b_ur0	20	skatophi GENE3 missense;lof;synonymous 0.001	txt
+g07_sk_b_ur0	21	skatophi GENE3 missense;lof;synonymous 0.01	txt
+g07_sk_b_ur0	22	skatocauchy GENE3	txt
+g07_sk_b_ur0	24	skatophi GENE4 lof 0.01	txt
+g07_sk_b_ur0	25	skatophi GENE4 missense;lof 0.001	txt
+g07_sk_b_ur0	26	skatophi GENE4 missense;lof 0.01	txt
+g07_sk_b_ur0	27	skatophi GENE4 missense;lof;synonymous 0.001	txt
+g07_sk_b_ur0	28	skatophi GENE4 missense;lof;synonymous 0.01	txt
+g07_sk_b_ur0	29	skatocauchy GENE4	txt
+g07_sk_b_ur0	30	skatophi GENE5 lof 0.01	txt
+g07_sk_b_ur0	31	skatophi GENE5 missense;lof 0.01	txt
+g07_sk_b_ur0	33	skatophi GENE5 missense;lof;synonymous 0.01	txt
+g07_sk_b_ur0	34	skatocauchy GENE5	txt
+g07_sk_b_ur0	35	skatophi GENE6 lof 0.01	txt
+g07_sk_b_ur0	36	skatophi GENE6 missense;lof 0.01	txt
+g07_sk_b_ur0	37	skatophi GENE6 missense;lof;synonymous 0.01	txt
+g07_sk_b_ur0	38	skatocauchy GENE6	txt
+g07_sk_b_ur0	40	skatophi GENE7 lof 0.01	txt
+g07_sk_b_ur0	42	skatophi GENE7 missense;lof 0.01	txt
+g07_sk_b_ur0	44	skatophi GENE7 missense;lof;synonymous 0.01	txt
+g07_sk_b_ur0	45	skatocauchy GENE7	txt
+g07_sk_b_ur0	48	skatophi GENE8 missense;lof 0.01	txt
+g07_sk_b_ur0	49	skatophi GENE8 missense;lof;synonymous 0.001	txt
+g07_sk_b_ur0	50	skatophi GENE8 missense;lof;synonymous 0.01	txt
+g07_sk_b_ur0	51	skatocauchy GENE8	txt
+g07_sk_b_ur0	53	skatophi GENE9 lof 0.01	txt
+g07_sk_b_ur0	54	skatophi GENE9 missense;lof 0.001	txt
+g07_sk_b_ur0	55	skatophi GENE9 missense;lof 0.01	txt
+g07_sk_b_ur0	56	skatophi GENE9 missense;lof;synonymous 0.001	txt
+g07_sk_b_ur0	57	skatophi GENE9 missense;lof;synonymous 0.01	txt
+g07_sk_b_ur0	58	skatocauchy GENE9	txt
+g07_sk_b_ur0	60	skatophi GENE10 lof 0.01	txt
+g07_sk_b_ur0	61	skatophi GENE10 missense;lof 0.001	txt
+g07_sk_b_ur0	62	skatophi GENE10 missense;lof 0.01	txt
+g07_sk_b_ur0	63	skatophi GENE10 missense;lof;synonymous 0.001	txt
+g07_sk_b_ur0	64	skatophi GENE10 missense;lof;synonymous 0.01	txt
+g07_sk_b_ur0	65	skatocauchy GENE10	txt
+g07_sk_b_ur0	66	skatophi GENE11 missense;lof 0.01	txt
+g07_sk_b_ur0	67	skatophi GENE11 missense;lof;synonymous 0.01	txt
+g07_sk_b_ur0	68	skatocauchy GENE11	txt
+g07_sk_b_ur0	69	skatophi GENE12 lof 0.001	txt
+g07_sk_b_ur0	70	skatophi GENE12 lof 0.01	txt
+g07_sk_b_ur0	71	skatophi GENE12 missense;lof 0.001	txt
+g07_sk_b_ur0	72	skatophi GENE12 missense;lof 0.01	txt
+g07_sk_b_ur0	73	skatophi GENE12 missense;lof;synonymous 0.001	txt
+g07_sk_b_ur0	74	skatophi GENE12 missense;lof;synonymous 0.01	txt
+g07_sk_b_ur0	75	skatocauchy GENE12	txt
+g07_sk_b_ur0	77	skatophi GENE13 missense;lof 0.01	txt
+g07_sk_b_ur0	78	skatophi GENE13 missense;lof;synonymous 0.01	txt
+g07_sk_b_ur0	79	skatocauchy GENE13	txt
+g07_sk_b_ur0	80	skatophi GENE14 lof 0.001	txt
+g07_sk_b_ur0	81	skatophi GENE14 lof 0.01	txt
+g07_sk_b_ur0	82	skatophi GENE14 missense;lof 0.001	txt
+g07_sk_b_ur0	83	skatophi GENE14 missense;lof 0.01	txt
+g07_sk_b_ur0	84	skatophi GENE14 missense;lof;synonymous 0.001	txt
+g07_sk_b_ur0	85	skatophi GENE14 missense;lof;synonymous 0.01	txt
+g07_sk_b_ur0	86	skatocauchy GENE14	txt
+g07_sk_b_ur0	87	skatophi GENE15 lof 0.001	txt
+g07_sk_b_ur0	88	skatophi GENE15 lof 0.01	txt
+g07_sk_b_ur0	89	skatophi GENE15 missense;lof 0.001	txt
+g07_sk_b_ur0	90	skatophi GENE15 missense;lof 0.01	txt
+g07_sk_b_ur0	91	skatophi GENE15 missense;lof;synonymous 0.001	txt
+g07_sk_b_ur0	92	skatophi GENE15 missense;lof;synonymous 0.01	txt
+g07_sk_b_ur0	93	skatocauchy GENE15	txt
+g07_sk_b_ur0	94	skatophi GENE16 lof 0.01	txt
+g07_sk_b_ur0	95	skatophi GENE16 missense;lof 0.001	txt
+g07_sk_b_ur0	96	skatophi GENE16 missense;lof 0.01	txt
+g07_sk_b_ur0	97	skatophi GENE16 missense;lof;synonymous 0.001	txt
+g07_sk_b_ur0	98	skatophi GENE16 missense;lof;synonymous 0.01	txt
+g07_sk_b_ur0	99	skatocauchy GENE16	txt
+g07_sk_b_ur0	100	skatophi GENE17 lof 0.01	txt
+g07_sk_b_ur0	102	skatophi GENE17 missense;lof 0.01	txt
+g07_sk_b_ur0	104	skatophi GENE17 missense;lof;synonymous 0.01	txt
+g07_sk_b_ur0	105	skatocauchy GENE17	txt
+g07_sk_b_ur0	106	skatophi GENE19 missense;lof 0.01	txt
+g07_sk_b_ur0	107	skatophi GENE19 missense;lof;synonymous 0.01	txt
+g07_sk_b_ur0	108	skatocauchy GENE19	txt
+g07_sk_b_ur0	112	skatophi GENE21 lof 0.01	txt
+g07_sk_b_ur0	114	skatophi GENE21 missense;lof 0.01	txt
+g07_sk_b_ur0	115	skatophi GENE21 missense;lof;synonymous 0.001	txt
+g07_sk_b_ur0	116	skatophi GENE21 missense;lof;synonymous 0.01	txt
+g07_sk_b_ur0	117	skatocauchy GENE21	txt
+g07_sk_b_ur0	118	skatophi GENE22 lof 0.001	txt
+g07_sk_b_ur0	119	skatophi GENE22 lof 0.01	txt
+g07_sk_b_ur0	120	skatophi GENE22 missense;lof 0.001	txt
+g07_sk_b_ur0	121	skatophi GENE22 missense;lof 0.01	txt
+g07_sk_b_ur0	122	skatophi GENE22 missense;lof;synonymous 0.001	txt
+g07_sk_b_ur0	123	skatophi GENE22 missense;lof;synonymous 0.01	txt
+g07_sk_b_ur0	124	skatocauchy GENE22	txt
+g07_sk_b_ur0	126	skatophi GENE23 lof 0.01	txt
+g07_sk_b_ur0	127	skatophi GENE23 missense;lof 0.001	txt
+g07_sk_b_ur0	128	skatophi GENE23 missense;lof 0.01	txt
+g07_sk_b_ur0	129	skatophi GENE23 missense;lof;synonymous 0.001	txt
+g07_sk_b_ur0	130	skatophi GENE23 missense;lof;synonymous 0.01	txt
+g07_sk_b_ur0	131	skatocauchy GENE23	txt
+g07_sk_b_ur0	132	skatophi GENE24 lof 0.01	txt
+g07_sk_b_ur0	133	skatophi GENE24 missense;lof 0.01	txt
+g07_sk_b_ur0	135	skatophi GENE24 missense;lof;synonymous 0.01	txt
+g07_sk_b_ur0	136	skatocauchy GENE24	txt
+g07_sk_b_ur0	138	skatophi GENE25 lof 0.01	txt
+g07_sk_b_ur0	139	skatophi GENE25 missense;lof 0.001	txt
+g07_sk_b_ur0	140	skatophi GENE25 missense;lof 0.01	txt
+g07_sk_b_ur0	141	skatophi GENE25 missense;lof;synonymous 0.001	txt
+g07_sk_b_ur0	142	skatophi GENE25 missense;lof;synonymous 0.01	txt
+g07_sk_b_ur0	143	skatocauchy GENE25	txt
+g07_sk_b_ur0	145	skatophi GENE26 missense;lof 0.01	txt
+g07_sk_b_ur0	146	skatophi GENE26 missense;lof;synonymous 0.01	txt
+g07_sk_b_ur0	147	skatocauchy GENE26	txt
+g07_sk_b_ur0	148	skatophi GENE27 lof 0.01	txt
+g07_sk_b_ur0	149	skatophi GENE27 missense;lof 0.01	txt
+g07_sk_b_ur0	151	skatophi GENE27 missense;lof;synonymous 0.01	txt
+g07_sk_b_ur0	152	skatocauchy GENE27	txt
+g07_sk_b_ur0	154	skatophi GENE28 lof 0.01	txt
+g07_sk_b_ur0	155	skatophi GENE28 missense;lof 0.001	txt
+g07_sk_b_ur0	156	skatophi GENE28 missense;lof 0.01	txt
+g07_sk_b_ur0	157	skatophi GENE28 missense;lof;synonymous 0.001	txt
+g07_sk_b_ur0	158	skatophi GENE28 missense;lof;synonymous 0.01	txt
+g07_sk_b_ur0	159	skatocauchy GENE28	txt
+g07_sk_b_ur0	160	skatophi GENE30 lof 0.001	txt
+g07_sk_b_ur0	161	skatophi GENE30 lof 0.01	txt
+g07_sk_b_ur0	162	skatophi GENE30 missense;lof 0.001	txt
+g07_sk_b_ur0	163	skatophi GENE30 missense;lof 0.01	txt
+g07_sk_b_ur0	164	skatophi GENE30 missense;lof;synonymous 0.001	txt
+g07_sk_b_ur0	165	skatophi GENE30 missense;lof;synonymous 0.01	txt
+g07_sk_b_ur0	166	skatocauchy GENE30	txt
+g07_sk_b_ur0	168	skatophi GENE31 lof 0.01	txt
+g07_sk_b_ur0	170	skatophi GENE31 missense;lof 0.01	txt
+g07_sk_b_ur0	172	skatophi GENE31 missense;lof;synonymous 0.01	txt
+g07_sk_b_ur0	173	skatocauchy GENE31	txt
+g07_sk_b_ur0	174	skatophi GENE32 lof 0.001	txt
+g07_sk_b_ur0	175	skatophi GENE32 lof 0.01	txt
+g07_sk_b_ur0	176	skatophi GENE32 missense;lof 0.001	txt
+g07_sk_b_ur0	177	skatophi GENE32 missense;lof 0.01	txt
+g07_sk_b_ur0	178	skatophi GENE32 missense;lof;synonymous 0.001	txt
+g07_sk_b_ur0	179	skatophi GENE32 missense;lof;synonymous 0.01	txt
+g07_sk_b_ur0	180	skatocauchy GENE32	txt
+g07_sk_b_ur0	184	skatophi GENE34 lof 0.01	txt
+g07_sk_b_ur0	185	skatophi GENE34 missense;lof 0.001	txt
+g07_sk_b_ur0	186	skatophi GENE34 missense;lof 0.01	txt
+g07_sk_b_ur0	187	skatophi GENE34 missense;lof;synonymous 0.001	txt
+g07_sk_b_ur0	188	skatophi GENE34 missense;lof;synonymous 0.01	txt
+g07_sk_b_ur0	189	skatocauchy GENE34	txt
+g07_sk_b_ur0	190	skatophi GENE35 lof 0.001	txt
+g07_sk_b_ur0	191	skatophi GENE35 lof 0.01	txt
+g07_sk_b_ur0	192	skatophi GENE35 missense;lof 0.001	txt
+g07_sk_b_ur0	193	skatophi GENE35 missense;lof 0.01	txt
+g07_sk_b_ur0	194	skatophi GENE35 missense;lof;synonymous 0.001	txt
+g07_sk_b_ur0	195	skatophi GENE35 missense;lof;synonymous 0.01	txt
+g07_sk_b_ur0	196	skatocauchy GENE35	txt
+g07_sk_b_ur0	197	skatophi GENE36 lof 0.01	txt
+g07_sk_b_ur0	199	skatophi GENE36 missense;lof 0.01	txt
+g07_sk_b_ur0	200	skatophi GENE36 missense;lof;synonymous 0.001	txt
+g07_sk_b_ur0	201	skatophi GENE36 missense;lof;synonymous 0.01	txt
+g07_sk_b_ur0	202	skatocauchy GENE36	txt
+g07_sk_b_ur0	207	skatophi GENE38 lof 0.01	txt
+g07_sk_b_ur0	209	skatophi GENE38 missense;lof 0.01	txt
+g07_sk_b_ur0	211	skatophi GENE38 missense;lof;synonymous 0.01	txt
+g07_sk_b_ur0	212	skatocauchy GENE38	txt
+g07_sk_b_ur0	213	skatophi GENE39 lof 0.01	txt
+g07_sk_b_ur0	215	skatophi GENE39 missense;lof 0.01	txt
+g07_sk_b_ur0	217	skatophi GENE39 missense;lof;synonymous 0.01	txt
+g07_sk_b_ur0	218	skatocauchy GENE39	txt
+g07_sk_b_ur0	219	skatophi GENE40 lof 0.01	txt
+g07_sk_b_ur0	220	skatophi GENE40 missense;lof 0.001	txt
+g07_sk_b_ur0	221	skatophi GENE40 missense;lof 0.01	txt
+g07_sk_b_ur0	222	skatophi GENE40 missense;lof;synonymous 0.001	txt
+g07_sk_b_ur0	223	skatophi GENE40 missense;lof;synonymous 0.01	txt
+g07_sk_b_ur0	224	skatocauchy GENE40	txt
 g07_sk_q_ur50	2	skatobeta GENE1 lof 0.001	txt
 g07_sk_q_ur50	3	skatobeta GENE1 lof 0.01	txt
 g07_sk_q_ur50	4	skatobeta GENE1 missense;lof 0.001	txt
@@ -2085,11 +3503,156 @@ g07_bu_b_ur50	30	burden GENE6 lof 0.01	txt
 g07_bu_b_ur50	33	burdencauchy GENE6	txt
 g07_bu_b_ur50	40	GENE8:missense;lof:0.001	singleAssoc
 g07_bu_b_ur50	165	GENE36:missense;lof:0.001	singleAssoc
+g07_h_empty	2	skatophi G1 lof 0.5	txt
+g07_h_empty	3	skatophi G1 missense;lof 0.5	txt
+g07_h_empty	4	skatophi G1 missense;lof;synonymous 0.5	txt
+g07_h_empty	5	skatocauchy G1	txt
+g07_h_empty	6	skatophi G2 missense;lof 0.5	txt
+g07_h_empty	7	skatophi G2 missense;lof;synonymous 0.5	txt
+g07_h_empty	8	skatocauchy G2	txt
+g07_h_minmac	6	skatophi REST missense;lof 0.5	txt
+g07_h_minmac	7	skatophi REST missense;lof;synonymous 0.5	txt
+g07_h_minmac	8	skatocauchy REST	txt
 g07_h_all13	32	rs44	singleAssoc
 g07_h_all13	40	rs56	singleAssoc
+g07_h_all13	2	skatophi ALL lof 0.5	txt
+g07_h_all13	3	skatophi ALL missense;lof 0.5	txt
+g07_h_all13	4	skatophi ALL missense;lof;synonymous 0.5	txt
+g07_h_all13	5	skatocauchy ALL	txt
 g08_sk_b_sp_fast	97	GENE8:missense;lof:0.001	singleAssoc
 g08_sk_b_sp_fast	100	GENE8:missense;lof;synonymous:0.01	singleAssoc
 g08_sk_b_sp_fast	432	GENE36:missense;lof:0.001	singleAssoc
+g08_sk_b_sp_fast	5	skatophi GENE1 missense;lof 0.01	txt
+g08_sk_b_sp_fast	7	skatophi GENE1 missense;lof;synonymous 0.01	txt
+g08_sk_b_sp_fast	8	skatocauchy GENE1	txt
+g08_sk_b_sp_fast	10	skatophi GENE2 lof 0.01	txt
+g08_sk_b_sp_fast	12	skatophi GENE2 missense;lof 0.01	txt
+g08_sk_b_sp_fast	14	skatophi GENE2 missense;lof;synonymous 0.01	txt
+g08_sk_b_sp_fast	15	skatocauchy GENE2	txt
+g08_sk_b_sp_fast	17	skatophi GENE3 lof 0.01	txt
+g08_sk_b_sp_fast	19	skatophi GENE3 missense;lof 0.01	txt
+g08_sk_b_sp_fast	21	skatophi GENE3 missense;lof;synonymous 0.01	txt
+g08_sk_b_sp_fast	22	skatocauchy GENE3	txt
+g08_sk_b_sp_fast	24	skatophi GENE4 lof 0.01	txt
+g08_sk_b_sp_fast	26	skatophi GENE4 missense;lof 0.01	txt
+g08_sk_b_sp_fast	28	skatophi GENE4 missense;lof;synonymous 0.01	txt
+g08_sk_b_sp_fast	29	skatocauchy GENE4	txt
+g08_sk_b_sp_fast	30	skatophi GENE5 lof 0.01	txt
+g08_sk_b_sp_fast	31	skatophi GENE5 missense;lof 0.01	txt
+g08_sk_b_sp_fast	33	skatophi GENE5 missense;lof;synonymous 0.01	txt
+g08_sk_b_sp_fast	34	skatocauchy GENE5	txt
+g08_sk_b_sp_fast	35	skatophi GENE6 lof 0.01	txt
+g08_sk_b_sp_fast	36	skatophi GENE6 missense;lof 0.01	txt
+g08_sk_b_sp_fast	37	skatophi GENE6 missense;lof;synonymous 0.01	txt
+g08_sk_b_sp_fast	38	skatocauchy GENE6	txt
+g08_sk_b_sp_fast	40	skatophi GENE7 lof 0.01	txt
+g08_sk_b_sp_fast	42	skatophi GENE7 missense;lof 0.01	txt
+g08_sk_b_sp_fast	44	skatophi GENE7 missense;lof;synonymous 0.01	txt
+g08_sk_b_sp_fast	45	skatocauchy GENE7	txt
+g08_sk_b_sp_fast	48	skatophi GENE8 missense;lof 0.01	txt
+g08_sk_b_sp_fast	50	skatophi GENE8 missense;lof;synonymous 0.01	txt
+g08_sk_b_sp_fast	51	skatocauchy GENE8	txt
+g08_sk_b_sp_fast	53	skatophi GENE9 lof 0.01	txt
+g08_sk_b_sp_fast	55	skatophi GENE9 missense;lof 0.01	txt
+g08_sk_b_sp_fast	57	skatophi GENE9 missense;lof;synonymous 0.01	txt
+g08_sk_b_sp_fast	58	skatocauchy GENE9	txt
+g08_sk_b_sp_fast	60	skatophi GENE10 lof 0.01	txt
+g08_sk_b_sp_fast	62	skatophi GENE10 missense;lof 0.01	txt
+g08_sk_b_sp_fast	64	skatophi GENE10 missense;lof;synonymous 0.01	txt
+g08_sk_b_sp_fast	65	skatocauchy GENE10	txt
+g08_sk_b_sp_fast	66	skatophi GENE11 missense;lof 0.01	txt
+g08_sk_b_sp_fast	67	skatophi GENE11 missense;lof;synonymous 0.01	txt
+g08_sk_b_sp_fast	68	skatocauchy GENE11	txt
+g08_sk_b_sp_fast	72	skatophi GENE12 missense;lof 0.01	txt
+g08_sk_b_sp_fast	74	skatophi GENE12 missense;lof;synonymous 0.01	txt
+g08_sk_b_sp_fast	75	skatocauchy GENE12	txt
+g08_sk_b_sp_fast	77	skatophi GENE13 missense;lof 0.01	txt
+g08_sk_b_sp_fast	78	skatophi GENE13 missense;lof;synonymous 0.01	txt
+g08_sk_b_sp_fast	79	skatocauchy GENE13	txt
+g08_sk_b_sp_fast	81	skatophi GENE14 lof 0.01	txt
+g08_sk_b_sp_fast	83	skatophi GENE14 missense;lof 0.01	txt
+g08_sk_b_sp_fast	85	skatophi GENE14 missense;lof;synonymous 0.01	txt
+g08_sk_b_sp_fast	86	skatocauchy GENE14	txt
+g08_sk_b_sp_fast	88	skatophi GENE15 lof 0.01	txt
+g08_sk_b_sp_fast	90	skatophi GENE15 missense;lof 0.01	txt
+g08_sk_b_sp_fast	92	skatophi GENE15 missense;lof;synonymous 0.01	txt
+g08_sk_b_sp_fast	93	skatocauchy GENE15	txt
+g08_sk_b_sp_fast	94	skatophi GENE16 lof 0.01	txt
+g08_sk_b_sp_fast	96	skatophi GENE16 missense;lof 0.01	txt
+g08_sk_b_sp_fast	98	skatophi GENE16 missense;lof;synonymous 0.01	txt
+g08_sk_b_sp_fast	99	skatocauchy GENE16	txt
+g08_sk_b_sp_fast	100	skatophi GENE17 lof 0.01	txt
+g08_sk_b_sp_fast	102	skatophi GENE17 missense;lof 0.01	txt
+g08_sk_b_sp_fast	104	skatophi GENE17 missense;lof;synonymous 0.01	txt
+g08_sk_b_sp_fast	105	skatocauchy GENE17	txt
+g08_sk_b_sp_fast	106	skatophi GENE19 missense;lof 0.01	txt
+g08_sk_b_sp_fast	107	skatophi GENE19 missense;lof;synonymous 0.01	txt
+g08_sk_b_sp_fast	108	skatocauchy GENE19	txt
+g08_sk_b_sp_fast	112	skatophi GENE21 lof 0.01	txt
+g08_sk_b_sp_fast	114	skatophi GENE21 missense;lof 0.01	txt
+g08_sk_b_sp_fast	116	skatophi GENE21 missense;lof;synonymous 0.01	txt
+g08_sk_b_sp_fast	117	skatocauchy GENE21	txt
+g08_sk_b_sp_fast	119	skatophi GENE22 lof 0.01	txt
+g08_sk_b_sp_fast	121	skatophi GENE22 missense;lof 0.01	txt
+g08_sk_b_sp_fast	123	skatophi GENE22 missense;lof;synonymous 0.01	txt
+g08_sk_b_sp_fast	124	skatocauchy GENE22	txt
+g08_sk_b_sp_fast	126	skatophi GENE23 lof 0.01	txt
+g08_sk_b_sp_fast	128	skatophi GENE23 missense;lof 0.01	txt
+g08_sk_b_sp_fast	130	skatophi GENE23 missense;lof;synonymous 0.01	txt
+g08_sk_b_sp_fast	131	skatocauchy GENE23	txt
+g08_sk_b_sp_fast	132	skatophi GENE24 lof 0.01	txt
+g08_sk_b_sp_fast	133	skatophi GENE24 missense;lof 0.01	txt
+g08_sk_b_sp_fast	135	skatophi GENE24 missense;lof;synonymous 0.01	txt
+g08_sk_b_sp_fast	136	skatocauchy GENE24	txt
+g08_sk_b_sp_fast	140	skatophi GENE25 missense;lof 0.01	txt
+g08_sk_b_sp_fast	142	skatophi GENE25 missense;lof;synonymous 0.01	txt
+g08_sk_b_sp_fast	143	skatocauchy GENE25	txt
+g08_sk_b_sp_fast	145	skatophi GENE26 missense;lof 0.01	txt
+g08_sk_b_sp_fast	146	skatophi GENE26 missense;lof;synonymous 0.01	txt
+g08_sk_b_sp_fast	147	skatocauchy GENE26	txt
+g08_sk_b_sp_fast	148	skatophi GENE27 lof 0.01	txt
+g08_sk_b_sp_fast	149	skatophi GENE27 missense;lof 0.01	txt
+g08_sk_b_sp_fast	151	skatophi GENE27 missense;lof;synonymous 0.01	txt
+g08_sk_b_sp_fast	152	skatocauchy GENE27	txt
+g08_sk_b_sp_fast	156	skatophi GENE28 missense;lof 0.01	txt
+g08_sk_b_sp_fast	158	skatophi GENE28 missense;lof;synonymous 0.01	txt
+g08_sk_b_sp_fast	159	skatocauchy GENE28	txt
+g08_sk_b_sp_fast	161	skatophi GENE30 lof 0.01	txt
+g08_sk_b_sp_fast	163	skatophi GENE30 missense;lof 0.01	txt
+g08_sk_b_sp_fast	165	skatophi GENE30 missense;lof;synonymous 0.01	txt
+g08_sk_b_sp_fast	166	skatocauchy GENE30	txt
+g08_sk_b_sp_fast	168	skatophi GENE31 lof 0.01	txt
+g08_sk_b_sp_fast	170	skatophi GENE31 missense;lof 0.01	txt
+g08_sk_b_sp_fast	172	skatophi GENE31 missense;lof;synonymous 0.01	txt
+g08_sk_b_sp_fast	173	skatocauchy GENE31	txt
+g08_sk_b_sp_fast	175	skatophi GENE32 lof 0.01	txt
+g08_sk_b_sp_fast	177	skatophi GENE32 missense;lof 0.01	txt
+g08_sk_b_sp_fast	179	skatophi GENE32 missense;lof;synonymous 0.01	txt
+g08_sk_b_sp_fast	180	skatocauchy GENE32	txt
+g08_sk_b_sp_fast	184	skatophi GENE34 lof 0.01	txt
+g08_sk_b_sp_fast	186	skatophi GENE34 missense;lof 0.01	txt
+g08_sk_b_sp_fast	188	skatophi GENE34 missense;lof;synonymous 0.01	txt
+g08_sk_b_sp_fast	189	skatocauchy GENE34	txt
+g08_sk_b_sp_fast	191	skatophi GENE35 lof 0.01	txt
+g08_sk_b_sp_fast	193	skatophi GENE35 missense;lof 0.01	txt
+g08_sk_b_sp_fast	195	skatophi GENE35 missense;lof;synonymous 0.01	txt
+g08_sk_b_sp_fast	196	skatocauchy GENE35	txt
+g08_sk_b_sp_fast	197	skatophi GENE36 lof 0.01	txt
+g08_sk_b_sp_fast	199	skatophi GENE36 missense;lof 0.01	txt
+g08_sk_b_sp_fast	201	skatophi GENE36 missense;lof;synonymous 0.01	txt
+g08_sk_b_sp_fast	202	skatocauchy GENE36	txt
+g08_sk_b_sp_fast	207	skatophi GENE38 lof 0.01	txt
+g08_sk_b_sp_fast	209	skatophi GENE38 missense;lof 0.01	txt
+g08_sk_b_sp_fast	211	skatophi GENE38 missense;lof;synonymous 0.01	txt
+g08_sk_b_sp_fast	212	skatocauchy GENE38	txt
+g08_sk_b_sp_fast	213	skatophi GENE39 lof 0.01	txt
+g08_sk_b_sp_fast	215	skatophi GENE39 missense;lof 0.01	txt
+g08_sk_b_sp_fast	217	skatophi GENE39 missense;lof;synonymous 0.01	txt
+g08_sk_b_sp_fast	218	skatocauchy GENE39	txt
+g08_sk_b_sp_fast	219	skatophi GENE40 lof 0.01	txt
+g08_sk_b_sp_fast	221	skatophi GENE40 missense;lof 0.01	txt
+g08_sk_b_sp_fast	223	skatophi GENE40 missense;lof;synonymous 0.01	txt
+g08_sk_b_sp_fast	224	skatocauchy GENE40	txt
 g08_bu_b_sp_fast	30	burden GENE6 lof 0.01	txt
 g08_bu_b_sp_fast	33	burdencauchy GENE6	txt
 g08_bu_b_sp_fast	97	GENE8:missense;lof:0.001	singleAssoc
@@ -2098,6 +3661,137 @@ g08_bu_b_sp_fast	432	GENE36:missense;lof:0.001	singleAssoc
 g08_sk_b_noadj_fast	97	GENE8:missense;lof:0.001	singleAssoc
 g08_sk_b_noadj_fast	100	GENE8:missense;lof;synonymous:0.01	singleAssoc
 g08_sk_b_noadj_fast	432	GENE36:missense;lof:0.001	singleAssoc
+g08_sk_b_noadj_fast	5	skatophi GENE1 missense;lof 0.01	txt
+g08_sk_b_noadj_fast	7	skatophi GENE1 missense;lof;synonymous 0.01	txt
+g08_sk_b_noadj_fast	8	skatocauchy GENE1	txt
+g08_sk_b_noadj_fast	10	skatophi GENE2 lof 0.01	txt
+g08_sk_b_noadj_fast	12	skatophi GENE2 missense;lof 0.01	txt
+g08_sk_b_noadj_fast	14	skatophi GENE2 missense;lof;synonymous 0.01	txt
+g08_sk_b_noadj_fast	15	skatocauchy GENE2	txt
+g08_sk_b_noadj_fast	17	skatophi GENE3 lof 0.01	txt
+g08_sk_b_noadj_fast	19	skatophi GENE3 missense;lof 0.01	txt
+g08_sk_b_noadj_fast	21	skatophi GENE3 missense;lof;synonymous 0.01	txt
+g08_sk_b_noadj_fast	22	skatocauchy GENE3	txt
+g08_sk_b_noadj_fast	24	skatophi GENE4 lof 0.01	txt
+g08_sk_b_noadj_fast	26	skatophi GENE4 missense;lof 0.01	txt
+g08_sk_b_noadj_fast	28	skatophi GENE4 missense;lof;synonymous 0.01	txt
+g08_sk_b_noadj_fast	29	skatocauchy GENE4	txt
+g08_sk_b_noadj_fast	30	skatophi GENE5 lof 0.01	txt
+g08_sk_b_noadj_fast	31	skatophi GENE5 missense;lof 0.01	txt
+g08_sk_b_noadj_fast	33	skatophi GENE5 missense;lof;synonymous 0.01	txt
+g08_sk_b_noadj_fast	34	skatocauchy GENE5	txt
+g08_sk_b_noadj_fast	35	skatophi GENE6 lof 0.01	txt
+g08_sk_b_noadj_fast	36	skatophi GENE6 missense;lof 0.01	txt
+g08_sk_b_noadj_fast	37	skatophi GENE6 missense;lof;synonymous 0.01	txt
+g08_sk_b_noadj_fast	38	skatocauchy GENE6	txt
+g08_sk_b_noadj_fast	40	skatophi GENE7 lof 0.01	txt
+g08_sk_b_noadj_fast	42	skatophi GENE7 missense;lof 0.01	txt
+g08_sk_b_noadj_fast	44	skatophi GENE7 missense;lof;synonymous 0.01	txt
+g08_sk_b_noadj_fast	45	skatocauchy GENE7	txt
+g08_sk_b_noadj_fast	48	skatophi GENE8 missense;lof 0.01	txt
+g08_sk_b_noadj_fast	50	skatophi GENE8 missense;lof;synonymous 0.01	txt
+g08_sk_b_noadj_fast	51	skatocauchy GENE8	txt
+g08_sk_b_noadj_fast	53	skatophi GENE9 lof 0.01	txt
+g08_sk_b_noadj_fast	55	skatophi GENE9 missense;lof 0.01	txt
+g08_sk_b_noadj_fast	57	skatophi GENE9 missense;lof;synonymous 0.01	txt
+g08_sk_b_noadj_fast	58	skatocauchy GENE9	txt
+g08_sk_b_noadj_fast	60	skatophi GENE10 lof 0.01	txt
+g08_sk_b_noadj_fast	62	skatophi GENE10 missense;lof 0.01	txt
+g08_sk_b_noadj_fast	64	skatophi GENE10 missense;lof;synonymous 0.01	txt
+g08_sk_b_noadj_fast	65	skatocauchy GENE10	txt
+g08_sk_b_noadj_fast	66	skatophi GENE11 missense;lof 0.01	txt
+g08_sk_b_noadj_fast	67	skatophi GENE11 missense;lof;synonymous 0.01	txt
+g08_sk_b_noadj_fast	68	skatocauchy GENE11	txt
+g08_sk_b_noadj_fast	72	skatophi GENE12 missense;lof 0.01	txt
+g08_sk_b_noadj_fast	74	skatophi GENE12 missense;lof;synonymous 0.01	txt
+g08_sk_b_noadj_fast	75	skatocauchy GENE12	txt
+g08_sk_b_noadj_fast	77	skatophi GENE13 missense;lof 0.01	txt
+g08_sk_b_noadj_fast	78	skatophi GENE13 missense;lof;synonymous 0.01	txt
+g08_sk_b_noadj_fast	79	skatocauchy GENE13	txt
+g08_sk_b_noadj_fast	81	skatophi GENE14 lof 0.01	txt
+g08_sk_b_noadj_fast	83	skatophi GENE14 missense;lof 0.01	txt
+g08_sk_b_noadj_fast	85	skatophi GENE14 missense;lof;synonymous 0.01	txt
+g08_sk_b_noadj_fast	86	skatocauchy GENE14	txt
+g08_sk_b_noadj_fast	88	skatophi GENE15 lof 0.01	txt
+g08_sk_b_noadj_fast	90	skatophi GENE15 missense;lof 0.01	txt
+g08_sk_b_noadj_fast	92	skatophi GENE15 missense;lof;synonymous 0.01	txt
+g08_sk_b_noadj_fast	93	skatocauchy GENE15	txt
+g08_sk_b_noadj_fast	94	skatophi GENE16 lof 0.01	txt
+g08_sk_b_noadj_fast	96	skatophi GENE16 missense;lof 0.01	txt
+g08_sk_b_noadj_fast	98	skatophi GENE16 missense;lof;synonymous 0.01	txt
+g08_sk_b_noadj_fast	99	skatocauchy GENE16	txt
+g08_sk_b_noadj_fast	100	skatophi GENE17 lof 0.01	txt
+g08_sk_b_noadj_fast	102	skatophi GENE17 missense;lof 0.01	txt
+g08_sk_b_noadj_fast	104	skatophi GENE17 missense;lof;synonymous 0.01	txt
+g08_sk_b_noadj_fast	105	skatocauchy GENE17	txt
+g08_sk_b_noadj_fast	106	skatophi GENE19 missense;lof 0.01	txt
+g08_sk_b_noadj_fast	107	skatophi GENE19 missense;lof;synonymous 0.01	txt
+g08_sk_b_noadj_fast	108	skatocauchy GENE19	txt
+g08_sk_b_noadj_fast	112	skatophi GENE21 lof 0.01	txt
+g08_sk_b_noadj_fast	114	skatophi GENE21 missense;lof 0.01	txt
+g08_sk_b_noadj_fast	116	skatophi GENE21 missense;lof;synonymous 0.01	txt
+g08_sk_b_noadj_fast	117	skatocauchy GENE21	txt
+g08_sk_b_noadj_fast	119	skatophi GENE22 lof 0.01	txt
+g08_sk_b_noadj_fast	121	skatophi GENE22 missense;lof 0.01	txt
+g08_sk_b_noadj_fast	123	skatophi GENE22 missense;lof;synonymous 0.01	txt
+g08_sk_b_noadj_fast	124	skatocauchy GENE22	txt
+g08_sk_b_noadj_fast	126	skatophi GENE23 lof 0.01	txt
+g08_sk_b_noadj_fast	128	skatophi GENE23 missense;lof 0.01	txt
+g08_sk_b_noadj_fast	130	skatophi GENE23 missense;lof;synonymous 0.01	txt
+g08_sk_b_noadj_fast	131	skatocauchy GENE23	txt
+g08_sk_b_noadj_fast	132	skatophi GENE24 lof 0.01	txt
+g08_sk_b_noadj_fast	133	skatophi GENE24 missense;lof 0.01	txt
+g08_sk_b_noadj_fast	135	skatophi GENE24 missense;lof;synonymous 0.01	txt
+g08_sk_b_noadj_fast	136	skatocauchy GENE24	txt
+g08_sk_b_noadj_fast	140	skatophi GENE25 missense;lof 0.01	txt
+g08_sk_b_noadj_fast	142	skatophi GENE25 missense;lof;synonymous 0.01	txt
+g08_sk_b_noadj_fast	143	skatocauchy GENE25	txt
+g08_sk_b_noadj_fast	145	skatophi GENE26 missense;lof 0.01	txt
+g08_sk_b_noadj_fast	146	skatophi GENE26 missense;lof;synonymous 0.01	txt
+g08_sk_b_noadj_fast	147	skatocauchy GENE26	txt
+g08_sk_b_noadj_fast	148	skatophi GENE27 lof 0.01	txt
+g08_sk_b_noadj_fast	149	skatophi GENE27 missense;lof 0.01	txt
+g08_sk_b_noadj_fast	151	skatophi GENE27 missense;lof;synonymous 0.01	txt
+g08_sk_b_noadj_fast	152	skatocauchy GENE27	txt
+g08_sk_b_noadj_fast	156	skatophi GENE28 missense;lof 0.01	txt
+g08_sk_b_noadj_fast	158	skatophi GENE28 missense;lof;synonymous 0.01	txt
+g08_sk_b_noadj_fast	159	skatocauchy GENE28	txt
+g08_sk_b_noadj_fast	161	skatophi GENE30 lof 0.01	txt
+g08_sk_b_noadj_fast	163	skatophi GENE30 missense;lof 0.01	txt
+g08_sk_b_noadj_fast	165	skatophi GENE30 missense;lof;synonymous 0.01	txt
+g08_sk_b_noadj_fast	166	skatocauchy GENE30	txt
+g08_sk_b_noadj_fast	168	skatophi GENE31 lof 0.01	txt
+g08_sk_b_noadj_fast	170	skatophi GENE31 missense;lof 0.01	txt
+g08_sk_b_noadj_fast	172	skatophi GENE31 missense;lof;synonymous 0.01	txt
+g08_sk_b_noadj_fast	173	skatocauchy GENE31	txt
+g08_sk_b_noadj_fast	175	skatophi GENE32 lof 0.01	txt
+g08_sk_b_noadj_fast	177	skatophi GENE32 missense;lof 0.01	txt
+g08_sk_b_noadj_fast	179	skatophi GENE32 missense;lof;synonymous 0.01	txt
+g08_sk_b_noadj_fast	180	skatocauchy GENE32	txt
+g08_sk_b_noadj_fast	184	skatophi GENE34 lof 0.01	txt
+g08_sk_b_noadj_fast	186	skatophi GENE34 missense;lof 0.01	txt
+g08_sk_b_noadj_fast	188	skatophi GENE34 missense;lof;synonymous 0.01	txt
+g08_sk_b_noadj_fast	189	skatocauchy GENE34	txt
+g08_sk_b_noadj_fast	191	skatophi GENE35 lof 0.01	txt
+g08_sk_b_noadj_fast	193	skatophi GENE35 missense;lof 0.01	txt
+g08_sk_b_noadj_fast	195	skatophi GENE35 missense;lof;synonymous 0.01	txt
+g08_sk_b_noadj_fast	196	skatocauchy GENE35	txt
+g08_sk_b_noadj_fast	197	skatophi GENE36 lof 0.01	txt
+g08_sk_b_noadj_fast	199	skatophi GENE36 missense;lof 0.01	txt
+g08_sk_b_noadj_fast	201	skatophi GENE36 missense;lof;synonymous 0.01	txt
+g08_sk_b_noadj_fast	202	skatocauchy GENE36	txt
+g08_sk_b_noadj_fast	207	skatophi GENE38 lof 0.01	txt
+g08_sk_b_noadj_fast	209	skatophi GENE38 missense;lof 0.01	txt
+g08_sk_b_noadj_fast	211	skatophi GENE38 missense;lof;synonymous 0.01	txt
+g08_sk_b_noadj_fast	212	skatocauchy GENE38	txt
+g08_sk_b_noadj_fast	213	skatophi GENE39 lof 0.01	txt
+g08_sk_b_noadj_fast	215	skatophi GENE39 missense;lof 0.01	txt
+g08_sk_b_noadj_fast	217	skatophi GENE39 missense;lof;synonymous 0.01	txt
+g08_sk_b_noadj_fast	218	skatocauchy GENE39	txt
+g08_sk_b_noadj_fast	219	skatophi GENE40 lof 0.01	txt
+g08_sk_b_noadj_fast	221	skatophi GENE40 missense;lof 0.01	txt
+g08_sk_b_noadj_fast	223	skatophi GENE40 missense;lof;synonymous 0.01	txt
+g08_sk_b_noadj_fast	224	skatocauchy GENE40	txt
 g08_sk_q_noadj	2	skatobeta GENE1 lof 0.001	txt
 g08_sk_q_noadj	3	skatobeta GENE1 lof 0.01	txt
 g08_sk_q_noadj	4	skatobeta GENE1 missense;lof 0.001	txt
@@ -2190,19 +3884,176 @@ g08_sk_q_noadj	222	skatobeta GENE40 missense;lof;synonymous 0.001	txt
 g08_sk_b_full_fast	97	GENE8:missense;lof:0.001	singleAssoc
 g08_sk_b_full_fast	100	GENE8:missense;lof;synonymous:0.01	singleAssoc
 g08_sk_b_full_fast	432	GENE36:missense;lof:0.001	singleAssoc
+g08_sk_b_full_fast	5	skatophi GENE1 missense;lof 0.01	txt
+g08_sk_b_full_fast	7	skatophi GENE1 missense;lof;synonymous 0.01	txt
+g08_sk_b_full_fast	8	skatocauchy GENE1	txt
+g08_sk_b_full_fast	10	skatophi GENE2 lof 0.01	txt
+g08_sk_b_full_fast	12	skatophi GENE2 missense;lof 0.01	txt
+g08_sk_b_full_fast	14	skatophi GENE2 missense;lof;synonymous 0.01	txt
+g08_sk_b_full_fast	15	skatocauchy GENE2	txt
+g08_sk_b_full_fast	17	skatophi GENE3 lof 0.01	txt
+g08_sk_b_full_fast	19	skatophi GENE3 missense;lof 0.01	txt
+g08_sk_b_full_fast	21	skatophi GENE3 missense;lof;synonymous 0.01	txt
+g08_sk_b_full_fast	22	skatocauchy GENE3	txt
+g08_sk_b_full_fast	24	skatophi GENE4 lof 0.01	txt
+g08_sk_b_full_fast	26	skatophi GENE4 missense;lof 0.01	txt
+g08_sk_b_full_fast	28	skatophi GENE4 missense;lof;synonymous 0.01	txt
+g08_sk_b_full_fast	29	skatocauchy GENE4	txt
+g08_sk_b_full_fast	30	skatophi GENE5 lof 0.01	txt
+g08_sk_b_full_fast	31	skatophi GENE5 missense;lof 0.01	txt
+g08_sk_b_full_fast	33	skatophi GENE5 missense;lof;synonymous 0.01	txt
+g08_sk_b_full_fast	34	skatocauchy GENE5	txt
+g08_sk_b_full_fast	35	skatophi GENE6 lof 0.01	txt
+g08_sk_b_full_fast	36	skatophi GENE6 missense;lof 0.01	txt
+g08_sk_b_full_fast	37	skatophi GENE6 missense;lof;synonymous 0.01	txt
+g08_sk_b_full_fast	38	skatocauchy GENE6	txt
+g08_sk_b_full_fast	40	skatophi GENE7 lof 0.01	txt
+g08_sk_b_full_fast	42	skatophi GENE7 missense;lof 0.01	txt
+g08_sk_b_full_fast	44	skatophi GENE7 missense;lof;synonymous 0.01	txt
+g08_sk_b_full_fast	45	skatocauchy GENE7	txt
+g08_sk_b_full_fast	48	skatophi GENE8 missense;lof 0.01	txt
+g08_sk_b_full_fast	50	skatophi GENE8 missense;lof;synonymous 0.01	txt
+g08_sk_b_full_fast	51	skatocauchy GENE8	txt
+g08_sk_b_full_fast	53	skatophi GENE9 lof 0.01	txt
+g08_sk_b_full_fast	55	skatophi GENE9 missense;lof 0.01	txt
+g08_sk_b_full_fast	57	skatophi GENE9 missense;lof;synonymous 0.01	txt
+g08_sk_b_full_fast	58	skatocauchy GENE9	txt
+g08_sk_b_full_fast	60	skatophi GENE10 lof 0.01	txt
+g08_sk_b_full_fast	62	skatophi GENE10 missense;lof 0.01	txt
+g08_sk_b_full_fast	64	skatophi GENE10 missense;lof;synonymous 0.01	txt
+g08_sk_b_full_fast	65	skatocauchy GENE10	txt
+g08_sk_b_full_fast	66	skatophi GENE11 missense;lof 0.01	txt
+g08_sk_b_full_fast	67	skatophi GENE11 missense;lof;synonymous 0.01	txt
+g08_sk_b_full_fast	68	skatocauchy GENE11	txt
+g08_sk_b_full_fast	72	skatophi GENE12 missense;lof 0.01	txt
+g08_sk_b_full_fast	74	skatophi GENE12 missense;lof;synonymous 0.01	txt
+g08_sk_b_full_fast	75	skatocauchy GENE12	txt
+g08_sk_b_full_fast	77	skatophi GENE13 missense;lof 0.01	txt
+g08_sk_b_full_fast	78	skatophi GENE13 missense;lof;synonymous 0.01	txt
+g08_sk_b_full_fast	79	skatocauchy GENE13	txt
+g08_sk_b_full_fast	81	skatophi GENE14 lof 0.01	txt
+g08_sk_b_full_fast	83	skatophi GENE14 missense;lof 0.01	txt
+g08_sk_b_full_fast	85	skatophi GENE14 missense;lof;synonymous 0.01	txt
+g08_sk_b_full_fast	86	skatocauchy GENE14	txt
+g08_sk_b_full_fast	88	skatophi GENE15 lof 0.01	txt
+g08_sk_b_full_fast	90	skatophi GENE15 missense;lof 0.01	txt
+g08_sk_b_full_fast	92	skatophi GENE15 missense;lof;synonymous 0.01	txt
+g08_sk_b_full_fast	93	skatocauchy GENE15	txt
+g08_sk_b_full_fast	94	skatophi GENE16 lof 0.01	txt
+g08_sk_b_full_fast	96	skatophi GENE16 missense;lof 0.01	txt
+g08_sk_b_full_fast	98	skatophi GENE16 missense;lof;synonymous 0.01	txt
+g08_sk_b_full_fast	99	skatocauchy GENE16	txt
+g08_sk_b_full_fast	100	skatophi GENE17 lof 0.01	txt
+g08_sk_b_full_fast	102	skatophi GENE17 missense;lof 0.01	txt
+g08_sk_b_full_fast	104	skatophi GENE17 missense;lof;synonymous 0.01	txt
+g08_sk_b_full_fast	105	skatocauchy GENE17	txt
+g08_sk_b_full_fast	106	skatophi GENE19 missense;lof 0.01	txt
+g08_sk_b_full_fast	107	skatophi GENE19 missense;lof;synonymous 0.01	txt
+g08_sk_b_full_fast	108	skatocauchy GENE19	txt
+g08_sk_b_full_fast	112	skatophi GENE21 lof 0.01	txt
+g08_sk_b_full_fast	114	skatophi GENE21 missense;lof 0.01	txt
+g08_sk_b_full_fast	116	skatophi GENE21 missense;lof;synonymous 0.01	txt
+g08_sk_b_full_fast	117	skatocauchy GENE21	txt
+g08_sk_b_full_fast	119	skatophi GENE22 lof 0.01	txt
+g08_sk_b_full_fast	121	skatophi GENE22 missense;lof 0.01	txt
+g08_sk_b_full_fast	123	skatophi GENE22 missense;lof;synonymous 0.01	txt
+g08_sk_b_full_fast	124	skatocauchy GENE22	txt
+g08_sk_b_full_fast	126	skatophi GENE23 lof 0.01	txt
+g08_sk_b_full_fast	128	skatophi GENE23 missense;lof 0.01	txt
+g08_sk_b_full_fast	130	skatophi GENE23 missense;lof;synonymous 0.01	txt
+g08_sk_b_full_fast	131	skatocauchy GENE23	txt
+g08_sk_b_full_fast	132	skatophi GENE24 lof 0.01	txt
+g08_sk_b_full_fast	133	skatophi GENE24 missense;lof 0.01	txt
+g08_sk_b_full_fast	135	skatophi GENE24 missense;lof;synonymous 0.01	txt
+g08_sk_b_full_fast	136	skatocauchy GENE24	txt
+g08_sk_b_full_fast	140	skatophi GENE25 missense;lof 0.01	txt
+g08_sk_b_full_fast	142	skatophi GENE25 missense;lof;synonymous 0.01	txt
+g08_sk_b_full_fast	143	skatocauchy GENE25	txt
+g08_sk_b_full_fast	145	skatophi GENE26 missense;lof 0.01	txt
+g08_sk_b_full_fast	146	skatophi GENE26 missense;lof;synonymous 0.01	txt
+g08_sk_b_full_fast	147	skatocauchy GENE26	txt
+g08_sk_b_full_fast	148	skatophi GENE27 lof 0.01	txt
+g08_sk_b_full_fast	149	skatophi GENE27 missense;lof 0.01	txt
+g08_sk_b_full_fast	151	skatophi GENE27 missense;lof;synonymous 0.01	txt
+g08_sk_b_full_fast	152	skatocauchy GENE27	txt
+g08_sk_b_full_fast	156	skatophi GENE28 missense;lof 0.01	txt
+g08_sk_b_full_fast	158	skatophi GENE28 missense;lof;synonymous 0.01	txt
+g08_sk_b_full_fast	159	skatocauchy GENE28	txt
+g08_sk_b_full_fast	161	skatophi GENE30 lof 0.01	txt
+g08_sk_b_full_fast	163	skatophi GENE30 missense;lof 0.01	txt
+g08_sk_b_full_fast	165	skatophi GENE30 missense;lof;synonymous 0.01	txt
+g08_sk_b_full_fast	166	skatocauchy GENE30	txt
+g08_sk_b_full_fast	168	skatophi GENE31 lof 0.01	txt
+g08_sk_b_full_fast	170	skatophi GENE31 missense;lof 0.01	txt
+g08_sk_b_full_fast	172	skatophi GENE31 missense;lof;synonymous 0.01	txt
+g08_sk_b_full_fast	173	skatocauchy GENE31	txt
+g08_sk_b_full_fast	175	skatophi GENE32 lof 0.01	txt
+g08_sk_b_full_fast	177	skatophi GENE32 missense;lof 0.01	txt
+g08_sk_b_full_fast	179	skatophi GENE32 missense;lof;synonymous 0.01	txt
+g08_sk_b_full_fast	180	skatocauchy GENE32	txt
+g08_sk_b_full_fast	184	skatophi GENE34 lof 0.01	txt
+g08_sk_b_full_fast	186	skatophi GENE34 missense;lof 0.01	txt
+g08_sk_b_full_fast	188	skatophi GENE34 missense;lof;synonymous 0.01	txt
+g08_sk_b_full_fast	189	skatocauchy GENE34	txt
+g08_sk_b_full_fast	191	skatophi GENE35 lof 0.01	txt
+g08_sk_b_full_fast	193	skatophi GENE35 missense;lof 0.01	txt
+g08_sk_b_full_fast	195	skatophi GENE35 missense;lof;synonymous 0.01	txt
+g08_sk_b_full_fast	196	skatocauchy GENE35	txt
+g08_sk_b_full_fast	197	skatophi GENE36 lof 0.01	txt
+g08_sk_b_full_fast	199	skatophi GENE36 missense;lof 0.01	txt
+g08_sk_b_full_fast	201	skatophi GENE36 missense;lof;synonymous 0.01	txt
+g08_sk_b_full_fast	202	skatocauchy GENE36	txt
+g08_sk_b_full_fast	207	skatophi GENE38 lof 0.01	txt
+g08_sk_b_full_fast	209	skatophi GENE38 missense;lof 0.01	txt
+g08_sk_b_full_fast	211	skatophi GENE38 missense;lof;synonymous 0.01	txt
+g08_sk_b_full_fast	212	skatocauchy GENE38	txt
+g08_sk_b_full_fast	213	skatophi GENE39 lof 0.01	txt
+g08_sk_b_full_fast	215	skatophi GENE39 missense;lof 0.01	txt
+g08_sk_b_full_fast	217	skatophi GENE39 missense;lof;synonymous 0.01	txt
+g08_sk_b_full_fast	218	skatocauchy GENE39	txt
+g08_sk_b_full_fast	219	skatophi GENE40 lof 0.01	txt
+g08_sk_b_full_fast	221	skatophi GENE40 missense;lof 0.01	txt
+g08_sk_b_full_fast	223	skatophi GENE40 missense;lof;synonymous 0.01	txt
+g08_sk_b_full_fast	224	skatocauchy GENE40	txt
+g09_vcf_sk_b	2	skatophi GENE1 lof 0.01	txt
+g09_vcf_sk_b	3	skatophi GENE1 lof 0.5	txt
+g09_vcf_sk_b	4	skatophi GENE1 missense;lof 0.01	txt
+g09_vcf_sk_b	5	skatophi GENE1 missense;lof 0.5	txt
+g09_vcf_sk_b	6	skatophi GENE1 missense;lof;synonymous 0.01	txt
+g09_vcf_sk_b	7	skatophi GENE1 missense;lof;synonymous 0.5	txt
+g09_vcf_sk_b	8	skatocauchy GENE1	txt
+g09_vcf_sk_b	9	skatophi GENE2 lof 0.01	txt
+g09_vcf_sk_b	10	skatophi GENE2 lof 0.5	txt
+g09_vcf_sk_b	11	skatophi GENE2 missense;lof 0.01	txt
+g09_vcf_sk_b	12	skatophi GENE2 missense;lof 0.5	txt
+g09_vcf_sk_b	13	skatophi GENE2 missense;lof;synonymous 0.01	txt
+g09_vcf_sk_b	14	skatophi GENE2 missense;lof;synonymous 0.5	txt
+g09_vcf_sk_b	15	skatocauchy GENE2	txt
 g09_vcf_sk_b_w	2	skato GENE1 lof 0.01	txt
+g09_vcf_sk_b_w	2	skatophi GENE1 lof 0.01	txt
 g09_vcf_sk_b_w	3	skato GENE1 lof 0.5	txt
+g09_vcf_sk_b_w	3	skatophi GENE1 lof 0.5	txt
 g09_vcf_sk_b_w	4	skato GENE1 missense;lof 0.01	txt
+g09_vcf_sk_b_w	4	skatophi GENE1 missense;lof 0.01	txt
 g09_vcf_sk_b_w	5	skato GENE1 missense;lof 0.5	txt
+g09_vcf_sk_b_w	5	skatophi GENE1 missense;lof 0.5	txt
 g09_vcf_sk_b_w	6	skato GENE1 missense;lof;synonymous 0.01	txt
+g09_vcf_sk_b_w	6	skatophi GENE1 missense;lof;synonymous 0.01	txt
 g09_vcf_sk_b_w	7	skato GENE1 missense;lof;synonymous 0.5	txt
+g09_vcf_sk_b_w	7	skatophi GENE1 missense;lof;synonymous 0.5	txt
 g09_vcf_sk_b_w	8	skatocauchy GENE1	txt
 g09_vcf_sk_b_w	9	skato GENE2 lof 0.01	txt
+g09_vcf_sk_b_w	9	skatophi GENE2 lof 0.01	txt
 g09_vcf_sk_b_w	10	skato GENE2 lof 0.5	txt
+g09_vcf_sk_b_w	10	skatophi GENE2 lof 0.5	txt
 g09_vcf_sk_b_w	11	skato GENE2 missense;lof 0.01	txt
+g09_vcf_sk_b_w	11	skatophi GENE2 missense;lof 0.01	txt
 g09_vcf_sk_b_w	12	skato GENE2 missense;lof 0.5	txt
+g09_vcf_sk_b_w	12	skatophi GENE2 missense;lof 0.5	txt
 g09_vcf_sk_b_w	13	skato GENE2 missense;lof;synonymous 0.01	txt
+g09_vcf_sk_b_w	13	skatophi GENE2 missense;lof;synonymous 0.01	txt
 g09_vcf_sk_b_w	14	skato GENE2 missense;lof;synonymous 0.5	txt
+g09_vcf_sk_b_w	14	skatophi GENE2 missense;lof;synonymous 0.5	txt
 g09_vcf_sk_b_w	15	skatocauchy GENE2	txt
 g09_vcf_sk_q_w	2	skato GENE1 lof 0.01	txt
 g09_vcf_sk_q_w	3	skato GENE1 lof 0.5	txt
@@ -2218,6 +4069,40 @@ g09_vcf_sk_q_w	12	skato GENE2 missense;lof 0.5	txt
 g09_vcf_sk_q_w	13	skato GENE2 missense;lof;synonymous 0.01	txt
 g09_vcf_sk_q_w	14	skato GENE2 missense;lof;synonymous 0.5	txt
 g09_vcf_sk_q_w	15	skatocauchy GENE2	txt
+g09_sav_sk_b	3	skatophi GENE1 missense;lof;synonymous 0.5	txt
+g09_sav_sk_b	4	skatocauchy GENE1	txt
+g09_sav_sk_b	5	skatophi GENE2 lof 0.5	txt
+g09_sav_sk_b	6	skatophi GENE2 missense;lof 0.5	txt
+g09_sav_sk_b	7	skatophi GENE2 missense;lof;synonymous 0.5	txt
+g09_sav_sk_b	8	skatocauchy GENE2	txt
+g09_pgen_sk_b	2	skatophi GENE1 lof 0.01	txt
+g09_pgen_sk_b	3	skatophi GENE1 lof 0.5	txt
+g09_pgen_sk_b	4	skatophi GENE1 missense;lof 0.01	txt
+g09_pgen_sk_b	5	skatophi GENE1 missense;lof 0.5	txt
+g09_pgen_sk_b	6	skatophi GENE1 missense;lof;synonymous 0.01	txt
+g09_pgen_sk_b	7	skatophi GENE1 missense;lof;synonymous 0.5	txt
+g09_pgen_sk_b	8	skatocauchy GENE1	txt
+g09_pgen_sk_b	10	skatophi GENE2 lof 0.5	txt
+g09_pgen_sk_b	11	skatophi GENE2 missense;lof 0.01	txt
+g09_pgen_sk_b	12	skatophi GENE2 missense;lof 0.5	txt
+g09_pgen_sk_b	13	skatophi GENE2 missense;lof;synonymous 0.01	txt
+g09_pgen_sk_b	14	skatophi GENE2 missense;lof;synonymous 0.5	txt
+g09_pgen_sk_b	15	skatocauchy GENE2	txt
+g09_pgen_sk_b	16	skatophi GENE3 lof 0.01	txt
+g09_pgen_sk_b	17	skatophi GENE3 lof 0.5	txt
+g09_pgen_sk_b	18	skatophi GENE3 missense;lof 0.01	txt
+g09_pgen_sk_b	19	skatophi GENE3 missense;lof 0.5	txt
+g09_pgen_sk_b	20	skatophi GENE3 missense;lof;synonymous 0.01	txt
+g09_pgen_sk_b	21	skatophi GENE3 missense;lof;synonymous 0.5	txt
+g09_pgen_sk_b	22	skatocauchy GENE3	txt
+g10_h_other	2	skatophi OTHER other 0.5	txt
+g10_h_all	2	skatophi ALL lof 0.05	txt
+g10_h_all	3	skatophi ALL lof 0.5	txt
+g10_h_all	4	skatophi ALL missense;lof 0.05	txt
+g10_h_all	5	skatophi ALL missense;lof 0.5	txt
+g10_h_all	6	skatophi ALL missense;lof;synonymous 0.05	txt
+g10_h_all	7	skatophi ALL missense;lof;synonymous 0.5	txt
+g10_h_all	8	skatocauchy ALL	txt
 g11_firth_bu_b	30	burden GENE6 lof 0.01	txt
 g11_firth_bu_b	33	burdencauchy GENE6	txt
 g11_firth_bu_b	97	GENE8:missense;lof:0.001	singleAssoc
@@ -2226,6 +4111,153 @@ g11_firth_bu_b	432	GENE36:missense;lof:0.001	singleAssoc
 g11_firth_sk_b	97	GENE8:missense;lof:0.001	singleAssoc
 g11_firth_sk_b	100	GENE8:missense;lof;synonymous:0.01	singleAssoc
 g11_firth_sk_b	432	GENE36:missense;lof:0.001	singleAssoc
+g11_firth_sk_b	5	skatophi GENE1 missense;lof 0.01	txt
+g11_firth_sk_b	7	skatophi GENE1 missense;lof;synonymous 0.01	txt
+g11_firth_sk_b	8	skatocauchy GENE1	txt
+g11_firth_sk_b	10	skatophi GENE2 lof 0.01	txt
+g11_firth_sk_b	12	skatophi GENE2 missense;lof 0.01	txt
+g11_firth_sk_b	14	skatophi GENE2 missense;lof;synonymous 0.01	txt
+g11_firth_sk_b	15	skatocauchy GENE2	txt
+g11_firth_sk_b	17	skatophi GENE3 lof 0.01	txt
+g11_firth_sk_b	19	skatophi GENE3 missense;lof 0.01	txt
+g11_firth_sk_b	21	skatophi GENE3 missense;lof;synonymous 0.01	txt
+g11_firth_sk_b	22	skatocauchy GENE3	txt
+g11_firth_sk_b	24	skatophi GENE4 lof 0.01	txt
+g11_firth_sk_b	26	skatophi GENE4 missense;lof 0.01	txt
+g11_firth_sk_b	28	skatophi GENE4 missense;lof;synonymous 0.01	txt
+g11_firth_sk_b	29	skatocauchy GENE4	txt
+g11_firth_sk_b	30	skatophi GENE5 lof 0.01	txt
+g11_firth_sk_b	31	skatophi GENE5 missense;lof 0.01	txt
+g11_firth_sk_b	33	skatophi GENE5 missense;lof;synonymous 0.01	txt
+g11_firth_sk_b	34	skatocauchy GENE5	txt
+g11_firth_sk_b	35	skatophi GENE6 lof 0.01	txt
+g11_firth_sk_b	36	skatophi GENE6 missense;lof 0.01	txt
+g11_firth_sk_b	37	skatophi GENE6 missense;lof;synonymous 0.01	txt
+g11_firth_sk_b	38	skatocauchy GENE6	txt
+g11_firth_sk_b	40	skatophi GENE7 lof 0.01	txt
+g11_firth_sk_b	42	skatophi GENE7 missense;lof 0.01	txt
+g11_firth_sk_b	44	skatophi GENE7 missense;lof;synonymous 0.01	txt
+g11_firth_sk_b	45	skatocauchy GENE7	txt
+g11_firth_sk_b	48	skatophi GENE8 missense;lof 0.01	txt
+g11_firth_sk_b	50	skatophi GENE8 missense;lof;synonymous 0.01	txt
+g11_firth_sk_b	51	skatocauchy GENE8	txt
+g11_firth_sk_b	53	skatophi GENE9 lof 0.01	txt
+g11_firth_sk_b	55	skatophi GENE9 missense;lof 0.01	txt
+g11_firth_sk_b	57	skatophi GENE9 missense;lof;synonymous 0.01	txt
+g11_firth_sk_b	58	skatocauchy GENE9	txt
+g11_firth_sk_b	60	skatophi GENE10 lof 0.01	txt
+g11_firth_sk_b	62	skatophi GENE10 missense;lof 0.01	txt
+g11_firth_sk_b	64	skatophi GENE10 missense;lof;synonymous 0.01	txt
+g11_firth_sk_b	65	skatocauchy GENE10	txt
+g11_firth_sk_b	66	skatophi GENE11 missense;lof 0.01	txt
+g11_firth_sk_b	67	skatophi GENE11 missense;lof;synonymous 0.01	txt
+g11_firth_sk_b	68	skatocauchy GENE11	txt
+g11_firth_sk_b	72	skatophi GENE12 missense;lof 0.01	txt
+g11_firth_sk_b	74	skatophi GENE12 missense;lof;synonymous 0.01	txt
+g11_firth_sk_b	75	skatocauchy GENE12	txt
+g11_firth_sk_b	77	skatophi GENE13 missense;lof 0.01	txt
+g11_firth_sk_b	78	skatophi GENE13 missense;lof;synonymous 0.01	txt
+g11_firth_sk_b	79	skatocauchy GENE13	txt
+g11_firth_sk_b	81	skatophi GENE14 lof 0.01	txt
+g11_firth_sk_b	83	skatophi GENE14 missense;lof 0.01	txt
+g11_firth_sk_b	85	skatophi GENE14 missense;lof;synonymous 0.01	txt
+g11_firth_sk_b	86	skatocauchy GENE14	txt
+g11_firth_sk_b	88	skatophi GENE15 lof 0.01	txt
+g11_firth_sk_b	90	skatophi GENE15 missense;lof 0.01	txt
+g11_firth_sk_b	92	skatophi GENE15 missense;lof;synonymous 0.01	txt
+g11_firth_sk_b	93	skatocauchy GENE15	txt
+g11_firth_sk_b	94	skatophi GENE16 lof 0.01	txt
+g11_firth_sk_b	96	skatophi GENE16 missense;lof 0.01	txt
+g11_firth_sk_b	98	skatophi GENE16 missense;lof;synonymous 0.01	txt
+g11_firth_sk_b	99	skatocauchy GENE16	txt
+g11_firth_sk_b	100	skatophi GENE17 lof 0.01	txt
+g11_firth_sk_b	102	skatophi GENE17 missense;lof 0.01	txt
+g11_firth_sk_b	104	skatophi GENE17 missense;lof;synonymous 0.01	txt
+g11_firth_sk_b	105	skatocauchy GENE17	txt
+g11_firth_sk_b	106	skatophi GENE19 missense;lof 0.01	txt
+g11_firth_sk_b	107	skatophi GENE19 missense;lof;synonymous 0.01	txt
+g11_firth_sk_b	108	skatocauchy GENE19	txt
+g11_firth_sk_b	112	skatophi GENE21 lof 0.01	txt
+g11_firth_sk_b	114	skatophi GENE21 missense;lof 0.01	txt
+g11_firth_sk_b	116	skatophi GENE21 missense;lof;synonymous 0.01	txt
+g11_firth_sk_b	117	skatocauchy GENE21	txt
+g11_firth_sk_b	119	skatophi GENE22 lof 0.01	txt
+g11_firth_sk_b	121	skatophi GENE22 missense;lof 0.01	txt
+g11_firth_sk_b	123	skatophi GENE22 missense;lof;synonymous 0.01	txt
+g11_firth_sk_b	124	skatocauchy GENE22	txt
+g11_firth_sk_b	126	skatophi GENE23 lof 0.01	txt
+g11_firth_sk_b	128	skatophi GENE23 missense;lof 0.01	txt
+g11_firth_sk_b	130	skatophi GENE23 missense;lof;synonymous 0.01	txt
+g11_firth_sk_b	131	skatocauchy GENE23	txt
+g11_firth_sk_b	132	skatophi GENE24 lof 0.01	txt
+g11_firth_sk_b	133	skatophi GENE24 missense;lof 0.01	txt
+g11_firth_sk_b	135	skatophi GENE24 missense;lof;synonymous 0.01	txt
+g11_firth_sk_b	136	skatocauchy GENE24	txt
+g11_firth_sk_b	140	skatophi GENE25 missense;lof 0.01	txt
+g11_firth_sk_b	142	skatophi GENE25 missense;lof;synonymous 0.01	txt
+g11_firth_sk_b	143	skatocauchy GENE25	txt
+g11_firth_sk_b	145	skatophi GENE26 missense;lof 0.01	txt
+g11_firth_sk_b	146	skatophi GENE26 missense;lof;synonymous 0.01	txt
+g11_firth_sk_b	147	skatocauchy GENE26	txt
+g11_firth_sk_b	148	skatophi GENE27 lof 0.01	txt
+g11_firth_sk_b	149	skatophi GENE27 missense;lof 0.01	txt
+g11_firth_sk_b	151	skatophi GENE27 missense;lof;synonymous 0.01	txt
+g11_firth_sk_b	152	skatocauchy GENE27	txt
+g11_firth_sk_b	156	skatophi GENE28 missense;lof 0.01	txt
+g11_firth_sk_b	158	skatophi GENE28 missense;lof;synonymous 0.01	txt
+g11_firth_sk_b	159	skatocauchy GENE28	txt
+g11_firth_sk_b	161	skatophi GENE30 lof 0.01	txt
+g11_firth_sk_b	163	skatophi GENE30 missense;lof 0.01	txt
+g11_firth_sk_b	165	skatophi GENE30 missense;lof;synonymous 0.01	txt
+g11_firth_sk_b	166	skatocauchy GENE30	txt
+g11_firth_sk_b	168	skatophi GENE31 lof 0.01	txt
+g11_firth_sk_b	170	skatophi GENE31 missense;lof 0.01	txt
+g11_firth_sk_b	172	skatophi GENE31 missense;lof;synonymous 0.01	txt
+g11_firth_sk_b	173	skatocauchy GENE31	txt
+g11_firth_sk_b	175	skatophi GENE32 lof 0.01	txt
+g11_firth_sk_b	177	skatophi GENE32 missense;lof 0.01	txt
+g11_firth_sk_b	179	skatophi GENE32 missense;lof;synonymous 0.01	txt
+g11_firth_sk_b	180	skatocauchy GENE32	txt
+g11_firth_sk_b	184	skatophi GENE34 lof 0.01	txt
+g11_firth_sk_b	186	skatophi GENE34 missense;lof 0.01	txt
+g11_firth_sk_b	188	skatophi GENE34 missense;lof;synonymous 0.01	txt
+g11_firth_sk_b	189	skatocauchy GENE34	txt
+g11_firth_sk_b	191	skatophi GENE35 lof 0.01	txt
+g11_firth_sk_b	193	skatophi GENE35 missense;lof 0.01	txt
+g11_firth_sk_b	195	skatophi GENE35 missense;lof;synonymous 0.01	txt
+g11_firth_sk_b	196	skatocauchy GENE35	txt
+g11_firth_sk_b	197	skatophi GENE36 lof 0.01	txt
+g11_firth_sk_b	199	skatophi GENE36 missense;lof 0.01	txt
+g11_firth_sk_b	201	skatophi GENE36 missense;lof;synonymous 0.01	txt
+g11_firth_sk_b	202	skatocauchy GENE36	txt
+g11_firth_sk_b	207	skatophi GENE38 lof 0.01	txt
+g11_firth_sk_b	209	skatophi GENE38 missense;lof 0.01	txt
+g11_firth_sk_b	211	skatophi GENE38 missense;lof;synonymous 0.01	txt
+g11_firth_sk_b	212	skatocauchy GENE38	txt
+g11_firth_sk_b	213	skatophi GENE39 lof 0.01	txt
+g11_firth_sk_b	215	skatophi GENE39 missense;lof 0.01	txt
+g11_firth_sk_b	217	skatophi GENE39 missense;lof;synonymous 0.01	txt
+g11_firth_sk_b	218	skatocauchy GENE39	txt
+g11_firth_sk_b	219	skatophi GENE40 lof 0.01	txt
+g11_firth_sk_b	221	skatophi GENE40 missense;lof 0.01	txt
+g11_firth_sk_b	223	skatophi GENE40 missense;lof;synonymous 0.01	txt
+g11_firth_sk_b	224	skatocauchy GENE40	txt
+g12_cut05_sk	5	skatophi TWO missense;lof;synonymous 0.5	txt
+g12_cut05_sk	6	skatocauchy TWO	txt
+g12_cut05_sk	10	skatophi MIX missense;lof 0.1	txt
+g12_cut05_sk	11	skatophi MIX missense;lof 0.5	txt
+g12_cut05_sk	13	skatophi MIX missense;lof;synonymous 0.1	txt
+g12_cut05_sk	14	skatophi MIX missense;lof;synonymous 0.5	txt
+g12_cut05_sk	15	skatocauchy MIX	txt
+g12_cut05_sk	17	skatophi REST lof 0.1	txt
+g12_cut05_sk	18	skatophi REST lof 0.5	txt
+g12_cut05_sk	19	skatophi REST missense;lof 0.01	txt
+g12_cut05_sk	20	skatophi REST missense;lof 0.1	txt
+g12_cut05_sk	21	skatophi REST missense;lof 0.5	txt
+g12_cut05_sk	22	skatophi REST missense;lof;synonymous 0.01	txt
+g12_cut05_sk	23	skatophi REST missense;lof;synonymous 0.1	txt
+g12_cut05_sk	24	skatophi REST missense;lof;synonymous 0.5	txt
+g12_cut05_sk	25	skatocauchy REST	txt
 g01_bu_b_exact	30	burden GENE6 lof 0.01	txt
 g01_bu_b_exact	33	burdencauchy GENE6	txt
 g07_sk_b_ur0_exact	10	rs51	singleAssoc

@@ -530,16 +530,21 @@ pub(crate) fn corrected_note_skato(f: region::SkFix, what: &str) {
         region::SkFix::Cauchy => {
             // `what` is "<region> Cauchy NA"
             CORRECTED.with(|c| c.borrow_mut().push(format!("skatocauchy {}", what.split(' ').next().unwrap_or(""))));
-            eprintln!("Note: the SKAT-O test of {what}: the Cauchy combination of the conditional p-values of this region, which combines SKAT-O tests whose pseudo-marker of the ultra-rare markers has the weight 1 in the conditioning (--exact gives SAIGE's)");
+            eprintln!("Note: the SKAT-O test of {what}: the Cauchy combination of the conditional p-values of this region, which combines corrected SKAT-O tests (--exact gives SAIGE's)");
+        }
+        region::SkFix::PhiCond => {
+            CORRECTED.with(|c| c.borrow_mut().push(format!("skatophi {what}")));
+            eprintln!("Note: the SKAT-O test of {what}: Phi_cond is Phi minus the whole matrix VarMatAdjCond, as in SAIGE 1.5.4, where SAIGE 1.5.3 subtracts the vector of its diagonal, recycled down the columns (--exact gives SAIGE 1.5.3's)");
         }
     }
 }
 
-pub(crate) fn corrected_count_skato(k: [usize; 3]) {
+pub(crate) fn corrected_count_skato(k: [usize; 4]) {
     let s = |k: usize| if k == 1 { "" } else { "s" };
     if k[0] > 0 { eprintln!("Note: {} SKAT-O test{} got the weight 1 for the pseudo-marker of the ultra-rare markers in the conditioning (docs/SAIGE_NOTES.md, section 14)", k[0], s(k[0])); }
     if k[1] > 0 { eprintln!("Note: {} conditional SKAT-O test{} of one marker got BETA_Burden_cond and SE_Burden_cond from Score/Phi (docs/SAIGE_NOTES.md, section 14)", k[1], s(k[1])); }
-    if k[2] > 0 { eprintln!("Note: {} Cauchy line{} of SKAT-O combine{} tests with that weight (docs/SAIGE_NOTES.md, section 14)", k[2], s(k[2]), if k[2] == 1 { "s" } else { "" }); }
+    if k[3] > 0 { eprintln!("Note: {} conditional SKAT-O test{} of a binary trait got Phi_cond = Phi - VarMatAdjCond (docs/SAIGE_NOTES.md, section 14)", k[3], s(k[3])); }
+    if k[2] > 0 { eprintln!("Note: {} Cauchy line{} of SKAT-O combine{} corrected tests (docs/SAIGE_NOTES.md, section 14)", k[2], s(k[2]), if k[2] == 1 { "s" } else { "" }); }
 }
 
 /// The line `Note:` of an exact test of 13 to 20 carriers, which SAIGE 1.5.3 cannot count
